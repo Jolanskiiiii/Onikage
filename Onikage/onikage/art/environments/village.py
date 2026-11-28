@@ -25,7 +25,19 @@ def draw_village_building(
     target_w = int((rect.width + 34) * 0.78)
     target_h = int((rect.height + 42) * 0.78)
     rendered = _scaled_house(names[variant], (target_w, target_h))
-    surface.blit(rendered, (x + (rect.width-target_w)//2, y + rect.height-target_h+3))
+    ground_y = y + rect.height
+    shadow_width = target_w * 3 // 4
+    draw_ground_shadow(
+        surface,
+        (
+            x + (target_w - shadow_width) // 2,
+            ground_y - 28,
+            shadow_width,
+            22,
+        ),
+        opacity=72,
+    )
+    surface.blit(rendered, (x + (rect.width-target_w)//2, ground_y-target_h+3))
 
 
 @lru_cache(maxsize=16)
