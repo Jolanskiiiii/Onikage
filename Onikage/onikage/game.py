@@ -1,4 +1,5 @@
 import math
+from dataclasses import dataclass
 
 import pygame
 
@@ -34,6 +35,25 @@ from onikage.weapons import (
     WeaponInventory,
     WeaponType,
 )
+
+
+@dataclass(frozen=True)
+class InteractionTarget:
+    kind: str
+    key: str
+    label: str
+    anchor: tuple[int, int]
+    payload: object = None
+    message: str | None = None
+
+
+@dataclass(frozen=True)
+class TravelOption:
+    world_type: type[VillageWorld]
+    region_id: str
+    entry_point: tuple[int, int]
+    notice: str
+    notice_time: float = 4.0
 
 
 class Game:
@@ -224,12 +244,16 @@ class Game:
             return
         if self.combat is not None and not self.combat.finished:
             return
-        enemy = self.world.find_enemy(self.player.interaction_point())
-        if enemy is None:
+        target = self._resolve_interaction_target()
+        if target is None or target.kind != "enemy":
             self.notice = "No enemy nearby. Follow the lantern path north."
             self.notice_time = 3.0
             return
-        self.combat = RealtimeCombat(self.player, enemy)
+        self._engage_enemy(target.payload)
+
+    def _engage_enemy(self, enemy: object) -> None:
+        if self.combat is None or self.combat.finished:
+            self.combat = RealtimeCombat(self.player, enemy)
         self.notice = f"A {enemy.name} blocks the way."
         self.notice_time = 2.5
 
@@ -704,123 +728,23 @@ class Game:
     def _interact(self) -> None:
         if self.player is None or self.world is None:
             return
-        interaction_point = self.player.interaction_point()
-        if isinstance(self.world, (BurningVillageWorld, DrownedTempleWorld, CedarForestWorld, KuroganeCastleWorld, RealmBetweenWorlds)) and self.world.is_at_return_gate(interaction_point):
-            if isinstance(self.world, RealmBetweenWorlds):
-                self.world = KuroganeCastleWorld()
-                self.campaign.travel_to("kurogane_castle")
-                self.player.rect.topleft = (1640, 580)
-                self.notice = "You returned to Fallen Kurogane Castle."
-            elif isinstance(self.world, KuroganeCastleWorld):
-                self.world = CedarForestWorld()
-                self.campaign.travel_to("cedar_forest")
-                self.player.rect.topleft = (1640, 580)
-                self.notice = "You returned to the Whispering Cedar Forest."
-            elif isinstance(self.world, CedarForestWorld):
-                self.world = DrownedTempleWorld()
-                self.campaign.travel_to("drowned_temple")
-                self.player.rect.topleft = (1640, 580)
-                self.notice = "You returned to the Drowned Temple."
-            elif isinstance(self.world, DrownedTempleWorld):
-                self.world = BurningVillageWorld()
-                self.campaign.travel_to("burning_village")
-                self.player.rect.topleft = (1640, 580)
-                self.notice = "You returned to the Burning Village."
-            else:
-                self.world = VillageWorld()
-                self.campaign.travel_to("kagehama_village")
-                self.player.rect.topleft = (1640, 580)
-                self.notice = "You returned to Kagehama Village."
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
+        target = self._resolve_interaction_target()
+        if target is None:
+            self.notice = "Nothing nearby to interact with."
+            self.notice_time = 2.0
+            return
+        if target.kind == "travel":
+            self._travel(target.payload)
+            return
+        if target.kind == "locked_gate":
+            self.notice = target.payload
             self.notice_time = 3.0
-            self._save_progress()
             return
-        # The scorched pass is a broad, visible roadside entrance at the east
-        # edge. Use the player's body footprint rather than a single facing
-        # point: this prevents the gate from being missed when standing beside it.
-        burning_gate = pygame.Rect(1600, 505, 192, 240)
-        player_footprint = self.player.rect.inflate(42, 34)
-        if not isinstance(self.world, (BurningVillageWorld, DrownedTempleWorld, CedarForestWorld, KuroganeCastleWorld, RealmBetweenWorlds)) and player_footprint.colliderect(burning_gate):
-            if "burning_village" not in self.campaign.unlocked_regions:
-                self.notice = "The scorched pass remains sealed. Complete the village shrine prayer first."
-                self.notice_time = 3.0
-                return
-            self.campaign.travel_to("burning_village")
-            self.world = BurningVillageWorld()
-            self.player.rect.topleft = BurningVillageWorld.ENTRY_POINT
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
-            self.notice = "The Burning Village — Ash falls across the ruined road."
-            self.notice_time = 4.0
-            self._save_progress()
+        if target.kind == "enemy":
+            self._engage_enemy(target.payload)
             return
-        drowned_gate = pygame.Rect(1600, 505, 192, 240)
-        if isinstance(self.world, BurningVillageWorld) and not isinstance(self.world, DrownedTempleWorld) and player_footprint.colliderect(drowned_gate):
-            if "drowned_temple" not in self.campaign.unlocked_regions:
-                self.notice = "The flooded temple path remains sealed. Defeat the Ashen Oni first."
-                self.notice_time = 3.0
-                return
-            self.campaign.travel_to("drowned_temple")
-            self.world = DrownedTempleWorld()
-            self.player.rect.topleft = DrownedTempleWorld.ENTRY_POINT
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
-            self.notice = "The Drowned Temple — cold water stirs beneath the stone causeway."
-            self.notice_time = 4.0
-            self._save_progress()
-            return
-        cedar_gate = pygame.Rect(1600, 505, 192, 240)
-        if isinstance(self.world, DrownedTempleWorld) and player_footprint.colliderect(cedar_gate):
-            if "cedar_forest" not in self.campaign.unlocked_regions:
-                self.notice = "The cedar trail remains sealed. Defeat the Weeping Bride first."
-                self.notice_time = 3.0
-                return
-            self.campaign.travel_to("cedar_forest")
-            self.world = CedarForestWorld()
-            self.player.rect.topleft = CedarForestWorld.ENTRY_POINT
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
-            self.notice = "The Whispering Cedar Forest — something moves between the ancient trunks."
-            self.notice_time = 4.0
-            self._save_progress()
-            return
-        castle_gate = pygame.Rect(1600, 505, 192, 240)
-        if isinstance(self.world, CedarForestWorld) and player_footprint.colliderect(castle_gate):
-            if "kurogane_castle" not in self.campaign.unlocked_regions:
-                self.notice = "The castle bridge is sealed. Defeat the Hollow Stalker first."
-                self.notice_time = 3.0
-                return
-            self.campaign.travel_to("kurogane_castle")
-            self.world = KuroganeCastleWorld()
-            self.player.rect.topleft = KuroganeCastleWorld.ENTRY_POINT
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
-            self.notice = "Fallen Kurogane Castle — the Shogun waits beyond the broken walls."
-            self.notice_time = 4.0
-            self._save_progress()
-            return
-        if isinstance(self.world, KuroganeCastleWorld) and player_footprint.colliderect(castle_gate):
-            if "realm_between_worlds" not in self.campaign.unlocked_regions:
-                self.notice = "The final rift remains sealed. Defeat the Fallen Shogun first."
-                self.notice_time = 3.0
-                return
-            self.campaign.travel_to("realm_between_worlds")
-            self.world = RealmBetweenWorlds()
-            self.player.rect.topleft = RealmBetweenWorlds.ENTRY_POINT
-            self.player.position.update(self.player.rect.topleft)
-            self.camera.update(self._camera_target())
-            self.notice = "The Realm Between Worlds — the Nameless One awaits."
-            self.notice_time = 4.0
-            self._save_progress()
-            return
-        enemy = self.world.find_enemy(interaction_point)
-        if enemy is not None:
-            if self.combat is None or self.combat.finished:
-                self.combat = RealtimeCombat(self.player, enemy)
-            return
-        pickup = self.world.find_weapon_pickup(self.player.interaction_point())
-        if pickup is not None:
+        if target.kind == "weapon":
+            pickup = target.payload
             self.world.weapon_pickups.remove(pickup)
             if self._acquire_weapon(pickup.weapon_type):
                 weapon_name = WEAPON_DEFINITIONS[pickup.weapon_type].display_name
@@ -829,45 +753,42 @@ class Game:
                 self.notice = f"You already own {WEAPON_DEFINITIONS[pickup.weapon_type].display_name}."
             self.notice_time = 3.5
             return
-        mask_pickup = self.world.find_mask_pickup(self.player.interaction_point())
-        if mask_pickup is not None:
-            if not self.player.mask_manager.can_acquire(mask_pickup.mask_type):
+        if target.kind == "mask":
+            pickup = target.payload
+            if not self.player.mask_manager.can_acquire(pickup.mask_type):
                 self.notice = "The mask's seal has not yielded to your journey yet."
                 self.notice_time = 2.5
                 return
             previous_masks = set(self.player.mask_manager.owned)
-            if self.player.mask_manager.acquire(mask_pickup.mask_type):
-                self.world.mask_pickups.remove(mask_pickup)
+            if self.player.mask_manager.acquire(pickup.mask_type):
+                self.world.mask_pickups.remove(pickup)
                 newly_acquired = self.player.mask_manager.owned - previous_masks
                 names = ", ".join(create_mask(mask).display_name for mask in newly_acquired)
                 self.notice = f"{names} mask acquired."
                 self.notice_time = 3.0
                 self._save_progress()
             return
-        villager = self.world.find_villager(self.player.interaction_point())
-        if villager is not None:
+        if target.kind == "villager":
+            villager = target.payload
             self.dialogue.start(villager.name, villager.lines)
             self.state_manager.transition_to(GameState.DIALOGUE)
             return
-        message = self.world.interact(self.player.interaction_point())
-        # Optional Kagehama errands have concrete world-space destinations.
-        if message and hasattr(self.world, "quest_sites"):
-            point = self.player.interaction_point()
-            for quest_id, site in self.world.quest_sites.items():
-                quest_state = next((q for q in self.quest_log.quests if q.quest_id == quest_id), None)
-                if quest_state is not None and quest_state.status == QuestStatus.ACTIVE and pygame.Vector2(point).distance_to(site[0]) <= 58:
-                    self.quest_log.complete(quest_id)
-                    message = f"Quest complete: {quest_state.title}. {site[1]}"
-                    self._save_progress()
-                    break
-        if (
-            message
-            and self.world.is_near_shrine(self.player.interaction_point())
-            and any(
-                quest.status == QuestStatus.ACTIVE
-                and quest.quest_id == "village_shrine_prayer"
-                for quest in self.quest_log.quests
+
+        message = target.message or ""
+        if target.kind == "quest":
+            quest_id, site = target.payload
+            quest_state = next(
+                (quest for quest in self.quest_log.quests if quest.quest_id == quest_id),
+                None,
             )
+            if quest_state is not None and quest_state.status == QuestStatus.ACTIVE:
+                self.quest_log.complete(quest_id)
+                message = f"Quest complete: {quest_state.title}. {site[1]}"
+                self._save_progress()
+        elif target.kind == "shrine" and any(
+            quest.status == QuestStatus.ACTIVE
+            and quest.quest_id == "village_shrine_prayer"
+            for quest in self.quest_log.quests
         ):
             self.quest_log.complete("village_shrine_prayer")
             message = "Quest complete: A Prayer for the Village. The shrine glows softly."
@@ -882,9 +803,164 @@ class Game:
         if message:
             self.notice = message
             self.notice_time = 5.0
+
+    def _resolve_interaction_target(self) -> InteractionTarget | None:
+        if self.player is None or self.world is None:
+            return None
+        if self.combat is not None and not self.combat.finished:
+            return None
+
+        point = self.player.interaction_point()
+        regional_worlds = (
+            BurningVillageWorld,
+            DrownedTempleWorld,
+            CedarForestWorld,
+            KuroganeCastleWorld,
+            RealmBetweenWorlds,
+        )
+        if isinstance(self.world, regional_worlds) and self.world.is_at_return_gate(point):
+            option = self._return_travel_option()
+            if option is not None:
+                gate = self.world.RETURN_GATE
+                return InteractionTarget(
+                    "travel", "E", "RETURN", (gate.centerx, gate.top + 16), option
+                )
+
+        gate = pygame.Rect(1600, 505, 192, 240)
+        footprint = self.player.rect.inflate(42, 34)
+        route = None
+        if type(self.world) is VillageWorld:
+            route = (
+                "burning_village",
+                BurningVillageWorld,
+                "The scorched pass remains sealed. Complete the village shrine prayer first.",
+                "The Burning Village — Ash falls across the ruined road.",
+            )
+        elif isinstance(self.world, BurningVillageWorld):
+            route = (
+                "drowned_temple",
+                DrownedTempleWorld,
+                "The flooded temple path remains sealed. Defeat the Ashen Oni first.",
+                "The Drowned Temple — cold water stirs beneath the stone causeway.",
+            )
+        elif isinstance(self.world, DrownedTempleWorld):
+            route = (
+                "cedar_forest",
+                CedarForestWorld,
+                "The cedar trail remains sealed. Defeat the Weeping Bride first.",
+                "The Whispering Cedar Forest — something moves between the ancient trunks.",
+            )
+        elif isinstance(self.world, CedarForestWorld):
+            route = (
+                "kurogane_castle",
+                KuroganeCastleWorld,
+                "The castle bridge is sealed. Defeat the Hollow Stalker first.",
+                "Fallen Kurogane Castle — the Shogun waits beyond the broken walls.",
+            )
+        elif isinstance(self.world, KuroganeCastleWorld):
+            route = (
+                "realm_between_worlds",
+                RealmBetweenWorlds,
+                "The final rift remains sealed. Defeat the Fallen Shogun first.",
+                "The Realm Between Worlds — the Nameless One awaits.",
+            )
+        if route is not None and footprint.colliderect(gate):
+            region_id, world_type, sealed_message, notice = route
+            anchor = (gate.centerx, gate.top + 20)
+            if region_id not in self.campaign.unlocked_regions:
+                return InteractionTarget(
+                    "locked_gate", "E", "INSPECT", anchor, sealed_message
+                )
+            option = TravelOption(world_type, region_id, world_type.ENTRY_POINT, notice)
+            return InteractionTarget("travel", "E", "TRAVEL", anchor, option)
+
+        enemy = self.world.find_enemy(point)
+        if enemy is not None:
+            return InteractionTarget(
+                "enemy", "C", "ENGAGE", (enemy.rect.centerx, enemy.rect.top - 12), enemy
+            )
+        pickup = self.world.find_weapon_pickup(point)
+        if pickup is not None:
+            return InteractionTarget(
+                "weapon", "E", "PICK UP", (pickup.rect.centerx, pickup.rect.top - 12), pickup
+            )
+        mask_pickup = self.world.find_mask_pickup(point)
+        if mask_pickup is not None:
+            label = "TAKE MASK" if self.player.mask_manager.can_acquire(mask_pickup.mask_type) else "INSPECT"
+            return InteractionTarget(
+                "mask", "E", label, (mask_pickup.rect.centerx, mask_pickup.rect.top - 12), mask_pickup
+            )
+        villager = self.world.find_villager(point)
+        if villager is not None:
+            return InteractionTarget(
+                "villager",
+                "E",
+                "TALK",
+                (villager.position[0] + 12, villager.position[1] - 24),
+                villager,
+            )
+        interaction = self.world.find_interaction(point)
+        if interaction is None:
+            return None
+        kind, payload, message = interaction
+        labels = {"sign": "READ", "shrine": "PRAY", "quest": "INSPECT"}
+        if kind == "sign":
+            anchor = (self.world.sign_position[0], self.world.sign_position[1] - 14)
+        elif kind == "shrine":
+            x, y = payload
+            anchor = (x, y + 20)
         else:
-            self.notice = "Nothing nearby to interact with."
-            self.notice_time = 2.0
+            _quest_id, site = payload
+            anchor = (site[0][0], site[0][1] - 18)
+        return InteractionTarget(kind, "E", labels[kind], anchor, payload, message)
+
+    def _return_travel_option(self) -> TravelOption | None:
+        routes = (
+            (
+                RealmBetweenWorlds,
+                KuroganeCastleWorld,
+                "kurogane_castle",
+                "You returned to Fallen Kurogane Castle.",
+            ),
+            (
+                KuroganeCastleWorld,
+                CedarForestWorld,
+                "cedar_forest",
+                "You returned to the Whispering Cedar Forest.",
+            ),
+            (
+                CedarForestWorld,
+                DrownedTempleWorld,
+                "drowned_temple",
+                "You returned to the Drowned Temple.",
+            ),
+            (
+                DrownedTempleWorld,
+                BurningVillageWorld,
+                "burning_village",
+                "You returned to the Burning Village.",
+            ),
+            (
+                BurningVillageWorld,
+                VillageWorld,
+                "kagehama_village",
+                "You returned to Kagehama Village.",
+            ),
+        )
+        for current_type, world_type, region_id, notice in routes:
+            if isinstance(self.world, current_type):
+                return TravelOption(world_type, region_id, (1640, 580), notice, 3.0)
+        return None
+
+    def _travel(self, option: TravelOption) -> None:
+        self.campaign.travel_to(option.region_id)
+        self.world = option.world_type()
+        self.player.rect.topleft = option.entry_point
+        self.player.position.update(self.player.rect.topleft)
+        self.camera.update(self._camera_target())
+        self.notice = option.notice
+        self.notice_time = option.notice_time
+        self._save_progress()
 
     def _toggle_fullscreen(self) -> None:
         self.fullscreen = not self.fullscreen
@@ -959,6 +1035,32 @@ class Game:
         self._draw_mask_hud()
         self._draw_realtime_combat()
         self._draw_mask_feedback()
+        self._draw_interaction_prompt()
+
+    def _draw_interaction_prompt(self) -> None:
+        if self.state_manager.current_state != GameState.EXPLORATION:
+            return
+        target = self._resolve_interaction_target()
+        if target is None:
+            return
+        anchor = (
+            round(target.anchor[0] - self.camera.x),
+            round(target.anchor[1] - self.camera.y),
+        )
+        if not self.screen.get_rect().inflate(36, 36).collidepoint(anchor):
+            return
+
+        key_text = self.small_font.render(f"[{target.key}]", True, (242, 198, 112))
+        label_text = self.small_font.render(target.label, True, (236, 221, 190))
+        panel = pygame.Rect(0, 0, key_text.get_width() + label_text.get_width() + 28, key_text.get_height() + 14)
+        panel.center = (anchor[0], anchor[1] - 24)
+        panel.clamp_ip(self.screen.get_rect().inflate(-18, -18))
+        draw_frame(self.screen, panel, (14, 16, 19), (151, 116, 70))
+        self.screen.blit(key_text, (panel.x + 10, panel.y + 7))
+        self.screen.blit(label_text, (panel.x + 18 + key_text.get_width(), panel.y + 7))
+        pygame.draw.line(self.screen, (196, 155, 93), panel.midbottom, anchor, 1)
+        pygame.draw.circle(self.screen, (226, 184, 105), anchor, 3)
+        pygame.draw.circle(self.screen, (55, 43, 31), anchor, 1)
 
     def _draw_minimap(self) -> None:
         """Draw a cached circular minimap; only moving markers update each frame."""

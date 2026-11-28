@@ -35,6 +35,7 @@ The project is intentionally a traditional 2D top-down RPG. Player WASD/arrow mo
 - A camera follows the player through a tile-based village with houses, roads, trees, a shrine, lanterns, mist, and a notice sign.
 - Village terrain uses deterministic, cached grass and road tiles; buildings and cedar trees have layered pixel details, shadows, and depth-aware occlusion.
 - Lanterns cast cached warm light, ambient fireflies drift through the village, and the mist overlay is reused instead of allocated every frame.
+- Nearby targets show contextual action prompts, including `[E] TALK`, `[E] READ`, `[E] PRAY`, `[E] PICK UP`, `[E] TRAVEL`, and `[C] ENGAGE`; prompt display and interaction execution share the same target resolver.
 - Press **E** near the sign to read it. Talk to Hana to hear dialogue and accept or decline her shrine request.
 - Complete “A Prayer for the Village” by interacting with the shrine. Press **J** to open the quest journal.
 - Press **I** to see the travel pack.
@@ -216,4 +217,5 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Rerouted roads around buildings, moved trees/fences/lanterns/shrines off walking lanes, removed inherited village-only content from later regions, and restored terrain colliders after scenery refreshes.
 - Fixed blocked regional approaches, water/bridge placement, sanctuary/keep wall collision, and guardian animation updates.
 - Extended each starting-village house's full-width foundation across its transparent sprite gap before the baked contact shadow, removing visible grass strips for all three variants.
-- Added map-placement and navigation regression tests. `compileall`, all 117 unit tests, and headless render/runtime checks for all six worlds pass.
+- Added contextual interaction prompts driven by one shared resolver for drawing and execution, centralized chapter travel descriptors, combat-time prompt suppression, off-screen hiding, and screen-edge clamping. Removed the gate's duplicate static `[E]` hint.
+- Added map-placement, navigation, and contextual-interaction regression tests. `compileall`, all 135 unit tests, and headless render/runtime checks for all six worlds and eight representative prompt targets pass.

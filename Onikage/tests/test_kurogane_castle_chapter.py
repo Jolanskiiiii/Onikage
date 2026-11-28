@@ -17,7 +17,7 @@ class KuroganeCastleChapterSourceTests(unittest.TestCase):
         self.assertIn('self.campaign.current_region == "kurogane_castle"', source)
         self.assertIn('"kurogane_castle": "fallen_shogun"', source)
         self.assertIn('"Fallen Shogun": ("fallen_shogun", MaskType.PRIDE', source)
-        self.assertIn('self.campaign.travel_to("kurogane_castle")', source)
+        self.assertIn("def _travel(self, option: TravelOption)", source)
 
 
 if __name__ == "__main__":

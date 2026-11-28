@@ -213,7 +213,7 @@ class VillageWorld:
         pygame.draw.rect(surface, (42, 35, 32), (x + 2, y + 4, 12, 10))
         pygame.draw.rect(surface, (42, 35, 32), (x + 92, y + 4, 12, 10))
         font = pygame.font.Font(None, 18)
-        label = font.render("SCORCHED PASS  [E]", True, (247, 205, 151))
+        label = font.render("SCORCHED PASS", True, (247, 205, 151))
         panel = pygame.Rect(x - 4, y - 19, label.get_width() + 12, 17)
         pygame.draw.rect(surface, (24, 20, 19), panel)
         pygame.draw.rect(surface, (157, 111, 72), panel, 1)
@@ -352,17 +352,30 @@ class VillageWorld:
             elif kind == "sign":
                 self._draw_sign(surface, camera)
 
-    def interact(self, point: tuple[int, int]) -> str | None:
+    def find_interaction(self, point: tuple[int, int]) -> tuple[str, object, str] | None:
         target = pygame.Rect(point[0] - 18, point[1] - 18, 36, 36)
         if self.show_village_sign and target.colliderect(self.sign_rect.inflate(30, 30)):
-            return "Village Notice: The northern road leads to the old cedar forest. Do not travel there after sunset."
+            message = "Village Notice: The northern road leads to the old cedar forest. Do not travel there after sunset."
+            return "sign", self.sign_position, message
         if self.is_near_shrine(point):
-            return "The shrine bells answer your prayer."
+            shrines = [(x, y) for x, y, kind in self.decorations if kind == "shrine"]
+            if shrines:
+                x, y = min(
+                    shrines,
+                    key=lambda position: pygame.Vector2(point).distance_to(
+                        (position[0], position[1] + 34)
+                    ),
+                )
+                return "shrine", (x, y), "The shrine bells answer your prayer."
         if self.show_village_quests:
-            for (wx, wy), description in self.quest_sites.values():
-                if pygame.Vector2(point).distance_to((wx, wy)) <= 48:
-                    return description
+            for quest_id, site in self.quest_sites.items():
+                if pygame.Vector2(point).distance_to(site[0]) <= 48:
+                    return "quest", (quest_id, site), site[1]
         return None
+
+    def interact(self, point: tuple[int, int]) -> str | None:
+        interaction = self.find_interaction(point)
+        return interaction[2] if interaction is not None else None
 
     def find_villager(self, point: tuple[int, int]) -> NPC | None:
         if not self.show_villager:

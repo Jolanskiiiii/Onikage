@@ -37,7 +37,7 @@ class RealmBetweenWorldsChapterTests(unittest.TestCase):
         self.assertIn('self.campaign.current_region == "realm_between_worlds"', source)
         self.assertIn('"Nameless One": ("nameless_one", MaskType.DECEPTION', source)
         self.assertIn('self.campaign.choose_ending(ending)', source)
-        self.assertIn('self.campaign.travel_to("realm_between_worlds")', source)
+        self.assertIn("def _travel(self, option: TravelOption)", source)
 
 
 if __name__ == "__main__":

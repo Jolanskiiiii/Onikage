@@ -15,7 +15,7 @@ py -3.13 main.py
 
 - **WASD** or **Arrow keys**: Move
 - **Shift**: Sprint
-- **E**: Interact
+- **E**: Interact; nearby targets show prompts such as `[E] TALK`, `[E] READ`, `[E] PRAY`, `[E] PICK UP`, and `[E] TRAVEL`
 - **Left mouse button**: Light attack (three-hit combo)
 - **Right mouse button**: Heavy attack (committed strike)
 - **1–4** or **mouse wheel**: Select/cycle owned weapons
