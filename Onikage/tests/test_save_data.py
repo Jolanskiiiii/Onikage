@@ -44,6 +44,18 @@ class SaveDataValidationTests(unittest.TestCase):
         data["player"]["stamina"] = -5
         with self.assertRaises(ValueError):
             SaveData.from_dict(data)
+    def test_regional_guardian_health_round_trips(self):
+        for health in (72, 190, 225, 270, 340, 420):
+            with self.subTest(health=health):
+                saved = SaveData(wraith_health=health)
+                loaded = SaveData.from_dict(saved.to_dict())
+                self.assertEqual(loaded.wraith_health, health)
+
+    def test_negative_enemy_health_is_rejected(self):
+        data = SaveData().to_dict()
+        data["wraith_health"] = -1
+        with self.assertRaises(ValueError):
+            SaveData.from_dict(data)
 
 
 class SaveManagerRecoveryTests(unittest.TestCase):

@@ -90,6 +90,7 @@ class CedarForestWorld(VillageWorld):
             self._is_road, self.REGION_ID,
         )
 
+    @staticmethod
     def _is_road(column: int, row: int) -> bool:
         # A winding forest trail with alternating bends and a southern loop.
         west = 0 <= column <= 12 and 17 <= row <= 20

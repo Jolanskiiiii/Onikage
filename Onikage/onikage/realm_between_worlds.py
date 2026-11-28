@@ -77,6 +77,7 @@ class RealmBetweenWorlds(VillageWorld):
             self._is_road, self.REGION_ID,
         )
 
+    @staticmethod
     def _is_road(column: int, row: int) -> bool:
         # Broken spiral-like stone route across isolated void platforms.
         west = 0 <= column <= 15 and 17 <= row <= 20

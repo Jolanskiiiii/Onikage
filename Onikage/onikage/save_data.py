@@ -105,7 +105,7 @@ class SaveData:
 
         if health > 100 or not 0 <= stamina <= 100 or level > 999 or experience > 1_000_000_000:
             raise ValueError("Saved player statistics are outside supported limits.")
-        if rations > 999 or wraith_health > 72:
+        if rations > 999:
             raise ValueError("Saved progression values are outside supported limits.")
 
         return cls(

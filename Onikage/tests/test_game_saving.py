@@ -1,9 +1,12 @@
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 from onikage.game import Game
 from onikage.game_state import GameState
+from onikage.save_data import SaveManager
 
 
 class GameAutosaveTests(unittest.TestCase):
@@ -67,6 +70,33 @@ class GameAutosaveTests(unittest.TestCase):
         self.assertEqual((saved.player_x, saved.player_y), (420.5, 610.25))
         self.assertEqual(saved.health, 83)
         self.assertEqual(saved.wraith_health, 41)
+        game.menu.set_continue_available.assert_called_once_with(True, "Continue your journey")
+
+    def test_regional_guardian_health_can_be_saved_and_loaded(self):
+        game = Game.__new__(Game)
+        game.player = SimpleNamespace(
+            position=SimpleNamespace(x=420.5, y=610.25),
+            direction="right",
+            health=100,
+            stamina=100.0,
+            level=1,
+            experience=0,
+            rations=3,
+            weapon_inventory=SimpleNamespace(to_dict=lambda: {"owned": ["katana"], "equipped": "katana"}),
+            mask_manager=SimpleNamespace(to_dict=lambda: {"owned": [], "equipped": None}),
+        )
+        game.world = SimpleNamespace(wraith=SimpleNamespace(health=190))
+        game.quest_log = SimpleNamespace(quests=[])
+        game.menu = SimpleNamespace(set_continue_available=Mock())
+
+        with tempfile.TemporaryDirectory() as directory:
+            game.save_manager = SaveManager(Path(directory) / "save.json")
+
+            self.assertTrue(game._save_progress())
+            loaded = game.save_manager.load()
+            self.assertIsNotNone(loaded)
+            self.assertEqual(loaded.wraith_health, 190)
+
         game.menu.set_continue_available.assert_called_once_with(True, "Continue your journey")
 
     def test_save_failure_is_reported_without_raising(self):

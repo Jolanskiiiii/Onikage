@@ -87,6 +87,7 @@ class KuroganeCastleWorld(VillageWorld):
             self._is_road, self.REGION_ID,
         )
 
+    @staticmethod
     def _is_road(column: int, row: int) -> bool:
         # Castle approach, outer bailey, and a narrow central keep avenue.
         approach = 0 <= column <= 19 and 17 <= row <= 20

@@ -1,7 +1,14 @@
-"""Source-level checks for region-specific route topology (no Pygame required)."""
+"""Checks for region-specific route topology and callable road predicates."""
 import ast
 from pathlib import Path
 import unittest
+
+from onikage.burning_village import BurningVillageWorld
+from onikage.cedar_forest import CedarForestWorld
+from onikage.drowned_temple import DrownedTempleWorld
+from onikage.kurogane_castle import KuroganeCastleWorld
+from onikage.realm_between_worlds import RealmBetweenWorlds
+from onikage.village import VillageWorld
 
 ROOT = Path(__file__).parents[1] / "onikage"
 
@@ -23,6 +30,19 @@ class UniqueMapLayoutTests(unittest.TestCase):
             "realm": self._road_method("realm_between_worlds.py", "RealmBetweenWorlds"),
         }
         self.assertEqual(len(set(layouts.values())), len(layouts))
+
+    def test_every_region_road_predicate_accepts_tile_coordinates(self):
+        worlds = (
+            VillageWorld,
+            BurningVillageWorld,
+            DrownedTempleWorld,
+            CedarForestWorld,
+            KuroganeCastleWorld,
+            RealmBetweenWorlds,
+        )
+        for world in worlds:
+            with self.subTest(world=world.__name__):
+                self.assertIsInstance(world._is_road(0, 0), bool)
 
 
 if __name__ == "__main__":
