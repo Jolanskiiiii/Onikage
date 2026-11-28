@@ -33,6 +33,11 @@ def _scaled_tree(name: str, size: tuple[int, int]) -> pygame.Surface:
     return pygame.transform.scale(sprite(name), size)
 
 
+def cedar_tree_size(height: int) -> tuple[int, int]:
+    factor = max(0.78, min(1.18, height / 48))
+    return int(88 * factor), int(112 * factor)
+
+
 def draw_cedar_tree(
     surface: pygame.Surface,
     x: int,
@@ -49,7 +54,6 @@ def draw_cedar_tree(
         "kagehama_tree.png", "kagehama_maple.png",
     )
     name = names[variant]
-    factor = max(0.78, min(1.18, height / 48))
-    w, h = int(88 * factor), int(112 * factor)
+    w, h = cedar_tree_size(height)
     tree = _scaled_tree(name, (w, h))
     surface.blit(tree, (sx - w // 2, sy - h + 8))

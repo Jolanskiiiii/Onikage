@@ -6,9 +6,9 @@ import pygame
 
 from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.art.effects.village_atmosphere import VillageAtmosphere
-from onikage.art.environments.village import draw_cedar_tree, draw_village_building
+from onikage.art.environments.village import cedar_tree_size, draw_cedar_tree, draw_village_building
 from onikage.art.objects.village import draw_lantern_lighting, draw_village_object
-from onikage.art.objects.region_props import sprite
+from onikage.art.objects.region_props import draw_region_prop, region_depth_entries, sprite
 from onikage.art.tiles.village import make_village_tiles
 from onikage.art.ui.panels import item_icon
 from onikage.enemy import Enemy
@@ -29,11 +29,17 @@ class MaskPickup:
     rect: pygame.Rect
 
 
-# Sprite origins are chosen so lantern ground contacts (origin Y + 33) sit
-# on the road verges at Y=512 and Y=704, never in the walking lane.
+TREE_GROUND_OFFSET = 7
+VILLAGE_FENCE_LAYOUT = (
+    (350, 430, False), (1040, 430, True),
+    (330, 790, False), (1450, 790, True),
+)
+
+
+# Sprite origins place each lantern's visible base on the current road verge.
 VILLAGE_LANTERN_LAYOUT = (
-    (260, 479), (500, 479), (1110, 479), (1370, 479),
-    (260, 671), (500, 671), (1110, 671), (1370, 671),
+    (260, 507), (500, 507), (1110, 507), (1370, 539),
+    (260, 703), (500, 639), (1110, 607), (1370, 639),
 )
 
 
@@ -48,6 +54,9 @@ class VillageWorld:
     def __init__(self) -> None:
         self.atmosphere = VillageAtmosphere(self.WORLD_SIZE)
         self.show_scorched_pass_gate = True
+        self.show_village_sign = True
+        self.show_villager = True
+        self.show_village_quests = True
         self.grass_tiles, self.road_tiles = make_village_tiles(self.TILE_SIZE)
         self.buildings = [
             pygame.Rect(160, 170, 190, 132),
@@ -61,16 +70,10 @@ class VillageWorld:
             pygame.Rect(1390, 1430, 210, 150),
         ]
         self.trees = self._make_trees()
-        self.obstacles = [
-            *[pygame.Rect(rect.x - 12, rect.y + 48, rect.width + 24, rect.height - 42)
-              for rect in self.buildings],
-            *[pygame.Rect(x - 10, y + height - 7, 20, 13) for x, y, height in self.trees],
-        ]
         # Keep the sign at its original map position, but collide only with
         # its two physical supports and ground footprint (not the board face).
         self.sign_position = (788, 574)
         self.sign_rect = pygame.Rect(794, 594, 24, 24)
-        self.obstacles.append(self.sign_rect.copy())
         self.villager = NPC(
             970,
             590,
@@ -81,16 +84,13 @@ class VillageWorld:
                 "Before you leave, would you offer a prayer at our village shrine? The people could use a little hope.",
             ),
         )
-        self.obstacles.append(self.villager.rect.copy())
         self.shrine_rect = pygame.Rect(786, 710, 50, 39)
-        self.obstacles.append(self.shrine_rect.copy())
         # Optional quest destinations: memorial tablet and market ledger.
         self.quest_sites = {
             "names_on_stone": ((890, 875), "The memorial names are clear again. A quiet bell answers from the shrine."),
             "merchants_lost_ledger": ((650, 930), "You recover the merchant's ledger. The missing supply names are written inside."),
         }
         self.wraith = Enemy(850, 420)
-        self.obstacles.append(self.wraith.rect)
         self.weapon_pickups = [
             WeaponPickup(WeaponType.YARI, pygame.Rect(1354, 682, 26, 22)),
         ]
@@ -113,6 +113,27 @@ class VillageWorld:
             (1080, 1370, "market"),
             (430, 1390, "garden"),
         ]
+        self._refresh_scenery_obstacles()
+
+    def _refresh_scenery_obstacles(self) -> None:
+        shrines = [
+            pygame.Rect(x - 4, y + 34, 52, 10)
+            for x, y, kind in self.decorations if kind == "shrine"
+        ]
+        self.shrine_rect = shrines[0].copy() if shrines else pygame.Rect(0, 0, 0, 0)
+        self.obstacles = [
+            *[pygame.Rect(rect.x - 12, rect.y + 48, rect.width + 24, rect.height - 42)
+              for rect in self.buildings],
+            *[pygame.Rect(x - 10, y + TREE_GROUND_OFFSET - 12, 20, 12)
+              for x, y, _height in self.trees],
+            *shrines,
+            self.wraith.rect,
+        ]
+        if self.show_village_sign:
+            self.obstacles.append(self.sign_rect.copy())
+        if self.show_villager:
+            self.obstacles.append(self.villager.rect.copy())
+
     @staticmethod
     def _make_trees() -> list[tuple[int, int, int]]:
         randomizer = random.Random(37)
@@ -134,13 +155,20 @@ class VillageWorld:
             spot = pygame.Rect(x - 22, y - 22, 44, 44)
             if any(spot.colliderect(area) for area in house_areas) or spot.colliderect(road_area):
                 continue
-            if VillageWorld._is_road(x // VillageWorld.TILE_SIZE, y // VillageWorld.TILE_SIZE):
+            if any(
+                VillageWorld._is_road(tile_x, tile_y)
+                for tile_y in range(spot.top // VillageWorld.TILE_SIZE,
+                                    (spot.bottom - 1) // VillageWorld.TILE_SIZE + 1)
+                for tile_x in range(spot.left // VillageWorld.TILE_SIZE,
+                                    (spot.right - 1) // VillageWorld.TILE_SIZE + 1)
+            ):
                 continue
             trees.append((x, y, randomizer.randrange(30, 48)))
         return trees
 
     def update(self, dt: float) -> None:
         self.atmosphere.update(dt)
+        self.wraith.update(dt)
 
     @property
     def elapsed(self) -> float:
@@ -153,7 +181,6 @@ class VillageWorld:
         player_y: int | None = None,
     ) -> None:
         self._draw_tiles(surface, camera)
-        self._draw_fences(surface, camera)
         draw_lantern_lighting(surface, camera, self.decorations, self.elapsed)
         view = self._world_view(surface, camera)
         self._draw_depth_layer(surface, camera, view, player_y, foreground=False)
@@ -162,15 +189,6 @@ class VillageWorld:
         if self.show_scorched_pass_gate:
             self._draw_scorched_pass_gate(surface, camera)
 
-
-    @staticmethod
-    def _draw_fences(surface: pygame.Surface, camera: pygame.Vector2) -> None:
-        # Short cedar fencing encloses garden edges and house yards without blocking lanes.
-        for x, y, flip in ((350, 430, False), (1040, 430, True), (330, 790, False), (1450, 790, True)):
-            fence = sprite("kagehama_fence.png")
-            if flip:
-                fence = pygame.transform.flip(fence, True, False)
-            surface.blit(fence, (x - round(camera.x), y - round(camera.y)))
 
     @staticmethod
     def _draw_scorched_pass_gate(surface: pygame.Surface, camera: pygame.Vector2) -> None:
@@ -203,6 +221,8 @@ class VillageWorld:
 
     def _draw_quest_sites(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         """Subtle gold discovery markers for optional Kagehama errands."""
+        if not self.show_village_quests:
+            return
         for (wx, wy), _description in self.quest_sites.values():
             sx, sy = wx - round(camera.x), wy - round(camera.y)
             if not (-24 <= sx <= surface.get_width()+24 and -24 <= sy <= surface.get_height()+24):
@@ -227,7 +247,7 @@ class VillageWorld:
             round(camera.x) - 80,
             round(camera.y) - 100,
             surface.get_width() + 160,
-            surface.get_height() + 200,
+            surface.get_height() + 240,
         )
 
     @staticmethod
@@ -253,12 +273,24 @@ class VillageWorld:
         """Draw visible world entities on the selected side of the player depth."""
         entries: list[tuple[int, int, str, object]] = []
 
+        region_id = getattr(self, "REGION_ID", None)
+        if not region_id:
+            fence = sprite("kagehama_fence.png")
+            for x, y, flip in VILLAGE_FENCE_LAYOUT:
+                if fence.get_rect().move(x, y).colliderect(view):
+                    entries.append((y + fence.get_bounding_rect().bottom, x, "fence", (x, y, flip)))
+
+        if region_id:
+            entries.extend(region_depth_entries(region_id, view))
+
         for building in self.buildings:
             if building.inflate(60, 70).colliderect(view):
                 entries.append((building.bottom, building.centerx, "building", building))
 
         for x, y, height in self.trees:
-            tree_bounds = pygame.Rect(x - height, y - 10, height * 2, height + 12)
+            tree_width, tree_height = cedar_tree_size(height)
+            tree_bounds = pygame.Rect(x - tree_width // 2, y - tree_height + 8,
+                                      tree_width, tree_height)
             if tree_bounds.colliderect(view):
                 entries.append((self._tree_ground_y(y, height), x, "tree", (x, y, height)))
 
@@ -268,20 +300,22 @@ class VillageWorld:
         for pickup in self.weapon_pickups:
             entries.append((pickup.rect.bottom, pickup.rect.centerx, "weapon", pickup))
 
-        entries.append((self.villager.rect.bottom, self.villager.rect.centerx, "npc", self.villager))
+        if self.show_villager:
+            entries.append((self.villager.rect.bottom, self.villager.rect.centerx, "npc", self.villager))
 
         for x, y, kind in self.decorations:
             if view.collidepoint(x, y):
                 entries.append((self._decoration_ground_y(y, kind), x, "decoration", (x, y, kind)))
 
-        sign_bounds = pygame.Rect(
-            self.sign_position[0] - 8,
-            self.sign_position[1] - 4,
-            52,
-            52,
-        )
-        if sign_bounds.colliderect(view):
-            entries.append((self.sign_ground_y, self.sign_position[0], "sign", None))
+        if self.show_village_sign:
+            sign_bounds = pygame.Rect(
+                self.sign_position[0] - 8,
+                self.sign_position[1] - 4,
+                52,
+                52,
+            )
+            if sign_bounds.colliderect(view):
+                entries.append((self.sign_ground_y, self.sign_position[0], "sign", None))
 
         for depth_y, _x, kind, payload in self._sort_depth_entries(entries):
             is_foreground = player_y is not None and self._is_foreground_depth(depth_y, player_y)
@@ -290,7 +324,15 @@ class VillageWorld:
             if foreground and player_y is None:
                 continue
 
-            if kind == "building":
+            if kind == "fence":
+                x, y, flip = payload
+                image = sprite("kagehama_fence.png")
+                if flip:
+                    image = pygame.transform.flip(image, True, False)
+                surface.blit(image, (x - round(camera.x), y - round(camera.y)))
+            elif kind.startswith("region_"):
+                draw_region_prop(surface, kind, payload, camera)
+            elif kind == "building":
                 draw_village_building(surface, payload, camera)
             elif kind == "tree":
                 x, y, height = payload
@@ -312,16 +354,19 @@ class VillageWorld:
 
     def interact(self, point: tuple[int, int]) -> str | None:
         target = pygame.Rect(point[0] - 18, point[1] - 18, 36, 36)
-        if target.colliderect(self.sign_rect.inflate(30, 30)):
+        if self.show_village_sign and target.colliderect(self.sign_rect.inflate(30, 30)):
             return "Village Notice: The northern road leads to the old cedar forest. Do not travel there after sunset."
         if self.is_near_shrine(point):
             return "The shrine bells answer your prayer."
-        for (wx, wy), description in self.quest_sites.values():
-            if pygame.Vector2(point).distance_to((wx, wy)) <= 48:
-                return description
+        if self.show_village_quests:
+            for (wx, wy), description in self.quest_sites.values():
+                if pygame.Vector2(point).distance_to((wx, wy)) <= 48:
+                    return description
         return None
 
     def find_villager(self, point: tuple[int, int]) -> NPC | None:
+        if not self.show_villager:
+            return None
         target = pygame.Rect(point[0] - 12, point[1] - 12, 24, 24)
         if target.colliderect(self.villager.interaction_area):
             return self.villager
@@ -389,7 +434,10 @@ class VillageWorld:
 
     def is_near_shrine(self, point: tuple[int, int]) -> bool:
         target = pygame.Rect(point[0] - 18, point[1] - 18, 36, 36)
-        return target.colliderect(self.shrine_rect.inflate(18, 18))
+        return any(
+            target.colliderect(pygame.Rect(x - 4, y + 34, 52, 10).inflate(18, 18))
+            for x, y, kind in self.decorations if kind == "shrine"
+        )
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         left = max(0, int(camera.x // self.TILE_SIZE))
@@ -464,12 +512,12 @@ class VillageWorld:
         """Hand-laid winding road network connecting every expanded district."""
         paths = (
             ((-2, 19), (18, 19), (27, 18), (39, 19), (51, 22), (64, 22), (76, 20), (86, 20)),
-            ((26, 19), (26, 12), (32, 8), (43, 8), (55, 10), (68, 10), (74, 14)),
-            ((17, 19), (13, 24), (11, 31), (16, 36), (25, 38), (31, 35)),
-            ((26, 37), (31, 43), (42, 45), (54, 44), (63, 39), (65, 30), (61, 24)),
+            ((26, 19), (26, 5), (34, 3), (48, 3), (58, 5), (68, 10), (74, 14)),
+            ((17, 19), (8, 21), (3, 25), (3, 30), (7, 34), (16, 36), (25, 38), (31, 35)),
+            ((26, 37), (31, 41), (40, 41), (54, 42), (63, 39), (65, 30), (61, 24)),
             ((64, 22), (69, 27), (72, 34), (78, 39), (82, 47), (78, 54)),
-            ((42, 45), (42, 52), (50, 55), (62, 55), (73, 52), (82, 54)),
-            ((13, 31), (7, 36), (6, 44), (12, 49), (25, 50), (42, 52)),
+            ((40, 41), (40, 45), (42, 52), (50, 55), (62, 55), (73, 52), (82, 54)),
+            ((3, 31), (7, 36), (6, 44), (12, 49), (25, 50), (42, 52)),
         )
         px, py = column + 0.5, row + 0.5
         for path in paths:
@@ -530,13 +578,12 @@ class VillageWorld:
     def _decoration_ground_y(y: int, kind: str) -> int:
         """Return the pixel row where a procedural prop shadow meets the ground."""
         return y + {"lantern": 33, "shrine": 44, "barrel": 30,
-                    "market": 84, "well": 38, "cart": 38,
-                    "tea_stall": 80, "garden": 38}[kind]
+                    "market": 7, "well": 6, "cart": 6,
+                    "tea_stall": 7, "garden": 6}[kind]
 
     @staticmethod
     def _tree_ground_y(y: int, height: int) -> int:
-        # Cedar-tree ground shadow ends four pixels below its nominal height.
-        return y + height + 4
+        return y + TREE_GROUND_OFFSET
 
     @property
     def sign_ground_y(self) -> int:

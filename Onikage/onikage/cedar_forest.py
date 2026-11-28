@@ -6,7 +6,6 @@ import pygame
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
-from onikage.art.objects.region_props import draw_region_set
 
 
 class CedarForestWorld(VillageWorld):
@@ -16,6 +15,10 @@ class CedarForestWorld(VillageWorld):
 
     def __init__(self) -> None:
         super().__init__()
+        self.show_scorched_pass_gate = False
+        self.show_village_sign = False
+        self.show_villager = False
+        self.show_village_quests = False
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Hollow Stalker"
         self.wraith.vitality.maximum = 270
@@ -32,16 +35,16 @@ class CedarForestWorld(VillageWorld):
         self.thickets = [
             pygame.Rect(250, 260, 260, 190), pygame.Rect(600, 210, 260, 130),
             pygame.Rect(980, 245, 330, 180), pygame.Rect(1390, 270, 250, 170),
-            pygame.Rect(250, 760, 300, 180), pygame.Rect(650, 820, 250, 130),
+            pygame.Rect(250, 760, 300, 180), pygame.Rect(650, 820, 86, 130),
             pygame.Rect(1040, 760, 300, 190), pygame.Rect(1450, 800, 220, 150),
         ]
-        self.obstacles.extend(r.copy() for r in self.thickets)
         self.decorations = [
-            (420, 500, "shrine"), (720, 710, "barrel"), (930, 470, "shrine"),
+            (360, 450, "shrine"), (720, 710, "barrel"), (930, 420, "shrine"),
             (1370, 700, "barrel"), (1510, 490, "shrine"), (560, 890, "barrel"),
         ]
-        # Sparse old trees keep the new thicket silhouettes readable.
-        self.trees = [tree for index, tree in enumerate(self.trees) if index % 5 == 0]
+        self.trees = []
+        self._refresh_scenery_obstacles()
+        self.obstacles.extend(r.copy() for r in self.thickets)
         self._forest_phase = 0.0
 
     def update(self, dt: float) -> None:
@@ -52,24 +55,7 @@ class CedarForestWorld(VillageWorld):
              player_y: int | None = None) -> None:
         surface.fill((10, 17, 18))
         super().draw(surface, camera, player_y)
-        draw_region_set(surface, camera, self.REGION_ID)
-        # Render thickets as layered cedar crowns over their matching collision
-        # footprints. Their trunks/canopies are intentionally dark so the player
-        # and guardian remain readable in the central path.
-        for index, area in enumerate(self.thickets):
-            rect = area.move(-round(camera.x), -round(camera.y))
-            if not surface.get_rect().colliderect(rect):
-                continue
-            crown = pygame.Rect(rect.x - 12, rect.y - 20, rect.width + 24, rect.height + 34)
-            pygame.draw.ellipse(surface, (11, 23, 21), crown)
-            pygame.draw.ellipse(surface, (22, 39, 31), crown.inflate(-18, -18), 5)
-            for n in range(7):
-                px = rect.x + 12 + ((index * 31 + n * 47) % max(1, rect.width - 24))
-                py = rect.y + 8 + ((index * 17 + n * 29) % max(1, rect.height - 16))
-                pygame.draw.circle(surface, (29, 48, 35), (px, py), 9 + n % 4)
-            trunk_x = rect.centerx
-            pygame.draw.line(surface, (35, 31, 25), (trunk_x, rect.bottom - 12),
-                             (trunk_x + (index % 3 - 1) * 13, rect.centery), 7)
+        self._draw_thickets(surface, camera, player_y, foreground=False)
         # Low-contrast drifting fog and moonlit motes; gameplay silhouettes stay clear.
         overlay = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         for i in range(6):
@@ -83,6 +69,40 @@ class CedarForestWorld(VillageWorld):
         font = pygame.font.Font(None, 25)
         label = font.render("CHAPTER IV  ·  THE WHISPERING CEDAR FOREST", True, (159, 184, 174))
         surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+
+    def draw_foreground(
+        self,
+        surface: pygame.Surface,
+        camera: pygame.Vector2,
+        player_y: int,
+    ) -> None:
+        super().draw_foreground(surface, camera, player_y)
+        self._draw_thickets(surface, camera, player_y, foreground=True)
+
+    def _draw_thickets(
+        self,
+        surface: pygame.Surface,
+        camera: pygame.Vector2,
+        player_y: int | None,
+        foreground: bool,
+    ) -> None:
+        for index, area in enumerate(self.thickets):
+            is_foreground = player_y is not None and area.bottom > player_y
+            if is_foreground != foreground:
+                continue
+            rect = area.move(-round(camera.x), -round(camera.y))
+            if not surface.get_rect().colliderect(rect):
+                continue
+            crown = pygame.Rect(rect.x - 12, rect.y - 20, rect.width + 24, rect.height + 34)
+            pygame.draw.ellipse(surface, (11, 23, 21), crown)
+            pygame.draw.ellipse(surface, (22, 39, 31), crown.inflate(-18, -18), 5)
+            for n in range(7):
+                px = rect.x + 12 + ((index * 31 + n * 47) % max(1, rect.width - 24))
+                py = rect.y + 8 + ((index * 17 + n * 29) % max(1, rect.height - 16))
+                pygame.draw.circle(surface, (29, 48, 35), (px, py), 9 + n % 4)
+            trunk_x = rect.centerx
+            pygame.draw.line(surface, (35, 31, 25), (trunk_x, rect.bottom - 12),
+                             (trunk_x + (index % 3 - 1) * 13, rect.centery), 7)
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(

@@ -18,7 +18,8 @@ def draw_village_object(
 ) -> None:
     sx, sy = x - round(camera.x), y - round(camera.y)
     if kind == "lantern":
-        surface.blit(sprite("kagehama_lantern.png"), (sx - 9, sy - 18))
+        lantern = sprite("kagehama_lantern.png")
+        surface.blit(lantern, (sx - 9, sy + 33 - lantern.get_bounding_rect().bottom))
         return
     if kind == "lantern_legacy":
         # A compact wooden tōrō-style lantern. All parts share the same

@@ -55,7 +55,7 @@ class VillageVisualAlignmentTests(unittest.TestCase):
         self.assertEqual(VillageWorld._decoration_ground_y(100, "barrel"), 130)
 
     def test_tree_ground_anchor_includes_shadow_contact(self):
-        self.assertEqual(VillageWorld._tree_ground_y(200, 36), 240)
+        self.assertEqual(VillageWorld._tree_ground_y(200, 36), 207)
 
     def test_sign_collision_covers_supports_and_ground_footprint(self):
         world = VillageWorld.__new__(VillageWorld)

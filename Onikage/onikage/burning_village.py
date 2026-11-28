@@ -12,7 +12,6 @@ import pygame
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
-from onikage.art.objects.region_props import draw_region_set
 
 
 class BurningVillageWorld(VillageWorld):
@@ -25,6 +24,9 @@ class BurningVillageWorld(VillageWorld):
     def __init__(self) -> None:
         super().__init__()
         self.show_scorched_pass_gate = False
+        self.show_village_sign = False
+        self.show_villager = False
+        self.show_village_quests = False
         self.wraith.name = "Ashen Oni"
         self.wraith.vitality.maximum = 190
         self.wraith.health = 190
@@ -42,7 +44,6 @@ class BurningVillageWorld(VillageWorld):
             pygame.Rect(880, 690, 82, 48),
             pygame.Rect(1450, 535, 90, 48),
         ]
-        self.obstacles.extend(r.copy() for r in self.fire_pits)
         # A ruined settlement should not reuse the intact village lantern line.
         # Keep only the shrine landmark and replace ordinary roadside lanterns
         # with debris props; the fire pits provide the chapter's warm light.
@@ -54,9 +55,11 @@ class BurningVillageWorld(VillageWorld):
             (720, 490, "barrel"),
             (1210, 500, "barrel"),
         ]
-        # Charred trees are smaller and more widely spaced than the healthy
-        # cedar line in Kagehama, helping the chapter read as a separate place.
-        self.trees = [tree for index, tree in enumerate(self.trees) if index % 3 == 0]
+        # Charred trees are supplied by the regional prop set; healthy village
+        # trees would clash with the scorched chapter palette.
+        self.trees = []
+        self._refresh_scenery_obstacles()
+        self.obstacles.extend(r.copy() for r in self.fire_pits)
         self._embers = [
             (random.Random(8100 + i).randrange(80, 1710),
              random.Random(9100 + i).randrange(100, 1160),
@@ -66,7 +69,6 @@ class BurningVillageWorld(VillageWorld):
 
     def update(self, dt: float) -> None:
         super().update(dt)
-        self.wraith.update(dt)
 
     def draw(self, surface: pygame.Surface, camera: pygame.Vector2,
              player_y: int | None = None) -> None:
@@ -74,7 +76,6 @@ class BurningVillageWorld(VillageWorld):
         # tiles and props retain the original game's pixel scale and anchors.
         surface.fill((25, 23, 22))
         super().draw(surface, camera, player_y)
-        draw_region_set(surface, camera, self.REGION_ID)
         self._draw_fire_atmosphere(surface, camera)
         self._draw_charred_building_marks(surface, camera)
         title_font = pygame.font.Font(None, 25)
@@ -134,8 +135,8 @@ class BurningVillageWorld(VillageWorld):
         west = 0 <= column <= 18 and 17 <= row <= 21
         bend = 16 <= column <= 31 and 14 <= row <= 21 and abs(row - (21 - (column - 16)//3)) <= 2
         east = 29 <= column <= 55 and 16 <= row <= 21
-        north_escape = 9 <= column <= 13 and 7 <= row <= 19
-        south_ally = 36 <= column <= 41 and 19 <= row <= 31
+        north_escape = 11 <= column <= 15 and 7 <= row <= 19
+        south_ally = 43 <= column <= 48 and 19 <= row <= 31
         return west or bend or east or north_escape or south_ally
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:

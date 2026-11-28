@@ -6,7 +6,6 @@ import pygame
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
-from onikage.art.objects.region_props import draw_region_set
 
 
 class RealmBetweenWorlds(VillageWorld):
@@ -16,6 +15,10 @@ class RealmBetweenWorlds(VillageWorld):
 
     def __init__(self) -> None:
         super().__init__()
+        self.show_scorched_pass_gate = False
+        self.show_village_sign = False
+        self.show_villager = False
+        self.show_village_quests = False
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Nameless One"
         self.wraith.vitality.maximum = 420
@@ -31,14 +34,15 @@ class RealmBetweenWorlds(VillageWorld):
         self.fragments = [
             pygame.Rect(250, 270, 230, 66), pygame.Rect(610, 220, 92, 170),
             pygame.Rect(940, 265, 240, 70), pygame.Rect(1390, 250, 205, 88),
-            pygame.Rect(300, 830, 240, 75), pygame.Rect(760, 870, 210, 70),
+            pygame.Rect(300, 830, 240, 75), pygame.Rect(620, 870, 210, 70),
             pygame.Rect(1280, 820, 260, 90),
         ]
-        self.obstacles.extend(r.copy() for r in self.fragments)
         self.decorations = [(430, 490, "shrine"), (720, 720, "shrine"),
                             (950, 470, "barrel"), (1370, 700, "shrine"),
                             (1510, 490, "barrel")]
         self.trees = []
+        self._refresh_scenery_obstacles()
+        self.obstacles.extend(r.copy() for r in self.fragments)
         self._rift_phase = 0.0
 
     def update(self, dt: float) -> None:
@@ -49,14 +53,7 @@ class RealmBetweenWorlds(VillageWorld):
              player_y: int | None = None) -> None:
         surface.fill((8, 7, 18))
         super().draw(surface, camera, player_y)
-        draw_region_set(surface, camera, self.REGION_ID)
-        for area in self.fragments:
-            rect = area.move(-round(camera.x), -round(camera.y))
-            if not surface.get_rect().colliderect(rect):
-                continue
-            pygame.draw.rect(surface, (17, 16, 30), rect)
-            pygame.draw.rect(surface, (75, 57, 91), rect, 2)
-            pygame.draw.line(surface, (107, 69, 132), rect.topleft, rect.bottomright, 1)
+        self._draw_fragments(surface, camera, player_y, foreground=False)
         rift = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         for i in range(7):
             x = int(surface.get_width() * .5 + math.sin(self._rift_phase * .4 + i) * (80 + i * 13))
@@ -70,6 +67,33 @@ class RealmBetweenWorlds(VillageWorld):
         font = pygame.font.Font(None, 25)
         label = font.render("FINAL CHAPTER  ·  THE REALM BETWEEN WORLDS", True, (190, 153, 216))
         surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+
+    def draw_foreground(
+        self,
+        surface: pygame.Surface,
+        camera: pygame.Vector2,
+        player_y: int,
+    ) -> None:
+        super().draw_foreground(surface, camera, player_y)
+        self._draw_fragments(surface, camera, player_y, foreground=True)
+
+    def _draw_fragments(
+        self,
+        surface: pygame.Surface,
+        camera: pygame.Vector2,
+        player_y: int | None,
+        foreground: bool,
+    ) -> None:
+        for area in self.fragments:
+            is_foreground = player_y is not None and area.bottom > player_y
+            if is_foreground != foreground:
+                continue
+            rect = area.move(-round(camera.x), -round(camera.y))
+            if not surface.get_rect().colliderect(rect):
+                continue
+            pygame.draw.rect(surface, (17, 16, 30), rect)
+            pygame.draw.rect(surface, (75, 57, 91), rect, 2)
+            pygame.draw.line(surface, (107, 69, 132), rect.topleft, rect.bottomright, 1)
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(

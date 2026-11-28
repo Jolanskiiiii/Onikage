@@ -6,7 +6,6 @@ import pygame
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
-from onikage.art.objects.region_props import draw_region_set
 
 
 class DrownedTempleWorld(VillageWorld):
@@ -16,6 +15,10 @@ class DrownedTempleWorld(VillageWorld):
 
     def __init__(self) -> None:
         super().__init__()
+        self.show_scorched_pass_gate = False
+        self.show_village_sign = False
+        self.show_villager = False
+        self.show_village_quests = False
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Weeping Bride"
         self.wraith.vitality.maximum = 225
@@ -31,18 +34,24 @@ class DrownedTempleWorld(VillageWorld):
         # central causeway so the existing top-down navigation remains usable.
         self.water = [
             pygame.Rect(250, 300, 360, 110),
-            pygame.Rect(760, 270, 290, 115),
+            pygame.Rect(1000, 270, 220, 115),
             pygame.Rect(1260, 300, 360, 110),
             pygame.Rect(360, 760, 300, 125),
-            pygame.Rect(1040, 760, 340, 125),
+            pygame.Rect(1152, 760, 228, 125),
         ]
-        self.obstacles.extend(r.copy() for r in self.water)
         self.decorations = [
             (790, 710, "shrine"), (500, 490, "barrel"),
-            (990, 760, "shrine"), (1370, 735, "barrel"),
+            (900, 740, "shrine"), (1370, 735, "barrel"),
             (720, 470, "shrine"), (1210, 500, "barrel"),
         ]
-        self.trees = [tree for index, tree in enumerate(self.trees) if index % 4 == 0]
+        self.trees = []
+        self._refresh_scenery_obstacles()
+        self.obstacles.extend(r.copy() for r in self.water)
+        self.obstacles.extend([
+            pygame.Rect(784, 115, 120, 190),
+            pygame.Rect(952, 115, 64, 72),
+            pygame.Rect(976, 115, 120, 190),
+        ])
         self._water_phase = 0.0
 
     def update(self, dt: float) -> None:
@@ -53,8 +62,6 @@ class DrownedTempleWorld(VillageWorld):
              player_y: int | None = None) -> None:
         surface.fill((13, 22, 29))
         super().draw(surface, camera, player_y)
-        draw_region_set(surface, camera, self.REGION_ID)
-        self._draw_water(surface, camera)
         # Dedicated drowned sanctuary: raised stone plinth, teal roof tiers,
         # dark timber pillars and a luminous sealed doorway.
         hx, hy = 760 - round(camera.x), 115 - round(camera.y)
@@ -87,6 +94,7 @@ class DrownedTempleWorld(VillageWorld):
             surface, camera, self.TILE_SIZE, self.COLUMNS, self.ROWS,
             self._is_road, self.REGION_ID,
         )
+        self._draw_water(surface, camera)
 
     def _draw_water(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         for i, pool in enumerate(self.water):
@@ -107,9 +115,9 @@ class DrownedTempleWorld(VillageWorld):
         west = 0 <= column <= 17 and 17 <= row <= 20
         central = 15 <= column <= 40 and 17 <= row <= 19
         east = 38 <= column <= 55 and 17 <= row <= 20
-        north_bridge = 24 <= column <= 29 and 7 <= row <= 18
+        north_bridge = 28 <= column <= 29 and 7 <= row <= 18
         south_bridge = 30 <= column <= 35 and 18 <= row <= 33
-        inner_walk = 20 <= column <= 35 and 10 <= row <= 13
+        inner_walk = 20 <= column <= 30 and 10 <= row <= 13
         return west or central or east or north_bridge or south_bridge or inner_walk
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
