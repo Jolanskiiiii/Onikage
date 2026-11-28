@@ -215,5 +215,5 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Corrected scenery grounding, transparent-sprite anchors, ground-Y depth sorting, culling, fence placement, shrine interaction, and visible-object colliders.
 - Rerouted roads around buildings, moved trees/fences/lanterns/shrines off walking lanes, removed inherited village-only content from later regions, and restored terrain colliders after scenery refreshes.
 - Fixed blocked regional approaches, water/bridge placement, sanctuary/keep wall collision, and guardian animation updates.
-- Bridged the transparent gap between starting-village house foundations and their contact shadows, with continuous-contact regression coverage for all three house variants.
-- Added map-placement and navigation regression tests. `compileall`, all 116 unit tests, and headless render/runtime checks for all six worlds pass.
+- Extended each starting-village house's full-width foundation across its transparent sprite gap before the baked contact shadow, removing visible grass strips for all three variants.
+- Added map-placement and navigation regression tests. `compileall`, all 117 unit tests, and headless render/runtime checks for all six worlds pass.

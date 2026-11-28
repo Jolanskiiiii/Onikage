@@ -4,12 +4,28 @@ import pygame
 from functools import lru_cache
 from onikage.art.objects.region_props import sprite
 
-from onikage.art.effects.ground_shadows import draw_ground_shadow
+
+@lru_cache(maxsize=3)
+def _connected_house_sprite(name: str) -> pygame.Surface:
+    image = sprite(name).copy()
+    visible_rows = [
+        row for row in range(image.get_height())
+        if any(image.get_at((column, row)).a for column in range(image.get_width()))
+    ]
+    for previous, current in zip(visible_rows, visible_rows[1:]):
+        if current > previous + 1:
+            # Extend the foundation so terrain cannot show through before the shadow.
+            for row in range(previous + 1, current):
+                for column in range(image.get_width()):
+                    color = image.get_at((column, previous))
+                    if color.a:
+                        image.set_at((column, row), color)
+    return image
 
 
 @lru_cache(maxsize=24)
 def _scaled_house(name: str, size: tuple[int, int]) -> pygame.Surface:
-    return pygame.transform.scale(sprite(name), size)
+    return pygame.transform.scale(_connected_house_sprite(name), size)
 
 
 def draw_village_building(
@@ -25,19 +41,7 @@ def draw_village_building(
     target_w = int((rect.width + 34) * 0.78)
     target_h = int((rect.height + 42) * 0.78)
     rendered = _scaled_house(names[variant], (target_w, target_h))
-    ground_y = y + rect.height
-    shadow_width = target_w * 3 // 4
-    draw_ground_shadow(
-        surface,
-        (
-            x + (target_w - shadow_width) // 2,
-            ground_y - 28,
-            shadow_width,
-            22,
-        ),
-        opacity=72,
-    )
-    surface.blit(rendered, (x + (rect.width-target_w)//2, ground_y-target_h+3))
+    surface.blit(rendered, (x + (rect.width-target_w)//2, y + rect.height-target_h+3))
 
 
 @lru_cache(maxsize=16)

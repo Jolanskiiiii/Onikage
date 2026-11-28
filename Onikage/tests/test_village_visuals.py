@@ -6,7 +6,10 @@ from onikage.art.effects.ground_shadows import (
     _ground_shadow_surface,
     draw_ground_shadow,
 )
-from onikage.art.environments.village import draw_village_building
+from onikage.art.environments.village import (
+    _connected_house_sprite,
+    draw_village_building,
+)
 from onikage.art.objects.village import (
     draw_village_object,
     _lantern_glow_origin,
@@ -32,6 +35,32 @@ class VillageVisualAlignmentTests(unittest.TestCase):
         self.assertEqual(canvas.get_at((0, 0)).a, 0)
         self.assertGreater(canvas.get_at((25, 12)).a, 0)
         self.assertEqual(canvas.get_at((50, 12)).a, 0)
+
+    def test_house_foundation_connects_across_its_full_width(self):
+        if pygame.display.get_surface() is None:
+            pygame.display.set_mode((320, 240))
+        for name in (
+            "kagehama_house.png",
+            "kagehama_house_b.png",
+            "kagehama_house_c.png",
+        ):
+            with self.subTest(name=name):
+                image = _connected_house_sprite(name)
+                foundation_row = max(
+                    row for row in range(image.get_height())
+                    if any(image.get_at((column, row)).a == 255
+                           for column in range(image.get_width()))
+                )
+                shadow_row = next(
+                    row for row in range(foundation_row + 1, image.get_height())
+                    if any(image.get_at((column, row)).a
+                           for column in range(image.get_width()))
+                )
+                for column in range(image.get_width()):
+                    if image.get_at((column, foundation_row)).a != 255:
+                        continue
+                    for row in range(foundation_row, shadow_row):
+                        self.assertGreater(image.get_at((column, row)).a, 0)
 
     def test_village_houses_have_continuous_ground_contact(self):
         if pygame.display.get_surface() is None:
