@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** A playable village exploration slice with one NPC quest and an integrated real-time combat encounter. Pass 8 adds versioned save reliability, recovery, autosave, and removal of obsolete isometric-only files.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, three ending choices, expanded maps, radar/minimap support, side quests, and recent reliability/map-placement repairs are implemented. Automated checks pass; full end-to-end runtime playtesting remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -44,7 +44,7 @@ The project is intentionally a traditional 2D top-down RPG. Player WASD/arrow mo
 - Victory grants experience. Defeat returns the player to the village with some health restored.
 - The five canonical mask definitions now match the story document's regions, guardians, and named abilities.
 - Inferno Slash uses the charged heavy-attack system; Spirit Veil grants temporary protection; Shadow Step performs a collision-aware dash; Heavenly Judgment performs a timed counter; Phantom Double creates a temporary decoy target for enemy attacks.
-- New masks are awarded only through the matching guardian progression API. The current starting village shrine and Wraith milestones do not award regional masks; the regional guardian chapters are not yet implemented.
+- New masks are awarded only through the matching guardian progression API. All five regional guardian chapters are implemented; the starting village shrine and Wraith milestones do not award regional masks.
 
 ## Run the game
 
@@ -109,17 +109,14 @@ Existing automated tests cover damage, duplicate hit prevention, attack frame ti
 - [RPG Audio](https://kenney.nl/assets/rpg-audio) by Kenney, selected sound effects bundled under CC0. The license is in `onikage/assets/audio/LICENSE.txt`.
 - `onikage/art/characters/akihiro_sheet.png` is a custom-generated sprite sheet created for this project; no third-party character sprite pack was imported.
 
-## Not implemented yet
+## Remaining work
 
-- Additional maps and transitions to a full forest area.
-- More NPCs, enemies, quests, bosses, and battle skills.
+- Full end-to-end playtesting of every region, guardian phase, transition, save/load path, and ending on the target Windows/Pygame setup.
+- More NPCs, optional encounters, side quests, and combat tuning.
 - Persistent leveling/stat progression beyond the current experience reward.
-- A fully interactive equipment and inventory system.
-- Matching sprite sheets for Hana, other NPCs, and additional enemies; their current visuals remain procedural.
-- Additional environment variations and tile art; current village graphics remain largely procedural.
-- Additional UI icon art, background music, and ambient sound variations.
-- Background music and additional ambient sound effects.
-- Additional enemy types, attack animation art, and combat tuning.
+- A deeper equipment/inventory system and additional UI icon art.
+- More environment variations, background music, and ambient sound variations.
+- Optional integration of the packaged prop-reference atlas; the current scenery uses procedural drawing and fallback behavior.
 
 
 ## Pass 9 — Five Mask Story Alignment
@@ -164,6 +161,13 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 
 **Validation:** All source files pass `compileall`. Pygame-dependent tests and live rendering could not be run in this environment because Pygame is unavailable and package installation is blocked. **Important:** the Drowned Temple and remaining guardian chapters are not yet playable; this is a progression fix, not completion of the five-mask campaign.
 
+## Pass 14 — Ashen Oni boss encounter
+
+- Replaced the ordinary Wraith attack with guardian-specific **Cinder Cleave**, with wider reach and heavier knockback.
+- Added an announced enraged phase at 50% health using **Infernal Sweep**, with faster startup, a wider hit area, higher damage, stronger knockback, and a shorter cooldown.
+- Increased the guardian's engagement range while leaving ordinary Wraith combat unchanged.
+- Added regression tests for the first-phase attack and half-health phase transition.
+
 ## Pass 15 — Drowned Temple playable chapter foundation (2026-11-28)
 
 - Added `onikage/drowned_temple.py` with a distinct flooded temple palette, animated water channels, drifting mist, and the Weeping Bride guardian encounter.
@@ -173,4 +177,42 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Preserved the existing top-down camera, tile size, player collision pipeline, and realtime combat implementation.
 - Validation: Python syntax compilation passed. Full Pygame runtime and test suite could not be run in this build environment because Pygame is not installed. Run `py -3.13 -m unittest discover -s tests -v` on the Windows development machine.
 
-**Remaining campaign work:** Cedar Forest, Kurogane Castle, Realm Between Worlds, final guardian/ending sequence, and full playtesting. This build is not yet the complete game.
+**Pass 15 historical scope:** Cedar Forest, Kurogane Castle, Realm Between Worlds, the final guardian/ending sequence, and full playtesting were still outstanding at this pass.
+
+## Passes 16–19 — Remaining regions and campaign integration
+
+- Added the Whispering Cedar Forest with thicket collision, fog/motes, the Hollow Stalker guardian, Fear Mask progression, and gated travel.
+- Added the Fallen Kurogane Castle with bailey/keep routes, rubble collision, the Fallen Shogun guardian, Pride Mask progression, and return travel.
+- Added the Realm Between Worlds with a distinct void palette, floating fragments, the Nameless One guardian, Deception Mask progression, and the final route.
+- Integrated persistent guardian-defeat restoration, region unlock order, campaign chronicle progression, and the Humanity, Curse, and Exile ending choices.
+- Added standalone campaign tests for the five-guardian chain, ending eligibility, and idempotent victory recording. Full runtime playtesting was still outstanding at this stage.
+- Shrine completion opens Kagehama's eastern scorched-pass gate; the Burning Village return route remains available, and a defeated Ashen Oni no longer blocks departure.
+
+## Passes 20–24 — Map redesign and regional presentation
+
+- Replaced the shared road grid with distinct village lanes, a Burning Village evacuation route, temple causeways/bridges, a forest trail, a castle bailey/keep approach, and a realm altar ring.
+- Added regional terrain atlases and spatial-hash terrain handling, and removed generic village buildings from later regions.
+- Added 14 biome-specific decorative regional props while preserving the existing visual-only collision scope.
+- Expanded every world to 84×60 tiles (2688×1920), updated save bounds and woodland handling, and added radar colors, markers, destinations, and quest HUD integration.
+
+## Terrain, atlas, and lantern corrections
+
+- Integrated Kagehama's original 14 grass and 14 road/cobblestone ground variants at the existing 32px tile scale.
+- Kept the packaged prop-reference atlas unwired; sprites load with `convert_alpha()` after display initialization and retain procedural fallback behavior.
+- Removed pale atlas borders and extruded opaque interior edges to prevent terrain seams, with perimeter regression tests.
+- Moved eight village lanterns to road verges and rebuilt village/Burning Village terrain around the corrected contacts.
+
+## Pass 32 — Guardian visuals and Kagehama side quests
+
+- Added cached 64×80 RGBA guardian sprites for Ashen Oni, Weeping Bride, Hollow Stalker, Fallen Shogun, and Nameless One while preserving ordinary Wraith animation, hit reactions, and death presentation.
+- Added Hana's post-shrine quest chain: first the eastern memorial tablet for “The Names on the Stone,” then the southern market cart for “The Merchant's Lost Ledger.”
+- Added gold destination markers, saved quest completion, and active-quest focus in the journal.
+
+## Latest reliability and map-placement repairs (2026-11-29)
+
+- Made regional road predicates static to remove render-time crashes in Cedar Forest, Kurogane Castle, and the Realm Between Worlds.
+- Removed an incorrect global enemy-health maximum that rejected valid later-region guardian saves; added guardian-health save round-trip coverage.
+- Corrected scenery grounding, transparent-sprite anchors, ground-Y depth sorting, culling, fence placement, shrine interaction, and visible-object colliders.
+- Rerouted roads around buildings, moved trees/fences/lanterns/shrines off walking lanes, removed inherited village-only content from later regions, and restored terrain colliders after scenery refreshes.
+- Fixed blocked regional approaches, water/bridge placement, sanctuary/keep wall collision, and guardian animation updates.
+- Added map-placement and navigation regression tests. `compileall`, all 115 unit tests, and headless render/runtime checks for all six worlds pass.

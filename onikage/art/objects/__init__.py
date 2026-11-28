@@ -1,1 +1,0 @@
-"""Pixel-art village props."""

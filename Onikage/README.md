@@ -29,7 +29,7 @@ py -3.13 main.py
 
 Akihiro starts with the Katana. The Yari is found through village exploration, Dual Blades are earned by completing the existing shrine quest, and the Odachi is awarded for defeating the existing wraith encounter. Weapon unlocks and the equipped weapon are saved automatically.
 
-Cursed Masks are discovered only as the existing story progresses: the shrine quest reveals Shadows and opens the Tengu cache, the wraith reveals Wrath and opens the Suffering relic, and Onikage awakens after the four lesser masks are collected. Mask energy, upgrades, ownership, and equipment are saved automatically.
+Cursed Masks are awarded by defeating their regional guardians: Wrath from the Ashen Oni, Grief from the Weeping Bride, Fear from the Hollow Stalker, Pride from the Fallen Shogun, and Deception from the Nameless One. Mask energy, upgrades, ownership, equipment, and campaign progression are saved automatically.
 
 See [PROGRESS_REPORT.md](PROGRESS_REPORT.md) for gameplay details and project status.
 
@@ -43,16 +43,11 @@ The selected Kenney RPG Audio effects are CC0; see
 
 ## Visual direction
 
-ONIKAGE uses a traditional 2D top-down perspective. The current art is palette-driven procedural pixel art; the latest visual pass adds small character, enemy, terrain, roof, and tree details while preserving existing sprite dimensions and gameplay systems. External sprite sheets can be integrated later after their tile size, palette, and license are checked.
+ONIKAGE uses a traditional 2D top-down perspective. The current presentation combines procedural pixel art with bundled directional and guardian sprite sheets plus regional terrain atlases. External sprite sheets can still be integrated after their tile size, palette, and license are checked.
 
 
-## Campaign development note
+## Campaign overview
 
-The Burning Village chapter is now connected as an explorable top-down area after
-completing the Kagehama shrine quest. Approach the eastern scorched-pass gate
-and press **E** to enter; use the return gate in the Burning Village to go back.
-This is an early playable environment pass: its visual palette, ember/fire dressing,
-entry/return travel, and Ashen Oni encounter placeholder are integrated. The
-Ashen Oni currently reuses the existing Wraith sprite and combat behavior; a
-dedicated guardian sprite, bespoke boss phases, and mask reward sequence remain
-unfinished.
+All five guardian regions are connected to the campaign. Completing the Kagehama shrine quest opens the eastern scorched-pass gate to the Burning Village; successive guardian victories unlock the Drowned Temple, Whispering Cedar Forest, Fallen Kurogane Castle, and Realm Between Worlds. Each region has a return route and persistent guardian-defeat state.
+
+The final guardian unlocks the Humanity, Curse, and Exile ending choices. The Ashen Oni has a dedicated sprite and a two-phase encounter. Automated regression checks pass, while full end-to-end runtime playtesting remains ongoing.

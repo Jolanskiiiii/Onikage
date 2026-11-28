@@ -1,1 +1,0 @@
-"""Layered environment backdrops."""
