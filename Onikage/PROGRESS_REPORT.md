@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, three ending choices, expanded maps, radar/minimap support, side quests, and recent reliability/map-placement repairs are implemented. Automated checks pass; full end-to-end runtime playtesting remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, side quests, and recent reliability/map-placement repairs are implemented. Automated checks pass; full end-to-end runtime playtesting remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -219,3 +219,14 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Extended each starting-village house's full-width foundation across its transparent sprite gap before the baked contact shadow, removing visible grass strips for all three variants.
 - Added contextual interaction prompts driven by one shared resolver for drawing and execution, centralized chapter travel descriptors, combat-time prompt suppression, off-screen hiding, and screen-edge clamping. Removed the gate's duplicate static `[E]` hint.
 - Added map-placement, navigation, and contextual-interaction regression tests. `compileall`, all 135 unit tests, and headless render/runtime checks for all six worlds and eight representative prompt targets pass.
+
+## Dedicated Final Choice screen (2026-11-30)
+
+- Replaced the hidden H/C/X ending hotkeys with a dedicated Final Choice state and screen after the Nameless One's first defeat. **C** remains reserved for nearby-combat engagement in exploration and is ignored on the choice screen.
+- Added framed Humanity, Curse, and Exile cards with summaries and epilogue previews. Keyboard and mouse selection are separate from confirmation, preventing accidental ending commits.
+- Saves the final victory before opening the screen. Continue restores post-victory/pre-ending saves to the screen; Escape returns to exploration, where the altar offers `[E] CHOOSE` to reopen it.
+- Confirmation unlocks and saves the selected ending and lore. The result screen shows the epilogue, reports save success or failure, and returns to the menu.
+- Moved the quest-journal hint into the gameplay HUD, fixing a wrapped-text helper bug that leaked HUD text onto ending screens.
+- Added 26 focused Final Choice tests covering eligibility, transitions, input, altar recovery, continue behavior, all ending save round-trips, save failure, rendering, and the HUD regression. No dependencies were added.
+
+**Final Choice verification:** `compileall` passed; all 161 unit tests passed. Seven headless runtime renders—three card selections, three ending results, and the save-failure state—were generated and visually inspected.

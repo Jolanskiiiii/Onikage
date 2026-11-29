@@ -9,24 +9,31 @@ class GameState(Enum):
     QUEST_OFFER = auto()
     QUEST_LOG = auto()
     SETTINGS = auto()
+    FINAL_CHOICE = auto()
 
 
 class GameManager:
     """Keeps screen transitions explicit and rejects invalid transitions."""
 
     _TRANSITIONS = {
-        GameState.MENU: {GameState.EXPLORATION, GameState.SETTINGS},
+        GameState.MENU: {
+            GameState.EXPLORATION,
+            GameState.SETTINGS,
+            GameState.FINAL_CHOICE,
+        },
         GameState.EXPLORATION: {
             GameState.MENU,
             GameState.DIALOGUE,
             GameState.INVENTORY,
             GameState.QUEST_LOG,
+            GameState.FINAL_CHOICE,
         },
         GameState.DIALOGUE: {GameState.EXPLORATION, GameState.QUEST_OFFER},
         GameState.QUEST_OFFER: {GameState.EXPLORATION},
         GameState.QUEST_LOG: {GameState.EXPLORATION},
         GameState.INVENTORY: {GameState.EXPLORATION},
         GameState.SETTINGS: {GameState.MENU},
+        GameState.FINAL_CHOICE: {GameState.EXPLORATION, GameState.MENU},
     }
 
     def __init__(self) -> None:

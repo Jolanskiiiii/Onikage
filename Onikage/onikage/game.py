@@ -56,12 +56,49 @@ class TravelOption:
     notice_time: float = 4.0
 
 
+@dataclass(frozen=True)
+class EndingOption:
+    ending: str
+    title: str
+    summary: str
+    accent: tuple[int, int, int]
+
+
+ENDING_OPTIONS = (
+    EndingOption(
+        "humanity",
+        "HUMANITY",
+        "Seal the masks and return the stolen names.",
+        (210, 176, 108),
+    ),
+    EndingOption(
+        "curse",
+        "CURSE",
+        "Claim the masks and become their keeper.",
+        (190, 82, 79),
+    ),
+    EndingOption(
+        "exile",
+        "EXILE",
+        "Carry the curse beyond the known world.",
+        (137, 122, 181),
+    ),
+)
+
+
 class Game:
     """Owns the Pygame window and controls the current screen."""
 
     SCREEN_SIZE = (1280, 720)
     TARGET_FPS = 60
     AUTOSAVE_INTERVAL_SECONDS = 30.0
+    FINAL_CHOICE_CARDS = (
+        pygame.Rect(76, 200, 362, 220),
+        pygame.Rect(458, 200, 362, 220),
+        pygame.Rect(840, 200, 362, 220),
+    )
+    FINAL_CHOICE_CONFIRM = pygame.Rect(530, 612, 220, 46)
+    FINAL_CHOICE_RETURN = pygame.Rect(510, 558, 260, 50)
 
     def __init__(self) -> None:
         pygame.init()
@@ -95,6 +132,8 @@ class Game:
         self._minimap_scale_data = None
         self.save_manager = SaveManager()
         self.campaign = CampaignProgress()
+        self.final_choice_index = 0
+        self.final_choice_save_succeeded: bool | None = None
         self._autosave_elapsed = 0.0
         saved_game = self.save_manager.load()
         self.menu.set_continue_available(
@@ -140,6 +179,8 @@ class Game:
                 elif action == "exit":
                     self._save_progress()
                     self.running = False
+            elif state == GameState.FINAL_CHOICE:
+                self._handle_final_choice_event(event)
             elif state == GameState.SETTINGS:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.state_manager.transition_to(GameState.MENU)
@@ -163,12 +204,6 @@ class Game:
                     elif event.key == pygame.K_j:
                         self.audio.play_ui(opening=True)
                         self.state_manager.transition_to(GameState.QUEST_LOG)
-                    elif event.key in (pygame.K_h, pygame.K_c, pygame.K_x) and "nameless_one" in self.campaign.defeated_guardians and self.campaign.ending is None:
-                        ending = {pygame.K_h: "humanity", pygame.K_c: "curse", pygame.K_x: "exile"}[event.key]
-                        self.campaign.choose_ending(ending)
-                        self.notice = {"humanity": "Ending: Humanity — the masks are sealed, and Akihiro chooses mercy.", "curse": "Ending: Curse — Akihiro claims the masks and becomes their new keeper.", "exile": "Ending: Exile — Akihiro walks beyond the known world, carrying the curse away."}[ending]
-                        self.notice_time = 7.0
-                        self._save_progress()
                     elif event.key == pygame.K_e:
                         self._interact()
                     elif event.key == pygame.K_c:
@@ -239,6 +274,81 @@ class Game:
                         else:
                             self.state_manager.transition_to(GameState.EXPLORATION)
 
+    def _open_final_choice(self) -> bool:
+        if (
+            self.campaign.ending is not None
+            or "nameless_one" not in self.campaign.defeated_guardians
+        ):
+            return False
+        self.final_choice_index = 0
+        self.final_choice_save_succeeded = None
+        self.audio.play_ui(opening=True)
+        self.state_manager.transition_to(GameState.FINAL_CHOICE)
+        return True
+
+    def _handle_final_choice_event(self, event: pygame.event.Event) -> None:
+        if self.campaign.ending is not None:
+            if event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_ESCAPE,
+                pygame.K_RETURN,
+                pygame.K_SPACE,
+                pygame.K_e,
+            ):
+                self.menu.set_resume_available(True)
+                self.state_manager.transition_to(GameState.MENU)
+            elif (
+                event.type == pygame.MOUSEBUTTONDOWN
+                and event.button == 1
+                and self.FINAL_CHOICE_RETURN.collidepoint(event.pos)
+            ):
+                self.menu.set_resume_available(True)
+                self.state_manager.transition_to(GameState.MENU)
+            return
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_ESCAPE:
+                self.notice = "The final choice waits at the Nameless One's altar."
+                self.notice_time = 4.0
+                self.state_manager.transition_to(GameState.EXPLORATION)
+            elif event.key in (pygame.K_LEFT, pygame.K_a):
+                self.final_choice_index = (self.final_choice_index - 1) % len(ENDING_OPTIONS)
+                self.audio.play_ui(opening=True)
+            elif event.key in (pygame.K_RIGHT, pygame.K_d):
+                self.final_choice_index = (self.final_choice_index + 1) % len(ENDING_OPTIONS)
+                self.audio.play_ui(opening=True)
+            elif pygame.K_1 <= event.key <= pygame.K_3:
+                self.final_choice_index = event.key - pygame.K_1
+                self.audio.play_ui(opening=True)
+            elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_e):
+                self._confirm_final_choice()
+        elif event.type == pygame.MOUSEMOTION:
+            for index, card in enumerate(self.FINAL_CHOICE_CARDS):
+                if card.collidepoint(event.pos):
+                    self.final_choice_index = index
+                    break
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for index, card in enumerate(self.FINAL_CHOICE_CARDS):
+                if card.collidepoint(event.pos):
+                    self.final_choice_index = index
+                    self.audio.play_ui(opening=True)
+                    return
+            if self.FINAL_CHOICE_CONFIRM.collidepoint(event.pos):
+                self._confirm_final_choice()
+
+    def _confirm_final_choice(self) -> None:
+        if (
+            self.campaign.ending is not None
+            or "nameless_one" not in self.campaign.defeated_guardians
+        ):
+            return
+        option = ENDING_OPTIONS[self.final_choice_index]
+        ending = option.ending
+        self.campaign.choose_ending(ending)
+        self.notice = f"Ending chosen: {option.title} — {LORE_FRAGMENTS[f'{ending}_ending']['title']}."
+        self.notice_time = 7.0
+        self.audio.play_ui(opening=True)
+        self.final_choice_save_succeeded = self._save_progress()
+
     def _start_battle(self) -> None:
         if self.player is None or self.world is None:
             return
@@ -282,6 +392,7 @@ class Game:
     def _resolve_combat(self) -> None:
         if self.combat is None or not self.combat.finished:
             return
+        open_final_choice = False
         if self.combat.result == "victory" and not self.combat.experience_awarded:
             reward = self.combat.enemy.experience_reward
             self.player.experience += reward
@@ -310,6 +421,7 @@ class Game:
             if guardian is not None:
                 guardian_id, mask_type, next_region = guardian
                 first_victory = self.campaign.record_guardian_victory(guardian_id)
+                open_final_choice = first_victory and guardian_id == "nameless_one"
                 acquired_mask = self.player.mask_manager.defeat_guardian(mask_type)
                 if first_victory:
                     self.notice += f" {self.combat.enemy.name} is defeated."
@@ -333,10 +445,14 @@ class Game:
             self.notice = "You retreat to the village and recover. Rest before trying again."
             self.notice_time = 4.0
         self.combat = None
+        if open_final_choice:
+            self._open_final_choice()
 
     def _start_new_game(self) -> None:
         self.world = VillageWorld()
         self.campaign = CampaignProgress()
+        self.final_choice_index = 0
+        self.final_choice_save_succeeded = None
         self.player = Player(755, 580)
         self.combat = None
         self.player.direction = "right"
@@ -501,7 +617,8 @@ class Game:
         self.notice_time = 2.5
         self.camera.update(self._camera_target())
         self.menu.set_resume_available(True)
-        self.state_manager.transition_to(GameState.EXPLORATION)
+        if not self._open_final_choice():
+            self.state_manager.transition_to(GameState.EXPLORATION)
         self._autosave_elapsed = 0.0
         self._save_progress()
 
@@ -677,6 +794,8 @@ class Game:
             if self.combat.hit_stop_active:
                 return
             self._resolve_combat()
+            if self.state_manager.current_state != GameState.EXPLORATION:
+                return
         else:
             self.player.mask_manager.update(dt)
 
@@ -735,6 +854,9 @@ class Game:
             return
         if target.kind == "travel":
             self._travel(target.payload)
+            return
+        if target.kind == "final_choice":
+            self._open_final_choice()
             return
         if target.kind == "locked_gate":
             self.notice = target.payload
@@ -824,6 +946,22 @@ class Game:
                 gate = self.world.RETURN_GATE
                 return InteractionTarget(
                     "travel", "E", "RETURN", (gate.centerx, gate.top + 16), option
+                )
+
+        if (
+            isinstance(self.world, RealmBetweenWorlds)
+            and self.world.wraith.health <= 0
+            and "nameless_one" in self.campaign.defeated_guardians
+            and self.campaign.ending is None
+        ):
+            altar = self.world.wraith.interaction_area
+            if pygame.Rect(point[0] - 18, point[1] - 18, 36, 36).colliderect(altar):
+                return InteractionTarget(
+                    "final_choice",
+                    "E",
+                    "CHOOSE",
+                    (altar.centerx, altar.top - 22),
+                    "The Five Masks await your final choice.",
                 )
 
         gate = pygame.Rect(1600, 505, 192, 240)
@@ -974,6 +1112,8 @@ class Game:
         elif state == GameState.SETTINGS:
             self.menu.draw(self.screen)
             self._draw_settings()
+        elif state == GameState.FINAL_CHOICE:
+            self._draw_final_choice()
         elif state in (
             GameState.EXPLORATION,
             GameState.INVENTORY,
@@ -995,6 +1135,152 @@ class Game:
                 self._draw_quest_offer()
             elif state == GameState.QUEST_LOG:
                 self._draw_quest_log()
+
+    def _draw_final_choice(self) -> None:
+        self.screen.fill((9, 8, 15))
+        for index in range(18):
+            shade = 12 + index // 3
+            pygame.draw.rect(
+                self.screen,
+                (shade, max(8, shade - 3), shade + 9),
+                (0, index * 40, self.SCREEN_SIZE[0], 40),
+            )
+        pygame.draw.circle(self.screen, (31, 26, 42), (640, 318), 236)
+        pygame.draw.circle(self.screen, (44, 34, 57), (640, 318), 228, 2)
+        pygame.draw.circle(self.screen, (23, 20, 33), (640, 318), 208)
+        for index in range(34):
+            x = (index * 173 + 41) % self.SCREEN_SIZE[0]
+            y = (index * 97 + int(self.visual_time * (4 + index % 4))) % 610
+            pygame.draw.rect(self.screen, (93, 67, 105), (x, y, 2, 2))
+
+        if self.campaign.ending is not None:
+            self._draw_ending_result()
+            return
+
+        title = self.title_font.render("THE FINAL CHOICE", True, (238, 218, 184))
+        self.screen.blit(title, title.get_rect(center=(640, 72)))
+        subtitle = self.body_font.render(
+            "The Nameless One is gone. What remains is the life you choose.",
+            True,
+            (181, 161, 177),
+        )
+        self.screen.blit(subtitle, subtitle.get_rect(center=(640, 124)))
+        pygame.draw.line(self.screen, (103, 77, 91), (170, 158), (1110, 158), 1)
+
+        for index, (option, card) in enumerate(zip(ENDING_OPTIONS, self.FINAL_CHOICE_CARDS)):
+            selected = index == self.final_choice_index
+            fill = (32 + index * 3, 26, 31 + index * 2) if selected else (20, 19, 26)
+            border = option.accent if selected else (91, 77, 83)
+            draw_frame(self.screen, card, fill, border)
+            if selected:
+                pygame.draw.rect(self.screen, option.accent, (card.x + 12, card.y + 12, card.width - 24, 4))
+            number = pygame.Rect(card.x + 20, card.y + 30, 42, 42)
+            draw_frame(self.screen, number, (25, 23, 29), border)
+            number_text = self.body_font.render(str(index + 1), True, option.accent)
+            self.screen.blit(number_text, number_text.get_rect(center=number.center))
+            icon = item_icon("mask").copy()
+            tint = pygame.Surface(icon.get_size(), pygame.SRCALPHA)
+            tint.fill((*option.accent, 90))
+            icon.blit(tint, (0, 0))
+            self.screen.blit(icon, (card.right - 74, card.y + 25))
+            heading = self.body_font.render(option.title, True, option.accent)
+            self.screen.blit(heading, (card.x + 78, card.y + 39))
+            pygame.draw.line(self.screen, border, (card.x + 20, card.y + 88), (card.right - 20, card.y + 88), 1)
+            self._draw_wrapped_text(
+                option.summary,
+                self.body_font,
+                (card.x + 22, card.y + 108),
+                card.width - 44,
+                (218, 205, 193),
+            )
+            status = self.small_font.render(
+                "SELECTED" if selected else "PRESS " + str(index + 1) + " TO SELECT",
+                True,
+                option.accent if selected else (139, 124, 133),
+            )
+            self.screen.blit(status, status.get_rect(center=(card.centerx, card.bottom - 24)))
+
+        selected_option = ENDING_OPTIONS[self.final_choice_index]
+        lore = LORE_FRAGMENTS[f"{selected_option.ending}_ending"]
+        detail = pygame.Rect(150, 444, 980, 146)
+        draw_frame(self.screen, detail, (17, 16, 23), selected_option.accent)
+        lore_heading = self.body_font.render(
+            f"{selected_option.title}  /  {lore['title']}",
+            True,
+            selected_option.accent,
+        )
+        self.screen.blit(lore_heading, (detail.x + 22, detail.y + 17))
+        self._draw_wrapped_text(
+            lore["text"],
+            self.body_font,
+            (detail.x + 22, detail.y + 52),
+            detail.width - 44,
+            (202, 191, 183),
+            max_lines=3,
+        )
+
+        confirm_hovered = self.FINAL_CHOICE_CONFIRM.collidepoint(pygame.mouse.get_pos())
+        draw_frame(
+            self.screen,
+            self.FINAL_CHOICE_CONFIRM,
+            (45, 35, 31) if confirm_hovered else (30, 25, 28),
+            selected_option.accent,
+        )
+        confirm_text = self.body_font.render(
+            f"CHOOSE {selected_option.title}",
+            True,
+            (240, 219, 185),
+        )
+        self.screen.blit(confirm_text, confirm_text.get_rect(center=self.FINAL_CHOICE_CONFIRM.center))
+        controls = self.small_font.render(
+            "LEFT / RIGHT or A / D  SELECT     1 - 3  SELECT     ENTER / E / SPACE  CONFIRM     ESC  BACK",
+            True,
+            (173, 155, 163),
+        )
+        self.screen.blit(controls, controls.get_rect(center=(640, 686)))
+
+    def _draw_ending_result(self) -> None:
+        option = next(
+            (entry for entry in ENDING_OPTIONS if entry.ending == self.campaign.ending),
+            ENDING_OPTIONS[0],
+        )
+        lore = LORE_FRAGMENTS[f"{option.ending}_ending"]
+        eyebrow = self.small_font.render("THE FIVE MASKS  /  ENDING RECORDED", True, option.accent)
+        self.screen.blit(eyebrow, eyebrow.get_rect(center=(640, 84)))
+        title = self.title_font.render(lore["title"], True, (239, 220, 190))
+        self.screen.blit(title, title.get_rect(center=(640, 143)))
+        ending_label = self.body_font.render(f"{option.title} ENDING", True, option.accent)
+        self.screen.blit(ending_label, ending_label.get_rect(center=(640, 193)))
+        panel = pygame.Rect(190, 242, 900, 246)
+        draw_frame(self.screen, panel, (20, 18, 25), option.accent)
+        pygame.draw.rect(self.screen, option.accent, (panel.centerx - 34, panel.y + 26, 68, 4))
+        self._draw_wrapped_text(
+            lore["text"],
+            self.body_font,
+            (panel.x + 42, panel.y + 64),
+            panel.width - 84,
+            (218, 205, 194),
+            max_lines=5,
+        )
+        saved = self.small_font.render(
+            "YOUR ENDING AND EPILOGUE HAVE BEEN SAVED"
+            if getattr(self, "final_choice_save_succeeded", False)
+            else "SAVE FAILED — YOUR ENDING IS NOT YET ON DISK",
+            True,
+            (155, 143, 151) if getattr(self, "final_choice_save_succeeded", False) else (211, 116, 101),
+        )
+        self.screen.blit(saved, saved.get_rect(center=(640, 516)))
+        return_hovered = self.FINAL_CHOICE_RETURN.collidepoint(pygame.mouse.get_pos())
+        draw_frame(
+            self.screen,
+            self.FINAL_CHOICE_RETURN,
+            (45, 35, 31) if return_hovered else (30, 25, 28),
+            option.accent,
+        )
+        return_text = self.body_font.render("RETURN TO MENU", True, (239, 219, 185))
+        self.screen.blit(return_text, return_text.get_rect(center=self.FINAL_CHOICE_RETURN.center))
+        controls = self.small_font.render("ENTER / E / ESC  RETURN TO MENU", True, (173, 155, 163))
+        self.screen.blit(controls, controls.get_rect(center=(640, 642)))
 
     def _draw_settings(self) -> None:
         self.menu.draw_settings_panel(self.screen, self.fullscreen)
@@ -1287,6 +1573,11 @@ class Game:
             )
             draw_frame(self.screen, quest_panel, (12, 13, 17), (120, 94, 62))
             self.screen.blit(quest_text, (quest_panel.x + 10, quest_panel.y + 9))
+        else:
+            journal_hint = self.small_font.render("J  QUEST JOURNAL", True, (208, 190, 151))
+            journal_panel = pygame.Rect(self.SCREEN_SIZE[0] - journal_hint.get_width() - 38, 18, journal_hint.get_width() + 20, 38)
+            draw_frame(self.screen, journal_panel, (12, 13, 17), (100, 82, 61))
+            self.screen.blit(journal_hint, (journal_panel.x + 10, journal_panel.y + 9))
 
     def _draw_stat_bar(
         self,
@@ -1734,6 +2025,7 @@ class Game:
         position: tuple[int, int],
         max_width: int,
         color: tuple[int, int, int],
+        max_lines: int = 2,
     ) -> None:
         lines: list[str] = []
         current = ""
@@ -1746,11 +2038,6 @@ class Game:
                 current = candidate
         if current:
             lines.append(current)
-        for index, line in enumerate(lines[:2]):
+        for index, line in enumerate(lines[:max_lines]):
             rendered = font.render(line, True, color)
             self.screen.blit(rendered, (position[0], position[1] + index * 28))
-        else:
-            journal_hint = self.small_font.render("J  QUEST JOURNAL", True, (208, 190, 151))
-            journal_panel = pygame.Rect(self.SCREEN_SIZE[0] - journal_hint.get_width() - 38, 18, journal_hint.get_width() + 20, 38)
-            draw_frame(self.screen, journal_panel, (12, 13, 17), (100, 82, 61))
-            self.screen.blit(journal_hint, (journal_panel.x + 10, journal_panel.y + 9))
