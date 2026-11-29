@@ -16,6 +16,7 @@ from onikage.combat import (
     top_down_attack_direction,
 )
 from onikage.enemy import Enemy
+from onikage.encounters import SPAWNS, SPAWN_BY_ID
 from onikage.player import Player
 
 
@@ -83,6 +84,52 @@ class AttackTimingTests(unittest.TestCase):
 
 
 class RealtimeCombatTests(unittest.TestCase):
+    def test_first_boss_phase_uses_base_attack_speed(self) -> None:
+        player = Player(100, 100)
+        enemy = Enemy.from_spawn(SPAWN_BY_ID["kagehama_abandoned_prior"])
+        enemy.place_at(180, 100)
+        combat = RealtimeCombat(player, enemy)
+        combat.target_assist.enabled = False
+
+        for _ in range(28):
+            combat.update(1 / 60)
+
+        self.assertIsNotNone(combat.enemy_attack)
+        self.assertEqual(combat.enemy_phase, 1)
+        self.assertEqual(combat.enemy_attack.speed_multiplier, 1.0)
+
+    def test_every_optional_boss_phase_uses_its_configured_speed(self) -> None:
+        for spawn in SPAWNS:
+            if spawn.kind != "miniboss" or not spawn.phases:
+                continue
+            for index, phase in enumerate(spawn.phases):
+                with self.subTest(encounter=spawn.encounter_id, phase=index + 2):
+                    player = Player(100, 100)
+                    player.apply_progression(20, 0)
+                    player.health = 10_000
+                    enemy = Enemy.from_spawn(spawn)
+                    enemy.place_at(180, 100)
+                    next_ratio = (
+                        spawn.phases[index + 1].health_ratio
+                        if index + 1 < len(spawn.phases)
+                        else 0
+                    )
+                    enemy.health = max(1, int(
+                        enemy.max_health * ((phase.health_ratio + next_ratio) / 2)
+                    ))
+                    combat = RealtimeCombat(player, enemy)
+                    combat.target_assist.enabled = False
+                    combat.update(1 / 60)
+                    self.assertEqual(combat.enemy_phase, index + 2)
+
+                    observed_speed = None
+                    for _ in range(600):
+                        combat.update(1 / 60)
+                        if combat.enemy_attack is not None:
+                            observed_speed = combat.enemy_attack.speed_multiplier
+                            break
+                    self.assertEqual(observed_speed, phase.speed_multiplier)
+
     def test_active_light_attack_hits_enemy_once(self) -> None:
         player = Player(100, 100)
         enemy = Enemy(150, 100)

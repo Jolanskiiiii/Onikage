@@ -1,7 +1,7 @@
 import unittest
 
 from onikage.campaign import CampaignProgress, REGION_ORDER
-from onikage.save_data import SaveData
+from onikage.save_data import SAVE_VERSION, SaveData
 
 
 class CampaignProgressTests(unittest.TestCase):
@@ -38,8 +38,18 @@ class CampaignProgressTests(unittest.TestCase):
         self.assertEqual(progress.ending, "humanity")
 
     def test_invalid_campaign_data_is_rejected(self):
-        with self.assertRaises(ValueError):
-            CampaignProgress.from_dict({"current_region": "unknown"})
+        invalid = (
+            {"current_region": "unknown"},
+            {"current_region": []},
+            {"ending": []},
+            {"unlocked_regions": "kagehama_village"},
+            {"unlocked_regions": ["kagehama_village", 1]},
+            {"defeated_guardians": [{}]},
+            {"lore_unlocked": [None]},
+        )
+        for data in invalid:
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                CampaignProgress.from_dict(data)
 
     def test_campaign_round_trips_through_save_data(self):
         progress = CampaignProgress()
@@ -54,7 +64,7 @@ class CampaignProgressTests(unittest.TestCase):
         old["version"] = 2
         old.pop("campaign")
         loaded = SaveData.from_dict(old)
-        self.assertEqual(loaded.version, 3)
+        self.assertEqual(loaded.version, SAVE_VERSION)
         self.assertEqual(loaded.campaign["current_region"], REGION_ORDER[0])
 
 

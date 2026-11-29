@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, side quests, and recent reliability/map-placement repairs are implemented. Automated checks pass; full end-to-end runtime playtesting remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 221 regression tests, save migration, all 785 target reachability checks, spawn-clearance checks, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -112,9 +112,8 @@ Existing automated tests cover damage, duplicate hit prevention, attack frame ti
 
 ## Remaining work
 
-- Full end-to-end playtesting of every region, guardian phase, transition, save/load path, and ending on the target Windows/Pygame setup.
-- More NPCs, optional encounters, side quests, and combat tuning.
-- Persistent leveling/stat progression beyond the current experience reward.
+- Complete a manual first-playthrough audit of every region, guardian phase, transition, save/load path, and ending on the target Windows/Pygame setup, including confirmation of the main-plus-side playtime target.
+- Continue combat and reward tuning based on observed pacing rather than inflating enemy health or adding mandatory backtracking.
 - A deeper equipment/inventory system and additional UI icon art.
 - More environment variations, background music, and ambient sound variations.
 - Optional integration of the packaged prop-reference atlas; the current scenery uses procedural drawing and fallback behavior.
@@ -230,3 +229,68 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Added 26 focused Final Choice tests covering eligibility, transitions, input, altar recovery, continue behavior, all ending save round-trips, save failure, rendering, and the HUD regression. No dependencies were added.
 
 **Final Choice verification:** `compileall` passed; all 161 unit tests passed. Seven headless runtime renders—three card selections, three ending results, and the save-failure state—were generated and visually inspected.
+
+## Campaign expansion and supplied-asset integration (2026-11-30)
+
+### Authored content
+
+- Expanded the quest registry from 24 to **90 quests**: six main-story quests and 84 side stories, with **489 stages** and **852 objectives**.
+- Added **30 regional investigations**, five in each of the six worlds. Each investigation has its own clue/recovery objectives, three dedicated defeat objectives, and an NPC turn-in; 18 also include an optional multi-phase miniboss.
+- Added a second arc of **36 regional casefiles**, six per world. Each casefile has twelve dedicated standard enemies, two local evidence sites, six two-enemy combat stages, and an NPC turn-in; no repeat-grind or cross-map fetch objectives were added.
+- Expanded quest sites from 12 to **176**: 60 first-arc investigation sites and 72 second-arc casefile sites distributed across the full 2688×1920 worlds rather than the original central spawn line.
+- Expanded fixed encounters from 87 to **609**: 574 standard enemies, 30 minibosses, and five guardians.
+- Added **30 enemy archetypes**: 12 elite standard enemies and 18 optional minibosses. The first arc adds 72 standard placements and 18 boss placements; the second arc adds 432 dedicated standard placements, for **53 total archetypes**.
+- Preserved all existing quest IDs, giver names, main-story order, enemy statistics, weapon rewards, mask rewards, endings, and save schema. Old saves retain their progress while new content begins in its normal unclaimed state.
+- Kept combat strictly one-versus-one, kept rewards one-time, and avoided mandatory backtracking, enemy-health inflation, and repeat-grind objectives.
+
+### Supplied visuals
+
+- Extracted and integrated transparent directional sheets for Hana, Jin, Masanori, and Yurei, plus 64×64 dialogue portraits for those characters and Akihiro.
+- Integrated the five supplied common-enemy sprites: Cursed Samurai, Bandit, Oni Brute, Forest Spirit, and Temple Shade. Their transparent borders, native 72×80 dimensions, distinct silhouettes, and directional flips are regression-tested.
+- Existing Hana art remains in use; supplied sheets preserve three walk frames per direction. Loaders are cached and retain procedural fallbacks.
+- New archetypes reuse the approved sprite families with scale variations rather than introducing external art dependencies. All 30 new archetype renders were inspected in a headless gallery.
+- Retained the traditional top-down camera, screen-space movement/attacks, ground-Y sorting, rectangular collision, full-width house foundations, and foreground occlusion. No isometric graphics were introduced.
+
+### Progression and UI repairs
+
+- Fixed boss phase-speed selection so phase one uses base attack speed and legacy enemies without phase data cannot raise an index error.
+- Added retroactive quest-defeat credit. Encounters killed before accepting a quest or before reaching their stage now count when that objective becomes active, including after loading a save.
+- Shared enemy-target matching across combat events, saved-defeat synchronization, and objective guidance.
+- Expanded journal objective space to three lines. All 90 quests' current objectives fit that limit at the actual UI font and panel width; quest-offer objectives, journal/offer titles, descriptions, giver lines, and reward lines also pass explicit width and wrapping regressions.
+- Casefile investigation objectives use concise world labels while the full clue prose remains available at the quest site, preventing journal overflow without removing lore.
+- Corrected singular ration labels in quest offers and journal rewards.
+
+### Verification
+
+- `python -m compileall -q onikage tests`: passed.
+- Full `unittest` suite: **221 tests passed**.
+- All 29 phase transitions across the 18 multi-phase optional minibosses were exercised in live combat simulation, including each phase's attack-speed selection.
+- All 90 quests were accepted and completed in prerequisite order in a deterministic reward simulation. The run reached level 20 with 290 maximum health, 194 rations including the three starting rations, 167 upgrade seals, and all four weapons. Rewards remain one-time; surplus healing/upgrade currency is not required to finish content and does not extend the playtime estimate.
+- Grid-based breadth-first reachability audit covered all **785 quest-site/enemy targets**. Every target was reachable. A separate collider audit found no enemy spawn inside terrain, a quest-site point, an NPC interaction area, or another enemy spawn.
+
+| Region | Targets | Unreachable | Thorough route pixels | Walking minutes at 170 px/s |
+|---|---:|---:|---:|---:|
+| Kagehama Village | 125 | 0 | 192,656 | 18.9 |
+| Burning Village | 129 | 0 | 188,864 | 18.5 |
+| Drowned Temple | 132 | 0 | 246,800 | 24.2 |
+| Cedar Forest | 134 | 0 | 199,968 | 19.6 |
+| Kurogane Castle | 135 | 0 | 225,888 | 22.1 |
+| Realm Between Worlds | 130 | 0 | 186,720 | 18.3 |
+| **Total** | **785** | **0** | **1,240,896** | **121.7** |
+
+- Headless runtime captures were generated and visually inspected for all six expanded regions, all 30 new enemy archetypes, four supplied NPC portraits/dialogue panels, a second-arc quest offer, second-arc combat and investigation journal stages, and the first and final pages of the 90-entry journal.
+- A real legacy version-1 save was loaded through Continue with the expanded registries: old active/completed quest state and 1,250 seconds of play time were retained, all 90 quests loaded, new investigations remained available, new village enemies spawned, and the subsequent version-4 resave reloaded successfully.
+- A new elite enemy defeat and its active quest counter were serialized together, validated, and restored with the enemy still dead and the objective credit intact.
+- No dependencies were added. Pillow and NumPy were not required.
+
+**Pacing audit:** The thorough main-plus-side route was measured on the same 16-pixel collision grid used by the reachability audit. It totals **1,240,896 pixels** of collider-aware travel in quest/prerequisite order. Ideal automated combat across all 609 encounters takes **46.3 minutes** with the thorough regional loadouts; this excludes travel, dialogue, reading, menus, retries, and human reaction delay. The model also counts 176 evidence-site interactions and 180 NPC dialogue/offer sequences for 90 acceptances and 90 turn-ins.
+
+| Pacing scenario | Average travel speed | Combat multiplier | Site reading | Dialogue/offer | Menus/recovery | Modeled total |
+|---|---:|---:|---:|---:|---:|---:|
+| Efficient | 210 px/s | 1.15× | 5 sec/site | 8 sec/conversation | 8 min | **3 h 18 min** |
+| Typical | 190 px/s | 1.50× | 8 sec/site | 12 sec/conversation | 15 min | **4 h 13 min** |
+| Cautious | 170 px/s | 1.80× | 12 sec/site | 16 sec/conversation | 25 min | **5 h 14 min** |
+
+These are transparent planning estimates, not a claimed completed human playthrough. Even the efficient scenario exceeds the three-hour main-plus-side target without health inflation, repeat-grind objectives, or mandatory cross-map backtracking; NPC turn-ins remain the only required returns. A manual first-playthrough is still required to validate real-world pacing.
+
+**Commit/push status:** Expansion changes are verified locally but not yet committed or pushed.

@@ -11,6 +11,7 @@ from onikage.burning_village import BurningVillageWorld
 from onikage.cedar_forest import CedarForestWorld
 from onikage.drowned_temple import DrownedTempleWorld
 from onikage.kurogane_castle import KuroganeCastleWorld
+from onikage.quest_content import QUEST_SITES
 from onikage.realm_between_worlds import RealmBetweenWorlds
 from onikage.village import TREE_GROUND_OFFSET, VILLAGE_FENCE_LAYOUT, VillageWorld
 
@@ -93,6 +94,102 @@ class MapPlacementRegressionTests(unittest.TestCase):
                     draw_region_prop(canvas, kind, (name, 128, 200, False),
                                      pygame.Vector2(0, 0))
                     self.assertEqual(canvas.get_bounding_rect().bottom, 200)
+
+    def test_enemy_spawns_avoid_terrain_sites_npcs_and_each_other(self):
+        for world_type in ALL_WORLDS:
+            world = world_type()
+            dynamic_ids = {id(enemy.rect) for enemy in world.enemies}
+            static_obstacles = [
+                obstacle for obstacle in world.obstacles
+                if id(obstacle) not in dynamic_ids
+            ]
+            enemies = [enemy for enemy in world.enemies if enemy.health > 0]
+            region_id = "kagehama_village" if world_type is VillageWorld else world.REGION_ID
+            for enemy in enemies:
+                with self.subTest(world=world_type.__name__, enemy=enemy.spawn_id or enemy.name):
+                    self.assertFalse(any(
+                        enemy.rect.colliderect(obstacle)
+                        for obstacle in static_obstacles
+                    ))
+                    self.assertFalse(any(
+                        enemy.rect.colliderect(npc.interaction_area)
+                        for npc in world.npcs
+                    ))
+                    for (region, target), (x, y, _label, _description) in QUEST_SITES.items():
+                        if region == region_id:
+                            self.assertFalse(
+                                enemy.rect.colliderect(pygame.Rect(x - 4, y - 4, 8, 8)),
+                                target,
+                            )
+            for index, first in enumerate(enemies):
+                for second in enemies[index + 1:]:
+                    with self.subTest(
+                        world=world_type.__name__, first=first.spawn_id, second=second.spawn_id,
+                    ):
+                        self.assertFalse(first.rect.colliderect(second.rect))
+
+    def test_every_quest_site_and_enemy_is_reachable_from_entry(self):
+        target_count = 0
+        for world_type in ALL_WORLDS:
+            world = world_type()
+            dynamic_ids = {id(enemy.rect) for enemy in world.enemies}
+            obstacles = [
+                obstacle for obstacle in world.obstacles
+                if id(obstacle) not in dynamic_ids
+            ]
+            body = pygame.Rect(0, 0, 24, 36)
+
+            def walkable(cell):
+                body.topleft = (cell[0] * 16 - 12, cell[1] * 16 - 18)
+                return (
+                    0 <= body.left and body.right <= world.WORLD_SIZE[0]
+                    and 0 <= body.top and body.bottom <= world.WORLD_SIZE[1]
+                    and not any(body.colliderect(obstacle) for obstacle in obstacles)
+                )
+
+            cells = {
+                (column, row)
+                for row in range(world.ROWS * 2)
+                for column in range(world.COLUMNS * 2)
+                if walkable((column, row))
+            }
+            entry = getattr(world, "ENTRY_POINT", (755, 580))
+            entry_cell = (round((entry[0] + 12) / 16), round((entry[1] + 18) / 16))
+            start = min(cells, key=lambda cell: (
+                abs(cell[0] - entry_cell[0]) + abs(cell[1] - entry_cell[1])
+            ))
+            reachable = {start}
+            queue = deque([start])
+            while queue:
+                x, y = queue.popleft()
+                for neighbor in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if neighbor in cells and neighbor not in reachable:
+                        reachable.add(neighbor)
+                        queue.append(neighbor)
+
+            def has_approach(x, y, distance):
+                center = (round(x / 16), round(y / 16))
+                return any(
+                    (
+                        pygame.Vector2(cell[0] * 16, cell[1] * 16)
+                        .distance_to((x, y)) <= distance
+                    )
+                    for cell in reachable
+                    if abs(cell[0] - center[0]) <= 7
+                    and abs(cell[1] - center[1]) <= 7
+                )
+
+            region_id = "kagehama_village" if world_type is VillageWorld else world.REGION_ID
+            for (region, target), (x, y, _label, _description) in QUEST_SITES.items():
+                if region == region_id:
+                    target_count += 1
+                    with self.subTest(world=world_type.__name__, target=target):
+                        self.assertTrue(has_approach(x, y, 48))
+            for enemy in world.enemies:
+                target_count += 1
+                with self.subTest(world=world_type.__name__, enemy=enemy.spawn_id or enemy.name):
+                    self.assertTrue(has_approach(*enemy.sprite_position, 92))
+        self.assertEqual(target_count, 785)
 
     def test_regional_props_avoid_road_tiles(self):
         for world_type in REGION_WORLDS:

@@ -19,6 +19,7 @@ class DrownedTempleWorld(VillageWorld):
         self.show_village_sign = False
         self.show_villager = False
         self.show_village_quests = False
+        self.quest_sites = {}
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Weeping Bride"
         self.wraith.vitality.maximum = 225
@@ -53,6 +54,7 @@ class DrownedTempleWorld(VillageWorld):
             pygame.Rect(976, 115, 120, 190),
         ])
         self._water_phase = 0.0
+        self._load_quest_sites()
 
     def update(self, dt: float) -> None:
         super().update(dt)

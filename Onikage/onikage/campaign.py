@@ -93,11 +93,11 @@ class CampaignProgress:
         self.validate()
 
     def validate(self) -> None:
-        if self.current_region not in REGION_ORDER:
+        if not isinstance(self.current_region, str) or self.current_region not in REGION_ORDER:
             raise ValueError("Unknown campaign region.")
         if not isinstance(self.unlocked_regions, list) or not self.unlocked_regions:
             raise ValueError("Campaign must have at least one unlocked region.")
-        if any(region not in REGION_ORDER for region in self.unlocked_regions):
+        if any(not isinstance(region, str) or region not in REGION_ORDER for region in self.unlocked_regions):
             raise ValueError("Campaign contains an unknown unlocked region.")
         if len(set(self.unlocked_regions)) != len(self.unlocked_regions):
             raise ValueError("Campaign contains duplicate unlocked regions.")
@@ -108,13 +108,15 @@ class CampaignProgress:
         if not isinstance(self.defeated_guardians, list):
             raise ValueError("Guardian progress must be a list.")
         valid_guardians = set(GUARDIAN_BY_REGION.values())
-        if any(name not in valid_guardians for name in self.defeated_guardians):
+        if any(not isinstance(name, str) or name not in valid_guardians for name in self.defeated_guardians):
             raise ValueError("Campaign contains an unknown guardian.")
         if len(set(self.defeated_guardians)) != len(self.defeated_guardians):
             raise ValueError("Campaign contains duplicate guardian records.")
-        if self.ending is not None and self.ending not in VALID_ENDINGS:
+        if self.ending is not None and (not isinstance(self.ending, str) or self.ending not in VALID_ENDINGS):
             raise ValueError("Campaign ending is invalid.")
-        if not isinstance(self.lore_unlocked, list) or any(key not in LORE_FRAGMENTS for key in self.lore_unlocked):
+        if not isinstance(self.lore_unlocked, list) or any(
+            not isinstance(key, str) or key not in LORE_FRAGMENTS for key in self.lore_unlocked
+        ):
             raise ValueError("Campaign lore records are invalid.")
         if len(set(self.lore_unlocked)) != len(self.lore_unlocked):
             raise ValueError("Campaign contains duplicate lore records.")
@@ -172,7 +174,7 @@ class CampaignProgress:
         return True
 
     def choose_ending(self, ending: str) -> None:
-        if ending not in VALID_ENDINGS:
+        if not isinstance(ending, str) or ending not in VALID_ENDINGS:
             raise ValueError("Ending must be humanity, curse, or exile.")
         if "nameless_one" not in self.defeated_guardians:
             raise ValueError("The final guardian must be defeated before choosing an ending.")
@@ -200,10 +202,35 @@ class CampaignProgress:
     def from_dict(cls, data: object) -> "CampaignProgress":
         if not isinstance(data, dict):
             raise ValueError("Campaign save data must be an object.")
+        ending = data.get("ending")
+        unlocked_regions = data.get("unlocked_regions", ["kagehama_village"])
+        defeated_guardians = data.get("defeated_guardians", [])
+        saved_lore = data.get("lore_unlocked", [])
+        if not all(isinstance(value, list) for value in (unlocked_regions, defeated_guardians, saved_lore)):
+            raise ValueError("Campaign progress fields must be lists.")
+        if not all(isinstance(value, str) for value in (*unlocked_regions, *defeated_guardians, *saved_lore)):
+            raise ValueError("Campaign progress entries must be strings.")
+        if ending is not None and not isinstance(ending, str):
+            raise ValueError("Campaign ending must be a string or null.")
+        lore = list(saved_lore)
+        if "burning_village" in unlocked_regions:
+            lore.append("prologue")
+        guardian_lore = {
+            "ashen_oni": "wrath",
+            "weeping_bride": "grief",
+            "hollow_stalker": "fear",
+            "fallen_shogun": "pride",
+            "nameless_one": "deception",
+        }
+        for guardian in defeated_guardians:
+            if guardian in guardian_lore:
+                lore.append(guardian_lore[guardian])
+        if ending in VALID_ENDINGS:
+            lore.append(f"{ending}_ending")
         return cls(
             current_region=data.get("current_region", "kagehama_village"),
-            unlocked_regions=data.get("unlocked_regions", ["kagehama_village"]),
-            defeated_guardians=data.get("defeated_guardians", []),
-            ending=data.get("ending"),
-            lore_unlocked=data.get("lore_unlocked", []),
+            unlocked_regions=unlocked_regions,
+            defeated_guardians=defeated_guardians,
+            ending=ending,
+            lore_unlocked=list(dict.fromkeys(lore)),
         )

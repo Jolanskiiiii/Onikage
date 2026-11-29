@@ -21,7 +21,10 @@ from onikage.masks import (
     create_mask,
 )
 from onikage.player import Player
-from onikage.quests import Quest, QuestLog, QuestStatus
+from onikage.progression import apply_reward, experience_for_level
+from onikage.quest_content import MAIN_QUEST_IDS, QUEST_DEFINITIONS
+from onikage.quests import Quest, QuestLog, QuestObjective, QuestStatus
+from onikage.encounters import EncounterDirector, GUARDIAN_BY_MASK_NAME
 from onikage.save_data import SaveData, SaveManager
 from onikage.village import VillageWorld
 from onikage.burning_village import BurningVillageWorld
@@ -62,6 +65,24 @@ class EndingOption:
     title: str
     summary: str
     accent: tuple[int, int, int]
+
+
+WORLD_TYPES = {
+    "kagehama_village": VillageWorld,
+    "burning_village": BurningVillageWorld,
+    "drowned_temple": DrownedTempleWorld,
+    "cedar_forest": CedarForestWorld,
+    "kurogane_castle": KuroganeCastleWorld,
+    "realm_between_worlds": RealmBetweenWorlds,
+}
+MAIN_QUEST_BY_REGION = {
+    "kagehama_village": "village_shrine_prayer",
+    "burning_village": "ashes_of_home",
+    "drowned_temple": "names_below_water",
+    "cedar_forest": "path_of_fear",
+    "kurogane_castle": "empty_throne",
+    "realm_between_worlds": "world_without_names",
+}
 
 
 ENDING_OPTIONS = (
@@ -117,6 +138,14 @@ class Game:
         self.combat: RealtimeCombat | None = None
         self.audio = GameAudio()
         self.quest_log = QuestLog()
+        self.quest_log.register_all(QUEST_DEFINITIONS)
+        self.region_states: dict[str, dict] = {}
+        self.play_seconds = 0.0
+        self.pending_quest_id: str | None = None
+        self.journal_selection = 0
+        self.journal_scroll = 0
+        self.encounter_director = EncounterDirector()
+        self._combat_checkpoint: dict | None = None
         self.notice = ""
         self.notice_time = 0.0
         self.visual_time = 0.0
@@ -203,9 +232,14 @@ class Game:
                         self.state_manager.transition_to(GameState.INVENTORY)
                     elif event.key == pygame.K_j:
                         self.audio.play_ui(opening=True)
+                        self._select_journal_quest(self._tracked_quest())
                         self.state_manager.transition_to(GameState.QUEST_LOG)
+                    elif event.key == pygame.K_t:
+                        self._cycle_tracked_quest()
                     elif event.key == pygame.K_e:
                         self._interact()
+                    elif event.key == pygame.K_r:
+                        self._use_ration()
                     elif event.key == pygame.K_c:
                         self._start_battle()
                     elif event.key == pygame.K_v:
@@ -243,21 +277,13 @@ class Game:
                     self.audio.play_ui(opening=False)
                     self.state_manager.transition_to(GameState.EXPLORATION)
             elif state == GameState.QUEST_LOG:
-                if event.type == pygame.KEYDOWN and event.key in (
-                    pygame.K_ESCAPE,
-                    pygame.K_j,
-                ):
-                    self.audio.play_ui(opening=False)
-                    self.state_manager.transition_to(GameState.EXPLORATION)
+                self._handle_quest_log_event(event)
             elif state == GameState.QUEST_OFFER:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_RETURN:
-                    quest = self.quest_log.first_available()
-                    if quest is not None:
-                        self.quest_log.accept(quest.quest_id)
-                        self.notice = f"Quest accepted: {quest.title}"
-                        self.notice_time = 4.0
+                    self._accept_pending_quest()
                     self.state_manager.transition_to(GameState.EXPLORATION)
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    self.pending_quest_id = None
                     self.state_manager.transition_to(GameState.EXPLORATION)
             elif state == GameState.DIALOGUE:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
@@ -269,7 +295,14 @@ class Game:
                     pygame.K_e,
                 ):
                     if not self.dialogue.advance():
-                        if self.quest_log.first_available() is not None:
+                        speaker = self.dialogue.speaker
+                        self._record_quest_event("talk", speaker)
+                        ready = self.quest_log.ready_for(speaker)
+                        available = self.quest_log.available_for(speaker)
+                        if ready or available:
+                            for quest in (*ready, *available):
+                                self.quest_log.discover(quest.quest_id)
+                            self.pending_quest_id = (ready or available)[0].quest_id
                             self.state_manager.transition_to(GameState.QUEST_OFFER)
                         else:
                             self.state_manager.transition_to(GameState.EXPLORATION)
@@ -356,14 +389,34 @@ class Game:
             return
         target = self._resolve_interaction_target()
         if target is None or target.kind != "enemy":
-            self.notice = "No enemy nearby. Follow the lantern path north."
+            self.notice = "No enemy nearby. Approach a hostile and press C."
             self.notice_time = 3.0
             return
         self._engage_enemy(target.payload)
 
     def _engage_enemy(self, enemy: object) -> None:
-        if self.combat is None or self.combat.finished:
-            self.combat = RealtimeCombat(self.player, enemy)
+        if self.player is None or self.world is None or enemy.health <= 0:
+            return
+        if self.combat is not None and not self.combat.finished:
+            return
+        if getattr(self, "_combat_checkpoint", None) is None:
+            self.world.safe_position = tuple(self.player.position)
+            director = getattr(self, "encounter_director", None)
+            self._combat_checkpoint = {
+                "world": self.world.snapshot(),
+                "position": tuple(self.player.position),
+                "direction": self.player.direction,
+                "health": self.player.health,
+                "stamina": self.player.stamina,
+                "level": self.player.level,
+                "experience": self.player.experience,
+                "rations": self.player.rations,
+                "weapons": self.player.weapon_inventory.to_dict(),
+                "masks": self.player.mask_manager.to_dict(),
+                "queue": list(director.queue) if director is not None else [],
+            }
+        self.player.combat_locked = True
+        self.combat = RealtimeCombat(self.player, enemy)
         self.notice = f"A {enemy.name} blocks the way."
         self.notice_time = 2.5
 
@@ -376,77 +429,131 @@ class Game:
         if self.combat is not None and not self.combat.finished:
             return self.combat
 
-        enemy = self.world.wraith
-        if enemy.health <= 0:
-            return None
         aim_point = pygame.Vector2(screen_position) + self.camera
-        close_to_enemy = pygame.Vector2(self.player.rect.center).distance_to(
-            enemy.rect.center
-        ) <= 180
-        clicked_enemy = enemy.interaction_area.collidepoint(aim_point)
-        if not (close_to_enemy or clicked_enemy):
-            return None
-        self.combat = RealtimeCombat(self.player, enemy)
-        return self.combat
+        enemies = sorted(
+            (enemy for enemy in self.world.enemies if enemy.health > 0),
+            key=lambda enemy: pygame.Vector2(self.player.rect.center).distance_to(enemy.rect.center),
+        )
+        for enemy in enemies:
+            close = pygame.Vector2(self.player.rect.center).distance_to(enemy.rect.center) <= 180
+            if close or enemy.interaction_area.collidepoint(aim_point):
+                self._engage_enemy(enemy)
+                return self.combat
+        return None
+
+    def _capture_player_state(self) -> dict:
+        return {
+            "position": (self.player.position.x, self.player.position.y),
+            "direction": self.player.direction,
+            "health": self.player.health,
+            "stamina": self.player.stamina,
+            "level": self.player.level,
+            "experience": self.player.experience,
+            "rations": self.player.rations,
+            "weapons": self.player.weapon_inventory.to_dict(),
+            "masks": self.player.mask_manager.to_dict(),
+        }
+
+    def _restore_combat_checkpoint(self) -> None:
+        checkpoint = getattr(self, "_combat_checkpoint", None)
+        if checkpoint is None:
+            return
+        self.world.restore_snapshot(checkpoint["world"])
+        self.player.rect.topleft = checkpoint["position"]
+        self.player.position.update(checkpoint["position"])
+        self.player.direction = checkpoint["direction"]
+        self.player.apply_progression(checkpoint["level"], checkpoint["experience"])
+        self.player.health = checkpoint["health"]
+        self.player.stamina = checkpoint["stamina"]
+        self.player.rations = checkpoint["rations"]
+        self.player.weapon_inventory = WeaponInventory.from_dict(checkpoint["weapons"])
+        self.player.mask_manager = MaskManager.from_dict(checkpoint["masks"])
+        self.player.combat_locked = False
+        director = getattr(self, "encounter_director", None)
+        if director is not None:
+            director.queue = list(checkpoint.get("queue", []))
+            director.active_id = None
 
     def _resolve_combat(self) -> None:
         if self.combat is None or not self.combat.finished:
             return
+        enemy = self.combat.enemy
         open_final_choice = False
-        if self.combat.result == "victory" and not self.combat.experience_awarded:
-            reward = self.combat.enemy.experience_reward
-            self.player.experience += reward
-            self.combat.experience_awarded = True
-            if self.world is not None:
+        if self.combat.result == "victory":
+            first_reward = not getattr(enemy, "reward_granted", False)
+            if first_reward:
+                reward = enemy.experience_reward
+                level_ups = self.player.gain_experience(reward)
+                enemy.reward_granted = True
+                self.combat.experience_awarded = True
+                self.notice = f"Victory! You gained {reward} experience."
+                if level_ups:
+                    self.notice += f" Level {self.player.level} reached."
+                spawn_id = getattr(enemy, "spawn_id", "")
+                archetype_id = getattr(enemy, "archetype_id", "")
+                self._record_quest_event("defeat", spawn_id)
+                self._record_quest_event("defeat", enemy.name)
+                self._record_quest_event("defeat", archetype_id)
+                guardian_encounter = GUARDIAN_BY_MASK_NAME.get(enemy.name)
+                if guardian_encounter is None and spawn_id.startswith("guardian_"):
+                    guardian_encounter = spawn_id
+                if guardian_encounter is not None:
+                    guardian_id = guardian_encounter.removeprefix("guardian_")
+                    mask_type = {
+                        "ashen_oni": MaskType.WRATH,
+                        "weeping_bride": MaskType.GRIEF,
+                        "hollow_stalker": MaskType.FEAR,
+                        "fallen_shogun": MaskType.PRIDE,
+                        "nameless_one": MaskType.DECEPTION,
+                    }[guardian_id]
+                    first_victory = self.campaign.record_guardian_victory(guardian_id)
+                    open_final_choice = first_victory and guardian_id == "nameless_one"
+                    if self.player.mask_manager.defeat_guardian(mask_type):
+                        mask = create_mask(mask_type)
+                        self.notice += f" {mask.display_name} acquired."
+                    self.player.rations = min(999, self.player.rations + 3)
+                    self.player.mask_manager.upgrade_tokens += 2
+                    if first_victory:
+                        self.notice += f" {enemy.name} is defeated; the road onward is open."
+                elif spawn_id == "kagehama_cedar_wraith" or enemy.name == "Cedar-Wood Wraith":
+                    if self.player.weapon_inventory.acquire(WeaponType.ODACHI):
+                        self.notice += " Odachi acquired."
+                    acquired_masks = self.player.mask_manager.advance_story(WRAITH_PROGRESS)
+                    if acquired_masks:
+                        names = ", ".join(create_mask(mask).display_name for mask in acquired_masks)
+                        self.notice += f" {names} mask discovered."
+                    self.player.rations = min(999, self.player.rations + 2)
+                else:
+                    if spawn_id[-2:].isdigit() and int(spawn_id[-2:]) % 5 == 0:
+                        self.player.rations = min(999, self.player.rations + 1)
+                    if getattr(enemy, "speed", 0) and getattr(enemy, "max_health", 0) >= 150:
+                        self.player.mask_manager.upgrade_tokens += 1
                 self.world.obstacles = [
-                    obstacle
-                    for obstacle in self.world.obstacles
-                    if obstacle is not self.combat.enemy.rect
+                    obstacle for obstacle in self.world.obstacles if obstacle is not enemy.rect
                 ]
-            self.combat.enemy.set_animation("death")
-            self.notice = f"Victory! You gained {reward} experience."
-
-            # Regional guardians must advance the five-mask campaign rather
-            # than being treated as the village Wraith milestone. The Burning
-            # Village reuses the existing encounter/combat pipeline, but its
-            # victory has its own persistent story reward.
-            guardian_rewards = {
-                "Ashen Oni": ("ashen_oni", MaskType.WRATH, "The Drowned Temple"),
-                "Weeping Bride": ("weeping_bride", MaskType.GRIEF, "The Whispering Cedar Forest"),
-                "Hollow Stalker": ("hollow_stalker", MaskType.FEAR, "Fallen Kurogane Castle"),
-                "Fallen Shogun": ("fallen_shogun", MaskType.PRIDE, "Realm Between Worlds"),
-                "Nameless One": ("nameless_one", MaskType.DECEPTION, "The final choice"),
-            }
-            guardian = guardian_rewards.get(self.combat.enemy.name)
-            if guardian is not None:
-                guardian_id, mask_type, next_region = guardian
-                first_victory = self.campaign.record_guardian_victory(guardian_id)
-                open_final_choice = first_victory and guardian_id == "nameless_one"
-                acquired_mask = self.player.mask_manager.defeat_guardian(mask_type)
-                if first_victory:
-                    self.notice += f" {self.combat.enemy.name} is defeated."
-                if acquired_mask:
-                    mask = create_mask(mask_type)
-                    self.notice += f" {mask.display_name} acquired: {mask.ability.name} unlocked."
-                if first_victory:
-                    self.notice += f" {next_region} has been revealed in your campaign record."
-            else:
-                acquired_odachi = self.player.weapon_inventory.acquire(WeaponType.ODACHI)
-                acquired_masks = self.player.mask_manager.advance_story(WRAITH_PROGRESS)
-                if acquired_odachi:
-                    self.notice += " Odachi acquired."
-                if acquired_masks:
-                    names = ", ".join(create_mask(mask).display_name for mask in acquired_masks)
-                    self.notice += f" {names} mask discovered."
-            self.notice_time = 5.5
-            self._save_progress()
+                self.world.sync_enemy_obstacles()
+                enemy.set_animation("death")
+                self.notice_time = 5.5
+                self._save_progress()
         elif self.combat.result == "defeat":
-            self.player.health = max(1, self.player.max_health // 2)
-            self.notice = "You retreat to the village and recover. Rest before trying again."
+            self._restore_combat_checkpoint()
+            self.notice = "You retreat to the last safe ground. Restore your strength and try again."
             self.notice_time = 4.0
+            self._save_progress()
+        director = getattr(self, "encounter_director", None)
+        next_encounter = None
+        if director is not None:
+            director.complete_active()
+            next_encounter = director.begin_next()
         self.combat = None
+        self.player.combat_locked = False
+        self._combat_checkpoint = None
         if open_final_choice:
             self._open_final_choice()
+        elif next_encounter is not None and self.world is not None:
+            next_enemy = self.world.enemy_by_id(next_encounter)
+            if next_enemy is not None and next_enemy.health > 0:
+                self._engage_enemy(next_enemy)
 
     def _start_new_game(self) -> None:
         self.world = VillageWorld()
@@ -454,40 +561,22 @@ class Game:
         self.final_choice_index = 0
         self.final_choice_save_succeeded = None
         self.player = Player(755, 580)
-        self.combat = None
         self.player.direction = "right"
-        self.camera.update(self._camera_target())
-        self.notice = ""
-        self.notice_time = 0.0
+        self.combat = None
+        self.player.combat_locked = False
+        self.region_states = {}
+        self.play_seconds = 0.0
+        self.pending_quest_id = None
+        self.journal_selection = 0
+        self.journal_scroll = 0
+        self.encounter_director = EncounterDirector()
+        self._combat_checkpoint = None
         self.dialogue.active = False
         self.quest_log = QuestLog()
-        self.quest_log.add(
-            Quest(
-                quest_id="village_shrine_prayer",
-                title="A Prayer for the Village",
-                giver="Hana, Village Keeper",
-                description="The villagers are frightened by strange lights in the forest.",
-                objective="Visit the village shrine and offer a prayer.",
-            )
-        )
-        self.quest_log.add(
-            Quest(
-                quest_id="names_on_stone",
-                title="The Names on the Stone",
-                giver="Hana, Village Keeper",
-                description="A memorial tablet near the old well has been buried beneath fallen leaves. Hana asks you to restore the names before the spirits forget them.",
-                objective="Find the memorial stone in the eastern garden and pay your respects.",
-            )
-        )
-        self.quest_log.add(
-            Quest(
-                quest_id="merchants_lost_ledger",
-                title="The Merchant's Lost Ledger",
-                giver="Hana, Village Keeper",
-                description="A travelling merchant left his ledger beside the southern market cart. Without it, he cannot remember which families still need supplies.",
-                objective="Search the southern market cart and return the ledger to the village notice board.",
-            )
-        )
+        self.quest_log.register_all(QUEST_DEFINITIONS)
+        self.camera.update(self._camera_target())
+        self.notice = "Speak with Hana at the village shrine to begin your journey."
+        self.notice_time = 6.0
         self.state_manager.transition_to(GameState.EXPLORATION)
         self._autosave_elapsed = 0.0
         self._save_progress()
@@ -501,118 +590,40 @@ class Game:
             return
 
         self.campaign = CampaignProgress.from_dict(save.campaign)
-        # Backfill lore for older saves created before the chronicle was added.
-        if "burning_village" in self.campaign.unlocked_regions:
-            self.campaign.unlock_lore("prologue")
-        for guardian, key in (
-            ("ashen_oni", "wrath"), ("weeping_bride", "grief"),
-            ("hollow_stalker", "fear"), ("fallen_shogun", "pride"),
-            ("nameless_one", "deception"),
-        ):
-            if guardian in self.campaign.defeated_guardians:
-                self.campaign.unlock_lore(key)
-        if self.campaign.ending:
-            self.campaign.unlock_lore(f"{self.campaign.ending}_ending")
-        if self.campaign.current_region == "burning_village":
-            self.world = BurningVillageWorld()
-        elif self.campaign.current_region == "drowned_temple":
-            self.world = DrownedTempleWorld()
-        elif self.campaign.current_region == "cedar_forest":
-            self.world = CedarForestWorld()
-        elif self.campaign.current_region == "kurogane_castle":
-            self.world = KuroganeCastleWorld()
-        elif self.campaign.current_region == "realm_between_worlds":
-            self.world = RealmBetweenWorlds()
-        else:
-            self.world = VillageWorld()
+        self.world = WORLD_TYPES[self.campaign.current_region]()
         self.player = Player(save.player_x, save.player_y)
         self.player.direction = save.direction
+        self.player.apply_progression(save.level, save.experience)
         self.player.health = save.health
         self.player.stamina = save.stamina
-        self.player.level = save.level
-        self.player.experience = save.experience
         self.player.rations = save.rations
         self.player.weapon_inventory = WeaponInventory.from_dict(save.weapon_inventory)
         self.player.mask_manager = MaskManager.from_dict(save.mask_manager)
-        self.world.wraith.health = save.wraith_health
-        guardian_for_region = {
-            "burning_village": "ashen_oni",
-            "drowned_temple": "weeping_bride",
-            "cedar_forest": "hollow_stalker",
-            "kurogane_castle": "fallen_shogun",
-            "realm_between_worlds": "nameless_one",
-        }.get(self.campaign.current_region)
-        if guardian_for_region and guardian_for_region in self.campaign.defeated_guardians:
-            # Keep completed regional guardians defeated after loading a save.
-            self.world.wraith.health = 0
-            self.world.obstacles = [
-                obstacle for obstacle in self.world.obstacles
-                if obstacle is not self.world.wraith.rect
-            ]
-            self.world.wraith.set_animation("death")
-        if "village_shrine_prayer" in save.completed_quest_ids:
-            self.player.mask_manager.advance_story(SHRINE_PROGRESS)
-        if self.world.wraith.health <= 0:
-            self.player.mask_manager.advance_story(WRAITH_PROGRESS)
-        self.world.weapon_pickups = [
-            pickup
-            for pickup in self.world.weapon_pickups
-            if pickup.weapon_type not in self.player.weapon_inventory.owned
-        ]
-        if self.world.wraith.health <= 0:
-            self.world.obstacles = [
-                obstacle
-                for obstacle in self.world.obstacles
-                if obstacle is not self.world.wraith.rect
-            ]
-        self.world.mask_pickups = [
-            pickup
-            for pickup in self.world.mask_pickups
-            if pickup.mask_type not in self.player.mask_manager.owned
-        ]
-
-        self.quest_log = QuestLog()
-        self.quest_log.add(
-            Quest(
-                quest_id="village_shrine_prayer",
-                title="A Prayer for the Village",
-                giver="Hana, Village Keeper",
-                description="The villagers are frightened by strange lights in the forest.",
-                objective="Visit the village shrine and offer a prayer.",
-            )
-        )
-        self.quest_log.add(
-            Quest(
-                quest_id="names_on_stone",
-                title="The Names on the Stone",
-                giver="Hana, Village Keeper",
-                description="A memorial tablet near the old well has been buried beneath fallen leaves. Hana asks you to restore the names before the spirits forget them.",
-                objective="Find the memorial stone in the eastern garden and pay your respects.",
-            )
-        )
-        self.quest_log.add(
-            Quest(
-                quest_id="merchants_lost_ledger",
-                title="The Merchant's Lost Ledger",
-                giver="Hana, Village Keeper",
-                description="A travelling merchant left his ledger beside the southern market cart. Without it, he cannot remember which families still need supplies.",
-                objective="Search the southern market cart and return the ledger to the village notice board.",
-            )
-        )
-        quest = self.quest_log.get("village_shrine_prayer")
-        if quest.quest_id in save.active_quest_ids or quest.quest_id in save.completed_quest_ids:
-            self.quest_log.accept(quest.quest_id)
-        if quest.quest_id in save.completed_quest_ids:
-            self.quest_log.complete(quest.quest_id)
-        for side_id in ("names_on_stone", "merchants_lost_ledger"):
-            side = self.quest_log.get(side_id)
-            if side_id in save.active_quest_ids or side_id in save.completed_quest_ids:
-                self.quest_log.accept(side_id)
-            if side_id in save.completed_quest_ids:
-                self.quest_log.complete(side_id)
-
+        self.player.combat_locked = False
+        self.region_states = {
+            region: state for region, state in save.region_states.items()
+        }
+        self.world.restore_snapshot(save.region_states.get(self.campaign.current_region, {}))
+        self.play_seconds = save.play_seconds
+        self.pending_quest_id = None
+        self.journal_selection = 0
+        self.journal_scroll = 0
+        self.encounter_director = EncounterDirector()
+        self._combat_checkpoint = None
         self.combat = None
         self.dialogue.active = False
+        self.quest_log = QuestLog()
+        self.quest_log.register_all(QUEST_DEFINITIONS)
+        self.quest_log.restore(save.quests, save.active_quest_ids, save.completed_quest_ids)
+        self._sync_quest_defeats()
+        self.world.weapon_pickups = [
+            pickup for pickup in self.world.weapon_pickups
+            if pickup.weapon_type not in self.player.weapon_inventory.owned
+        ]
+        self.world.mask_pickups = [
+            pickup for pickup in self.world.mask_pickups
+            if pickup.mask_type not in self.player.mask_manager.owned
+        ]
         self.notice = "Journey continued."
         self.notice_time = 2.5
         self.camera.update(self._camera_target())
@@ -623,42 +634,166 @@ class Game:
         self._save_progress()
 
     def _save_progress(self) -> bool:
-        """Persist the current safe gameplay snapshot without crashing the game."""
+        """Persist a safe snapshot, restoring the pre-fight checkpoint if needed."""
         if self.player is None or self.world is None:
             return False
         try:
+            active_combat = getattr(self, "combat", None)
+            checkpoint = (
+                getattr(self, "_combat_checkpoint", None)
+                if active_combat is not None and not getattr(active_combat, "finished", False)
+                else None
+            )
+            player_state = checkpoint if checkpoint is not None else self._capture_player_state()
+            snapshot = None
+            if checkpoint is not None:
+                snapshot = checkpoint["world"]
+            elif callable(getattr(self.world, "snapshot", None)):
+                snapshot = self.world.snapshot()
+            region = getattr(
+                self.world,
+                "REGION_ID",
+                getattr(getattr(self, "campaign", None), "current_region", "kagehama_village"),
+            )
+            region_states = dict(getattr(self, "region_states", {}))
+            if snapshot is not None:
+                region_states[region] = snapshot
+            wraith_health = self.world.wraith.health
+            if snapshot is not None:
+                wraith_id = getattr(self.world.wraith, "spawn_id", "")
+                wraith_health = snapshot.get("enemies", {}).get(wraith_id, {}).get("health", wraith_health)
+            quest_log = self.quest_log
+            snapshots = quest_log.to_dict() if callable(getattr(quest_log, "to_dict", None)) else {}
             self.save_manager.save(
                 SaveData(
-                    player_x=self.player.position.x,
-                    player_y=self.player.position.y,
-                    direction=self.player.direction,
-                    health=self.player.health,
-                    stamina=self.player.stamina,
-                    level=self.player.level,
-                    experience=self.player.experience,
-                    rations=self.player.rations,
-                    weapon_inventory=self.player.weapon_inventory.to_dict(),
-                    mask_manager=self.player.mask_manager.to_dict(),
+                    player_x=player_state["position"][0],
+                    player_y=player_state["position"][1],
+                    direction=player_state["direction"],
+                    health=player_state["health"],
+                    stamina=player_state["stamina"],
+                    level=player_state["level"],
+                    experience=player_state["experience"],
+                    rations=player_state["rations"],
+                    weapon_inventory=player_state["weapons"],
+                    mask_manager=player_state["masks"],
                     active_quest_ids=[
-                        quest.quest_id
-                        for quest in self.quest_log.quests
+                        quest.quest_id for quest in quest_log.quests
                         if quest.status == QuestStatus.ACTIVE
                     ],
                     completed_quest_ids=[
-                        quest.quest_id
-                        for quest in self.quest_log.quests
+                        quest.quest_id for quest in quest_log.quests
                         if quest.status == QuestStatus.COMPLETED
                     ],
-                    wraith_health=self.world.wraith.health,
+                    quests=snapshots,
+                    region_states=region_states,
+                    play_seconds=getattr(self, "play_seconds", 0.0),
+                    wraith_health=wraith_health,
                     campaign=getattr(self, "campaign", CampaignProgress()).to_dict(),
                 )
             )
-        except (OSError, TypeError, ValueError) as exc:
+        except (OSError, TypeError, ValueError, AttributeError) as exc:
             self.notice = "Unable to save your journey. Check available disk space and permissions."
             self.notice_time = 4.0
             return False
         self.menu.set_continue_available(True, "Continue your journey")
         return True
+
+    def _record_quest_event(self, kind: str, target: str, count: int = 1) -> None:
+        changed = self.quest_log.record_event(kind, target, count)
+        if not changed:
+            return
+        self._sync_quest_defeats()
+        for quest in changed:
+            if quest.status == QuestStatus.READY_TO_TURN_IN and quest.definition is not None:
+                self.notice = f"Objective complete. Return to {quest.definition.turn_in}."
+                self.notice_time = 4.0
+                return
+        self.notice = "Quest objective updated."
+        self.notice_time = 2.0
+
+    def _sync_quest_defeats(self) -> None:
+        for quest in self.quest_log.quests:
+            if quest.status != QuestStatus.ACTIVE or quest.definition is None:
+                continue
+            while quest.status == QuestStatus.ACTIVE:
+                stage = quest.definition.stages[quest.stage_index]
+                progressed = False
+                for objective in stage.objectives:
+                    if objective.kind != "defeat":
+                        continue
+                    current = quest.counters.get(objective.key, 0)
+                    if current >= objective.count:
+                        continue
+                    defeated = sum(
+                        1 for enemy in self.world.enemies
+                        if enemy.health <= 0 and self._enemy_matches_target(enemy, objective.target)
+                    )
+                    if defeated:
+                        self.quest_log.record_event(
+                            "defeat", objective.target,
+                            min(defeated, objective.count - current),
+                        )
+                        progressed = True
+                if not progressed:
+                    break
+
+    def _accept_pending_quest(self) -> None:
+        quest_id = getattr(self, "pending_quest_id", None)
+        if quest_id is None:
+            return
+        quest = self.quest_log.get(quest_id)
+        if quest.status == QuestStatus.AVAILABLE:
+            self.quest_log.accept(quest_id)
+            self._sync_quest_defeats()
+            if not any(entry.tracked for entry in self.quest_log.quests):
+                self.quest_log.set_tracked(quest_id, True)
+            self.notice = f"Accepted: {quest.title}"
+            self.audio.play_ui(opening=True)
+        elif quest.status == QuestStatus.READY_TO_TURN_IN and quest.definition is not None:
+            reward = quest.definition.rewards
+            apply_reward(
+                self.player,
+                reward,
+                self.campaign,
+                self.player.weapon_inventory,
+                self.player.mask_manager,
+            )
+            self.quest_log.turn_in(quest_id)
+            next_quest = self._tracked_quest()
+            if next_quest is not None:
+                self.quest_log.set_tracked(next_quest.quest_id, True)
+            details = []
+            if reward.experience:
+                details.append(f"{reward.experience} XP")
+            if reward.rations:
+                details.append(f"{reward.rations} rations")
+            if reward.upgrade_tokens:
+                details.append(f"{reward.upgrade_tokens} upgrade seals")
+            if reward.weapon:
+                details.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
+            self.notice = f"Quest complete: {quest.title}."
+            if details:
+                self.notice += " Reward: " + ", ".join(details) + "."
+            self.audio.play_ui(opening=True)
+        self.pending_quest_id = None
+        self.notice_time = 5.0
+        self._save_progress()
+
+    def _use_ration(self) -> None:
+        if self.player is None or self.world is None:
+            return
+        if self.combat is not None and not self.combat.finished:
+            self.notice = "Rations can only be used outside combat."
+            self.notice_time = 2.0
+            return
+        healed = self.player.use_ration()
+        if healed <= 0:
+            self.notice = "No rations remain, or your health is already full."
+            self.notice_time = 2.0
+            return
+        self.notice = f"Used a travel ration and restored {healed} health."
+        self.notice_time = 2.0
+        self._save_progress()
 
     def _acquire_weapon(self, weapon: WeaponType) -> bool:
         if self.player is None:
@@ -765,6 +900,8 @@ class Game:
             return
         if self.player is None or self.world is None:
             return
+        self.play_seconds = getattr(self, "play_seconds", 0.0) + max(0.0, dt)
+        self.player.combat_locked = self.combat is not None and not self.combat.finished
 
         if self.combat is not None:
             self.combat.update(dt, self.world.obstacles)
@@ -800,6 +937,7 @@ class Game:
             self.player.mask_manager.update(dt)
 
         self.world.update(dt)
+        self.world.sync_enemy_obstacles()
         previous_position = self.player.position.copy()
         self.player.update(
             dt,
@@ -809,11 +947,183 @@ class Game:
         )
         self.audio.update_footsteps(dt, self.player.position != previous_position)
         self._keep_player_in_world()
+        self.world.update_ai(dt, self.player.rect, self.combat.enemy if self.combat else None)
         target = self._camera_target()
         easing = 1.0 - 0.001 ** dt
         self.camera += (target - self.camera) * easing
 
         self._update_autosave(dt)
+        self._refresh_quest_guidance()
+
+    def _tracked_quest(self) -> Quest | None:
+        active = [
+            quest for quest in self.quest_log.quests
+            if quest.status in (QuestStatus.ACTIVE, QuestStatus.READY_TO_TURN_IN)
+        ]
+        tracked = [quest for quest in active if quest.tracked]
+        if tracked:
+            return tracked[0]
+        ready = [quest for quest in active if quest.status == QuestStatus.READY_TO_TURN_IN]
+        if ready:
+            return ready[0]
+        current_region = getattr(self.world, "REGION_ID", "kagehama_village")
+        regional_main = [
+            quest for quest in active
+            if quest.definition is not None
+            and quest.quest_id in MAIN_QUEST_IDS
+            and quest.definition.region == current_region
+        ]
+        if regional_main:
+            return regional_main[0]
+        return active[0] if active else None
+
+    @staticmethod
+    def _enemy_matches_target(enemy, target: str) -> bool:
+        return (
+            enemy.spawn_id == target
+            or enemy.sprite_key == target
+            or enemy.name == target
+            or (
+                target.startswith("guardian_")
+                and enemy.name.lower().replace(" ", "_") == target.removeprefix("guardian_")
+            )
+        )
+
+    def _objective_targets(self, quest: Quest) -> list[tuple[str, str, int, int, str]]:
+        if quest.definition is None:
+            return []
+        definition = quest.definition
+        if quest.status == QuestStatus.READY_TO_TURN_IN:
+            objectives = (
+                QuestObjective("talk", definition.turn_in, 1, f"Return to {definition.turn_in}"),
+            )
+        else:
+            objectives = definition.stages[min(quest.stage_index, len(definition.stages) - 1)].objectives
+        targets: list[tuple[str, str, int, int, str]] = []
+        for objective in objectives:
+            if objective.kind in ("inspect", "collect"):
+                if objective.target == "village_shrine":
+                    shrine = getattr(self.world, "shrine_rect", None)
+                    if shrine is not None:
+                        targets.append(("site", objective.target, shrine.centerx, shrine.top, "Village Shrine"))
+                else:
+                    site = getattr(self.world, "quest_sites", {}).get(objective.target)
+                    if site is not None:
+                        targets.append((
+                            "site", objective.target, site[0][0], site[0][1],
+                            site[1].split(":", 1)[0],
+                        ))
+            elif objective.kind == "defeat":
+                candidates = [
+                    enemy for enemy in self.world.enemies
+                    if enemy.health > 0 and self._enemy_matches_target(enemy, objective.target)
+                ]
+                if candidates:
+                    enemy = min(candidates, key=lambda item: (
+                        (item.rect.centerx - self.player.rect.centerx) ** 2
+                        + (item.rect.centery - self.player.rect.centery) ** 2
+                    ))
+                    targets.append((
+                        "enemy", enemy.spawn_id, enemy.rect.centerx, enemy.rect.centery, enemy.name,
+                    ))
+            elif objective.kind == "talk":
+                for npc in self.world.npcs:
+                    if npc.name == objective.target:
+                        targets.append(("npc", npc.name, npc.position[0], npc.position[1], npc.name))
+                        break
+        return targets
+
+    def _refresh_quest_guidance(self) -> None:
+        if self.world is None or not hasattr(self.world, "visible_quest_sites"):
+            return
+        quest = self._tracked_quest()
+        self.world.visible_quest_sites = {
+            target for kind, target, _, _, _ in self._objective_targets(quest)
+            if kind == "site"
+        } if quest is not None else set()
+
+    def _journal_quests(self) -> list[Quest]:
+        return [
+            quest for quest in self.quest_log.quests
+            if quest.discovered or quest.status != QuestStatus.AVAILABLE
+        ]
+
+    def _select_journal_quest(self, quest: Quest | None) -> None:
+        entries = self._journal_quests()
+        if quest is None or quest not in entries:
+            self.journal_selection = 0
+            self.journal_scroll = 0
+            return
+        self.journal_selection = entries.index(quest)
+        self.journal_scroll = max(0, min(
+            self.journal_selection - 2,
+            len(entries) - 4,
+        ))
+
+    def _move_journal_selection(self, amount: int) -> None:
+        entries = self._journal_quests()
+        if not entries:
+            return
+        self.journal_selection = max(0, min(len(entries) - 1, self.journal_selection + amount))
+        if self.journal_selection < self.journal_scroll:
+            self.journal_scroll = self.journal_selection
+        elif self.journal_selection >= self.journal_scroll + 4:
+            self.journal_scroll = self.journal_selection - 3
+
+    def _track_selected_quest(self) -> None:
+        entries = self._journal_quests()
+        if not entries:
+            return
+        quest = entries[min(self.journal_selection, len(entries) - 1)]
+        if quest.status not in (QuestStatus.ACTIVE, QuestStatus.READY_TO_TURN_IN):
+            self.notice = "Only active quests can be tracked."
+            self.notice_time = 2.0
+            return
+        self.quest_log.set_tracked(quest.quest_id, True)
+        self.notice = f"Tracking: {quest.title}"
+        self.notice_time = 2.0
+
+    def _cycle_tracked_quest(self) -> None:
+        entries = [
+            quest for quest in self._journal_quests()
+            if quest.status in (QuestStatus.ACTIVE, QuestStatus.READY_TO_TURN_IN)
+        ]
+        if not entries:
+            self.notice = "Accept a quest before tracking an objective."
+            self.notice_time = 2.0
+            return
+        current = self._tracked_quest()
+        index = entries.index(current) if current in entries else -1
+        quest = entries[(index + 1) % len(entries)]
+        self.quest_log.set_tracked(quest.quest_id, True)
+        self.notice = f"Tracking: {quest.title}"
+        self.notice_time = 2.0
+
+    def _handle_quest_log_event(self, event: pygame.event.Event) -> None:
+        if event.type == pygame.KEYDOWN:
+            if event.key in (pygame.K_ESCAPE, pygame.K_j):
+                self.audio.play_ui(opening=False)
+                self.state_manager.transition_to(GameState.EXPLORATION)
+            elif event.key in (pygame.K_UP, pygame.K_w):
+                self._move_journal_selection(-1)
+            elif event.key in (pygame.K_DOWN, pygame.K_s):
+                self._move_journal_selection(1)
+            elif event.key == pygame.K_t:
+                self._track_selected_quest()
+            elif event.key == pygame.K_PAGEUP:
+                self._move_journal_selection(-4)
+            elif event.key == pygame.K_PAGEDOWN:
+                self._move_journal_selection(4)
+        elif event.type == pygame.MOUSEWHEEL:
+            self._move_journal_selection(event.y)
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            list_panel = pygame.Rect(190, 221, 294, 304)
+            if list_panel.collidepoint(event.pos):
+                row = (event.pos[1] - (list_panel.y + 50)) // 68
+                index = self.journal_scroll + row
+                entries = self._journal_quests()
+                if 0 <= row < 4 and index < len(entries):
+                    self.journal_selection = index
 
     def _update_autosave(self, dt: float) -> None:
         """Accumulate play time and save every interval outside active combat."""
@@ -899,21 +1209,49 @@ class Game:
         message = target.message or ""
         if target.kind == "quest":
             quest_id, site = target.payload
-            quest_state = next(
-                (quest for quest in self.quest_log.quests if quest.quest_id == quest_id),
-                None,
-            )
-            if quest_state is not None and quest_state.status == QuestStatus.ACTIVE:
+            legacy_quests = [
+                quest for quest in self.quest_log.quests
+                if quest.quest_id == quest_id and quest.definition is None
+                and quest.status == QuestStatus.ACTIVE
+            ]
+            for quest_state in legacy_quests:
                 self.quest_log.complete(quest_id)
                 message = f"Quest complete: {quest_state.title}. {site[1]}"
-                self._save_progress()
+            matching_quests = [
+                quest for quest in self.quest_log.quests
+                if quest.status == QuestStatus.ACTIVE
+                and quest.definition is not None
+                and any(
+                    objective.target == quest_id
+                    for objective in quest.definition.stages[quest.stage_index].objectives
+                )
+            ]
+            for quest_state in matching_quests:
+                objective = next(
+                    objective for objective in quest_state.definition.stages[quest_state.stage_index].objectives
+                    if objective.target == quest_id
+                )
+                self._record_quest_event(objective.kind, objective.target)
+                if quest_state.status == QuestStatus.READY_TO_TURN_IN:
+                    message = f"Objective complete: {quest_state.title}. Return to {quest_state.definition.turn_in}."
+            if not any(
+                objective.target == quest_id
+                for quest in self.quest_log.quests
+                if quest.status == QuestStatus.ACTIVE and quest.definition is not None
+                for objective in quest.definition.stages[quest.stage_index].objectives
+            ):
+                self.world.claimed_sites.add(quest_id)
+            if not matching_quests and not legacy_quests:
+                message = site[1]
+            self._save_progress()
         elif target.kind == "shrine" and any(
             quest.status == QuestStatus.ACTIVE
             and quest.quest_id == "village_shrine_prayer"
             for quest in self.quest_log.quests
         ):
-            self.quest_log.complete("village_shrine_prayer")
-            message = "Quest complete: A Prayer for the Village. The shrine glows softly."
+            self._record_quest_event("inspect", "village_shrine")
+            self._record_quest_event("inspect", "village_shrine_prayer")
+            message = "The shrine glows softly. Return to Hana when your prayer is complete."
             self.campaign.complete_prologue()
             if self._acquire_weapon(WeaponType.DUAL_BLADES):
                 message += " Dual Blades acquired."
@@ -921,6 +1259,7 @@ class Game:
             if acquired_masks:
                 names = ", ".join(create_mask(mask).display_name for mask in acquired_masks)
                 message += f" {names} mask discovered."
+            self.world.claimed_sites.add("village_shrine")
             self._save_progress()
         if message:
             self.notice = message
@@ -1091,10 +1430,28 @@ class Game:
         return None
 
     def _travel(self, option: TravelOption) -> None:
-        self.campaign.travel_to(option.region_id)
+        if not self.campaign.travel_to(option.region_id):
+            self.notice = "That road is still sealed."
+            self.notice_time = 3.0
+            return
+        outgoing_region = getattr(self.world, "REGION_ID", "kagehama_village")
+        outgoing_state = self.world.snapshot() if callable(getattr(self.world, "snapshot", None)) else None
+        outgoing_state = outgoing_state or getattr(self, "region_states", {}).get(outgoing_region, {})
+        if outgoing_state:
+            outgoing_state["safe_position"] = [self.player.position.x, self.player.position.y]
+            if not hasattr(self, "region_states"):
+                self.region_states = {}
+            self.region_states[outgoing_region] = outgoing_state
         self.world = option.world_type()
+        incoming_state = getattr(self, "region_states", {}).get(option.region_id, {})
+        self.world.restore_snapshot(incoming_state)
+        self.world.safe_position = tuple(option.entry_point)
         self.player.rect.topleft = option.entry_point
         self.player.position.update(self.player.rect.topleft)
+        self.combat = None
+        self._combat_checkpoint = None
+        self.player.combat_locked = False
+        self.encounter_director = EncounterDirector()
         self.camera.update(self._camera_target())
         self.notice = option.notice
         self.notice_time = option.notice_time
@@ -1295,6 +1652,7 @@ class Game:
             return
 
         camera = self.camera
+        self._refresh_quest_guidance()
         self.world.draw(self.screen, camera, self.player.rect.bottom)
         self.world.draw_mask_pickups(
             self.screen,
@@ -1411,16 +1769,13 @@ class Game:
         def map_point(x: float, y: float) -> tuple[int, int]:
             return (round(offset_x + (x / world_w) * map_w), round(offset_y + (y / world_h) * map_h))
 
-        active_quest = next((q for q in self.quest_log.quests if q.status == QuestStatus.ACTIVE), None)
-        if active_quest is not None:
-            objective = active_quest.objective.lower()
-            target = getattr(self.world, "shrine_rect", None) if "shrine" in objective else None
-            if "guardian" in objective or "defeat" in objective:
-                target = getattr(getattr(self.world, "wraith", None), "rect", None)
-            if target is not None:
-                qx, qy = map_point(target.centerx, target.centery)
-                pygame.draw.circle(radar, (255, 231, 123), (qx, qy), 5, 1)
-                pygame.draw.circle(radar, (255, 231, 123), (qx, qy), 2)
+        tracked_quest = self._tracked_quest()
+        if tracked_quest is not None:
+            for kind, _, x, y, _ in self._objective_targets(tracked_quest):
+                qx, qy = map_point(x, y)
+                color = (255, 231, 123) if kind == "site" else (244, 171, 108)
+                pygame.draw.circle(radar, color, (qx, qy), 5, 1)
+                pygame.draw.circle(radar, color, (qx, qy), 2)
 
         player_x, player_y = map_point(self.player.rect.centerx, self.player.rect.centery)
         pygame.draw.circle(radar, (255, 248, 210), (player_x, player_y), 4)
@@ -1437,7 +1792,7 @@ class Game:
         mask = manager.mask()
         if mask is None:
             return
-        panel = pygame.Rect(18, 148, 310, 92)
+        panel = pygame.Rect(18, 168, 340, 92)
         draw_frame(self.screen, panel, (12, 13, 17), (119, 89, 143))
         icon = pygame.transform.scale(item_icon("mask"), (46, 46))
         self.screen.blit(icon, (panel.x + 12, panel.y + 20))
@@ -1517,7 +1872,7 @@ class Game:
     def _draw_hud(self) -> None:
         if self.player is None:
             return
-        draw_frame(self.screen, pygame.Rect(18, 18, 310, 120), (11, 13, 17))
+        draw_frame(self.screen, pygame.Rect(18, 18, 340, 144), (11, 13, 17))
 
         title = self.body_font.render(
             f"THE EXILED SAMURAI  ·  LV {self.player.level}",
@@ -1525,59 +1880,66 @@ class Game:
             (232, 214, 178),
         )
         self.screen.blit(title, (31, 29))
-        pygame.draw.line(self.screen, (84, 68, 51), (31, 57), (312, 57), 1)
-        self._draw_stat_bar(31, 69, 174, 13, self.player.health / self.player.max_health, (153, 55, 55))
-        self._draw_stat_bar(31, 99, 174, 9, self.player.stamina / self.player.max_stamina, (183, 142, 69))
-        self.screen.blit(self.small_font.render("HP", True, (225, 209, 184)), (215, 63))
-        self.screen.blit(self.small_font.render("STAMINA", True, (225, 209, 184)), (215, 92))
+        pygame.draw.line(self.screen, (84, 68, 51), (31, 57), (345, 57), 1)
+        self._draw_stat_bar(31, 69, 194, 13, self.player.health / self.player.max_health, (153, 55, 55))
+        self._draw_stat_bar(31, 96, 194, 9, self.player.stamina / self.player.max_stamina, (183, 142, 69))
+        self.screen.blit(self.small_font.render("HP", True, (225, 209, 184)), (235, 63))
+        self.screen.blit(self.small_font.render("STAMINA", True, (225, 209, 184)), (235, 90))
+        xp_needed = experience_for_level(self.player.level) if self.player.level < 20 else 0
+        xp_ratio = self.player.experience / xp_needed if xp_needed else 1.0
+        self._draw_stat_bar(31, 119, 194, 8, xp_ratio, (92, 137, 158))
+        xp_label = "MAX XP" if self.player.level >= 20 else f"XP {self.player.experience}/{xp_needed}"
+        self.screen.blit(self.small_font.render(xp_label, True, (184, 208, 211)), (235, 113))
         weapon_slot = WEAPON_ORDER.index(self.player.weapon_inventory.equipped) + 1
         weapon_label = self.small_font.render(
-            f"WEAPON {self.player.weapon_inventory.definition.display_name.upper()}  [{weapon_slot}]",
+            f"{self.player.weapon_inventory.definition.display_name.upper()} [{weapon_slot}]   RATIONS {self.player.rations}",
             True,
             (220, 190, 139),
         )
-        self.screen.blit(weapon_label, (31, 116))
+        self.screen.blit(weapon_label, (31, 137))
 
-        hint = self.small_font.render("WASD MOVE   LMB/RMB ATTACK   1-4/WHEEL WEAPON   V MASK   Q ABILITY   U UPGRADE   E INTERACT", True, (231, 218, 188))
-        hint_panel = pygame.Rect(
-            (self.SCREEN_SIZE[0] - hint.get_width() - 34) // 2,
-            self.SCREEN_SIZE[1] - 49,
-            hint.get_width() + 34,
-            34,
+        controls = (
+            "WASD MOVE   LMB/RMB ATTACK   1-4/WHEEL WEAPON   E INTERACT   C ENGAGE",
+            "V MASK   Q ABILITY   U UPGRADE   R RATION   J JOURNAL   T TRACK   I INVENTORY",
         )
-        draw_frame(self.screen, hint_panel, (12, 13, 17), (94, 77, 58))
-        self.screen.blit(hint, (hint_panel.x + 17, hint_panel.y + 8))
+        for index, line in enumerate(controls):
+            hint = self.small_font.render(line, True, (231, 218, 188))
+            hint_panel = pygame.Rect(
+                (self.SCREEN_SIZE[0] - hint.get_width() - 34) // 2,
+                self.SCREEN_SIZE[1] - 73 + index * 27,
+                hint.get_width() + 34,
+                25,
+            )
+            draw_frame(self.screen, hint_panel, (12, 13, 17), (94, 77, 58))
+            self.screen.blit(hint, (hint_panel.x + 17, hint_panel.y + 5))
 
         if self.notice_time > 0:
             self._draw_notice(self.notice)
 
-        active_quest = next(
-            (
-                quest
-                for quest in self.quest_log.quests
-                if quest.status == QuestStatus.ACTIVE
-            ),
-            None,
-        )
-        if active_quest is not None:
-            quest_text = self.small_font.render(
-                f"QUEST  {active_quest.objective}   [J: JOURNAL]",
+        tracked_quest = self._tracked_quest()
+        quest_panel = pygame.Rect(650, 18, 612, 88)
+        draw_frame(self.screen, quest_panel, (12, 13, 17), (120, 94, 62))
+        if tracked_quest is None:
+            journal_hint = self.small_font.render("J  QUEST JOURNAL", True, (208, 190, 151))
+            self.screen.blit(journal_hint, (quest_panel.x + 16, quest_panel.y + 15))
+            guidance = self.small_font.render("Speak with villagers to discover their stories.", True, (166, 149, 120))
+            self.screen.blit(guidance, (quest_panel.x + 16, quest_panel.y + 47))
+        else:
+            status = "TURN IN" if tracked_quest.status == QuestStatus.READY_TO_TURN_IN else "TRACKING"
+            heading = self.small_font.render(
+                f"{status}  ·  {tracked_quest.title}   [J: JOURNAL  T: NEXT]",
                 True,
                 (231, 211, 170),
             )
-            quest_panel = pygame.Rect(
-                self.SCREEN_SIZE[0] - quest_text.get_width() - 38,
-                18,
-                quest_text.get_width() + 20,
-                38,
+            self.screen.blit(heading, (quest_panel.x + 16, quest_panel.y + 12))
+            self._draw_wrapped_text(
+                tracked_quest.current_objective,
+                self.body_font,
+                (quest_panel.x + 16, quest_panel.y + 39),
+                quest_panel.width - 32,
+                (220, 211, 190),
+                max_lines=2,
             )
-            draw_frame(self.screen, quest_panel, (12, 13, 17), (120, 94, 62))
-            self.screen.blit(quest_text, (quest_panel.x + 10, quest_panel.y + 9))
-        else:
-            journal_hint = self.small_font.render("J  QUEST JOURNAL", True, (208, 190, 151))
-            journal_panel = pygame.Rect(self.SCREEN_SIZE[0] - journal_hint.get_width() - 38, 18, journal_hint.get_width() + 20, 38)
-            draw_frame(self.screen, journal_panel, (12, 13, 17), (100, 82, 61))
-            self.screen.blit(journal_hint, (journal_panel.x + 10, journal_panel.y + 9))
 
     def _draw_stat_bar(
         self,
@@ -1711,39 +2073,66 @@ class Game:
         self.screen.blit(hint, hint.get_rect(center=(640, 587)))
 
     def _draw_quest_offer(self) -> None:
-        quest = self.quest_log.first_available()
+        quest = self.quest_log.get(self.pending_quest_id) if self.pending_quest_id else None
         if quest is None:
             return
+        ready = quest.status == QuestStatus.READY_TO_TURN_IN
         self._draw_scrim(215)
-        panel = pygame.Rect(190, 150, 900, 420)
+        panel = pygame.Rect(190, 135, 900, 450)
         draw_frame(self.screen, panel, (21, 20, 23))
-        title = self.title_font.render("A NEW REQUEST", True, (232, 214, 178))
-        self.screen.blit(title, title.get_rect(center=(640, 203)))
-        pygame.draw.line(self.screen, (92, 72, 53), (232, 239), (1048, 239), 1)
+        title = self.title_font.render("REQUEST COMPLETE" if ready else "A NEW REQUEST", True, (232, 214, 178))
+        self.screen.blit(title, title.get_rect(center=(640, 188)))
+        pygame.draw.line(self.screen, (92, 72, 53), (232, 224), (1048, 224), 1)
         quest_icon = item_icon("shrine")
-        self.screen.blit(quest_icon, (255, 290))
+        self.screen.blit(quest_icon, (255, 275))
         quest_title = self.body_font.render(quest.title, True, (220, 184, 124))
-        self.screen.blit(quest_title, (330, 275))
+        self.screen.blit(quest_title, (330, 258))
+        description = (
+            f"{quest.definition.turn_in} awaits your report."
+            if ready and quest.definition is not None else quest.description
+        )
         self._draw_wrapped_text(
-            quest.description,
+            description,
             self.small_font,
-            (330, 314),
+            (330, 296),
             690,
             (194, 187, 172),
         )
-        objective = self.small_font.render(
-            f"Objective: {quest.objective}",
-            True,
-            (194, 187, 172),
+        objective_text = quest.current_objective if ready else "; ".join(
+            objective.description or f"{objective.kind.title()} {objective.target.replace('_', ' ')}"
+            for objective in quest.definition.stages[0].objectives
+        ) if quest.definition is not None else quest.objective
+        objective_title = self.small_font.render("TURN IN" if ready else "OBJECTIVE", True, (183, 155, 111))
+        self.screen.blit(objective_title, (330, 371))
+        self._draw_wrapped_text(
+            objective_text,
+            self.body_font,
+            (330, 395),
+            690,
+            (220, 211, 190),
+            max_lines=3,
         )
-        self.screen.blit(objective, (330, 382))
-        pygame.draw.line(self.screen, (73, 62, 49), (330, 418), (1025, 418), 1)
+        if quest.definition is not None:
+            reward = quest.definition.rewards
+            details = []
+            if reward.experience:
+                details.append(f"{reward.experience} XP")
+            if reward.rations:
+                details.append(f"{reward.rations} ration" + ("s" if reward.rations != 1 else ""))
+            if reward.upgrade_tokens:
+                details.append(f"{reward.upgrade_tokens} upgrade seals")
+            if reward.weapon:
+                details.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
+            reward_text = "REWARD  " + ("  ·  ".join(details) if details else "The village record will remember.")
+            self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (330, 476))
+        pygame.draw.line(self.screen, (73, 62, 49), (330, 506), (1025, 506), 1)
+        action = "TURN IN" if ready else "ACCEPT"
         controls = self.small_font.render(
-            "ENTER  ACCEPT       ESC  DECLINE",
+            f"ENTER  {action}       ESC  DECLINE",
             True,
             (229, 205, 164),
         )
-        self.screen.blit(controls, controls.get_rect(center=(640, 500)))
+        self.screen.blit(controls, controls.get_rect(center=(640, 540)))
 
     def _draw_quest_log(self) -> None:
         self._draw_scrim(225)
@@ -1752,7 +2141,7 @@ class Game:
         title = self.title_font.render("QUEST JOURNAL", True, (232, 214, 178))
         self.screen.blit(title, title.get_rect(center=(640, 149)))
         subtitle = self.small_font.render(
-            "VILLAGE RECORDS  /  NORTHERN PROVINCE",
+            "DISCOVERED REQUESTS  /  MAIN AND SIDE STORIES",
             True,
             (153, 135, 108),
         )
@@ -1765,69 +2154,110 @@ class Game:
         section = self.small_font.render("KNOWN REQUESTS", True, (183, 155, 111))
         self.screen.blit(section, (list_panel.x + 18, list_panel.y + 17))
 
-        if not self.quest_log.quests:
+        entries = self._journal_quests()
+        if not entries:
             empty = self.body_font.render("No quests discovered.", True, (184, 176, 160))
             self.screen.blit(empty, empty.get_rect(center=detail_panel.center))
+            help_text = self.small_font.render("Speak with villagers to learn about their troubles.", True, (153, 135, 108))
+            self.screen.blit(help_text, help_text.get_rect(center=(detail_panel.centerx, detail_panel.centery + 40)))
         else:
-            for index, quest in enumerate(self.quest_log.quests[:3]):
-                y = list_panel.y + 54 + index * 86
-                entry = pygame.Rect(list_panel.x + 12, y, list_panel.width - 24, 72)
-                draw_frame(self.screen, entry, (37, 34, 31), (135, 102, 62))
+            self.journal_selection = max(0, min(self.journal_selection, len(entries) - 1))
+            max_scroll = max(0, len(entries) - 4)
+            self.journal_scroll = max(0, min(self.journal_scroll, max_scroll))
+            visible = entries[self.journal_scroll:self.journal_scroll + 4]
+            for row, quest in enumerate(visible):
+                index = self.journal_scroll + row
+                y = list_panel.y + 50 + row * 68
+                entry = pygame.Rect(list_panel.x + 12, y, list_panel.width - 24, 60)
+                selected = index == self.journal_selection
+                draw_frame(
+                    self.screen,
+                    entry,
+                    (48, 41, 32) if selected else (34, 32, 30),
+                    (222, 177, 102) if selected else (100, 79, 56),
+                )
                 status = quest.status.name.replace("_", " ")
                 status_color = (
-                    (177, 139, 86)
+                    (222, 177, 102)
+                    if quest.status == QuestStatus.READY_TO_TURN_IN
+                    else (177, 139, 86)
                     if quest.status == QuestStatus.ACTIVE
                     else (133, 153, 118)
                     if quest.status == QuestStatus.COMPLETED
                     else (157, 145, 123)
                 )
-                status_surface = self.small_font.render(status, True, status_color)
-                self.screen.blit(status_surface, (entry.x + 11, entry.y + 9))
-                title_surface = self.small_font.render(
-                    quest.title,
-                    True,
-                    (226, 204, 165),
-                )
-                self.screen.blit(title_surface, (entry.x + 11, entry.y + 37))
+                marker = "*" if quest.tracked else "+" if quest.quest_id in MAIN_QUEST_IDS else " "
+                self.screen.blit(self.small_font.render(f"{marker} {status}", True, status_color), (entry.x + 10, entry.y + 7))
+                title_surface = self.small_font.render(quest.title, True, (226, 204, 165))
+                self.screen.blit(title_surface, (entry.x + 10, entry.y + 33))
 
-            quest = next((q for q in self.quest_log.quests if q.status == QuestStatus.ACTIVE), None)
-            if quest is None:
-                quest = next((q for q in self.quest_log.quests if q.status == QuestStatus.AVAILABLE), self.quest_log.quests[-1])
+            if len(entries) > 4:
+                position = self.small_font.render(
+                    f"{self.journal_selection + 1}/{len(entries)}  ·  WHEEL/ARROWS",
+                    True,
+                    (153, 135, 108),
+                )
+                self.screen.blit(position, (list_panel.x + 18, list_panel.bottom - 27))
+
+            quest = entries[self.journal_selection]
             self.screen.blit(item_icon("shrine"), (detail_panel.x + 20, detail_panel.y + 22))
             quest_title = self.body_font.render(quest.title, True, (220, 184, 124))
             self.screen.blit(quest_title, (detail_panel.x + 88, detail_panel.y + 31))
             status = quest.status.name.replace("_", " ")
             status_surface = self.small_font.render(status, True, (183, 155, 111))
             self.screen.blit(status_surface, (detail_panel.x + 88, detail_panel.y + 62))
+            if quest.tracked:
+                tracked = self.small_font.render("TRACKED", True, (231, 198, 121))
+                self.screen.blit(tracked, (detail_panel.right - tracked.get_width() - 22, detail_panel.y + 34))
             pygame.draw.line(
                 self.screen,
                 (73, 62, 49),
-                (detail_panel.x + 22, detail_panel.y + 102),
-                (detail_panel.right - 22, detail_panel.y + 102),
+                (detail_panel.x + 22, detail_panel.y + 94),
+                (detail_panel.right - 22, detail_panel.y + 94),
                 1,
             )
             self._draw_wrapped_text(
                 quest.description,
                 self.small_font,
-                (detail_panel.x + 24, detail_panel.y + 126),
+                (detail_panel.x + 24, detail_panel.y + 112),
                 detail_panel.width - 48,
                 (194, 187, 172),
+                max_lines=3,
             )
-            objective_title = self.small_font.render(
-                "CURRENT OBJECTIVE",
-                True,
-                (183, 155, 111),
-            )
-            self.screen.blit(objective_title, (detail_panel.x + 24, detail_panel.y + 205))
+            objective_title = self.small_font.render("CURRENT OBJECTIVE", True, (183, 155, 111))
+            self.screen.blit(objective_title, (detail_panel.x + 24, detail_panel.y + 181))
             self._draw_wrapped_text(
-                quest.objective,
+                quest.current_objective,
                 self.body_font,
-                (detail_panel.x + 24, detail_panel.y + 229),
+                (detail_panel.x + 24, detail_panel.y + 205),
                 detail_panel.width - 48,
                 (220, 211, 190),
+                max_lines=3,
             )
-            # The campaign chronicle reveals one lore entry per story milestone.
-            lore_key = self.campaign.lore_unlocked[-1] if self.campaign.lore_unlocked else None
+            giver = self.small_font.render(
+                f"{quest.definition.region.upper() if quest.definition else 'KAGEHAMA VILLAGE'}  ·  {quest.giver}",
+                True,
+                (166, 149, 120),
+            )
+            self.screen.blit(giver, (detail_panel.x + 24, detail_panel.y + 281))
+            if quest.definition is not None:
+                reward = quest.definition.rewards
+                reward_parts = []
+                if reward.experience:
+                    reward_parts.append(f"{reward.experience} XP")
+                if reward.rations:
+                    reward_parts.append(f"{reward.rations} ration" + ("s" if reward.rations != 1 else ""))
+                if reward.upgrade_tokens:
+                    reward_parts.append(f"{reward.upgrade_tokens} seals")
+                if reward.weapon:
+                    reward_parts.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
+                reward_text = "REWARD  " + ("  ·  ".join(reward_parts) if reward_parts else "None")
+                self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (detail_panel.x + 24, detail_panel.y + 307))
+            lore_key = (
+                quest.definition.rewards.lore
+                if quest.definition is not None and quest.definition.rewards.lore in self.campaign.lore_unlocked
+                else self.campaign.lore_unlocked[-1] if self.campaign.lore_unlocked else None
+            )
             if lore_key:
                 lore = LORE_FRAGMENTS[lore_key]
                 lore_label = self.small_font.render(
@@ -1835,22 +2265,15 @@ class Game:
                     True,
                     (191, 151, 103),
                 )
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 278))
-                self._draw_wrapped_text(
-                    lore["text"],
-                    self.small_font,
-                    (detail_panel.x + 24, detail_panel.y + 302),
-                    detail_panel.width - 48,
-                    (190, 183, 169),
-                )
+                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 330))
             else:
-                lore_label = self.small_font.render(
-                    "CHRONICLE  /  No fragments discovered yet",
-                    True,
-                    (130, 119, 103),
-                )
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 290))
-        hint = self.small_font.render("Press J or ESC to return to the village", True, (181, 169, 147))
+                lore_label = self.small_font.render("CHRONICLE  /  No fragments discovered yet", True, (130, 119, 103))
+                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 330))
+        hint = self.small_font.render(
+            "ARROWS/WHEEL SELECT   ·   T TRACK ACTIVE QUEST   ·   J or ESC RETURN",
+            True,
+            (181, 169, 147),
+        )
         self.screen.blit(hint, hint.get_rect(center=(640, 608)))
 
     def _draw_slash_effects(self) -> None:

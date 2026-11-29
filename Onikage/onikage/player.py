@@ -34,6 +34,62 @@ class Player:
         self.walk_time = 0.0
         self.moving = False
 
+    def gain_experience(self, amount: int) -> list[dict[str, int]]:
+        if amount < 0:
+            raise ValueError("Experience cannot be negative.")
+        self.experience += amount
+        level_ups: list[dict[str, int]] = []
+        while self.level < 20:
+            threshold = 50 + 25 * (self.level - 1) + 5 * (self.level - 1) ** 2
+            if self.experience < threshold:
+                break
+            self.experience -= threshold
+            self.level += 1
+            self.vitality.maximum += 10
+            self.max_stamina += 5
+            self.vitality.heal(max(1, self.vitality.maximum // 4))
+            self.stamina = min(self.max_stamina, self.stamina + self.max_stamina // 4)
+            level_ups.append({"level": self.level, "health": self.vitality.maximum, "stamina": self.max_stamina})
+        if self.level >= 20:
+            self.experience = 0
+        return level_ups
+
+    def apply_progression(self, level: int, experience: int) -> None:
+        level = max(1, min(20, level))
+        self.level = 1
+        self.experience = 0
+        self.vitality.maximum = 100
+        self.max_stamina = 100.0
+        self.gain_experience(0)
+        for _ in range(level - 1):
+            self.level += 1
+            self.vitality.maximum += 10
+            self.max_stamina += 5
+        self.experience = max(0, experience)
+
+    def use_ration(self) -> int:
+        if self.combat_locked or self.rations <= 0 or self.health >= self.max_health:
+            return 0
+        self.rations -= 1
+        return self.vitality.heal(max(1, round(self.max_health * 0.35)))
+
+    combat_locked = False
+
+    @property
+    def outgoing_damage_multiplier(self) -> float:
+        return 1.0 + 0.04 * (self.level - 1)
+
+    @property
+    def damage_reduction(self) -> float:
+        return min(0.40, 0.02 * (self.level - 1))
+
+    @property
+    def experience_to_next_level(self) -> int:
+        if self.level >= 20:
+            return 0
+        threshold = 50 + 25 * (self.level - 1) + 5 * (self.level - 1) ** 2
+        return max(0, threshold - self.experience)
+
     def update(
         self,
         dt: float,

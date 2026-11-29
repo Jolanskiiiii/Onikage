@@ -375,6 +375,7 @@ class RealtimeCombat:
         self.player_cooldown = 0.0
         self.enemy_cooldown = 27.0
         self.enemy_phase = 1
+        self.enemy_attack_index = 0
         self.message = f"A {enemy.name} blocks the way."
         self.finished = False
         self.result: str | None = None
@@ -685,7 +686,21 @@ class RealtimeCombat:
             self.transformation_damage_multiplier = 1.0
             self.transformation_speed_multiplier = 1.0
         self.elapsed += dt
-        if self.enemy.name == "Ashen Oni":
+        phases = getattr(self.enemy, "phases", ())
+        if phases:
+            phase_index = 1 + sum(
+                self.enemy.health <= self.enemy.max_health * phase.health_ratio
+                for phase in phases
+            )
+            if phase_index != self.enemy_phase:
+                self.enemy_phase = phase_index
+                phase = phases[phase_index - 2]
+                self.message = phase.message
+                self.enemy_attack = None
+                self.enemy_cooldown = 18
+                if phase.blink_distance:
+                    self._blink_enemy(phase.blink_distance, obstacles or [])
+        elif self.enemy.name == "Ashen Oni":
             phase = 2 if self.enemy.health <= self.enemy.max_health * 0.5 else 1
             if phase != self.enemy_phase:
                 self.enemy_phase = phase
@@ -761,6 +776,27 @@ class RealtimeCombat:
             if self.player_state.stun_remaining <= 0:
                 self.player_state.state = CombatState.IDLE
 
+    def _blink_enemy(self, distance: float, obstacles: list[pygame.Rect]) -> None:
+        away = pygame.Vector2(self.enemy.rect.center) - pygame.Vector2(self.player.rect.center)
+        if away.length_squared() == 0:
+            away = pygame.Vector2(1, 0)
+        away.normalize_ip()
+        original = self.enemy.rect.copy()
+        for angle in (0, 90, -90, 180):
+            vector = away.rotate(angle)
+            self.enemy.rect.center = (
+                round(self.player.rect.centerx + vector.x * distance),
+                round(self.player.rect.centery + vector.y * distance),
+            )
+            if not any(self.enemy.rect.colliderect(obstacle) for obstacle in obstacles if obstacle is not self.enemy.rect):
+                break
+        else:
+            self.enemy.rect = original
+        if hasattr(self.enemy, "sprite_position"):
+            self.enemy.sprite_position = (self.enemy.rect.x - 4, self.enemy.rect.y - 23)
+        if hasattr(self.enemy, "interaction_area"):
+            self.enemy.interaction_area.center = (self.enemy.rect.centerx, self.enemy.rect.centery - 13)
+
     def _advance_enemy_attack(self, dt: float) -> None:
         decoy = self.phantom_decoy
         target = decoy if decoy is not None else self.player
@@ -770,19 +806,30 @@ class RealtimeCombat:
             if self.enemy_cooldown > 0 or self.enemy_state.stun_remaining > 0:
                 return
             distance = pygame.Vector2(target.rect.center).distance_to(self.enemy.rect.center)
-            is_oni = self.enemy.name == "Ashen Oni"
-            attack_definition = ENEMY_ATTACK
-            engage_range = self.ENEMY_ENGAGE_RANGE
-            if is_oni:
+            attack_definition = self.enemy.current_attack() if hasattr(self.enemy, "current_attack") else ENEMY_ATTACK
+            engage_range = max(
+                self.ENEMY_ENGAGE_RANGE,
+                getattr(self.enemy, "preferred_range", 0.0) + 72.0,
+            )
+            if not getattr(self.enemy, "phases", ()) and self.enemy.name == "Ashen Oni":
                 attack_definition = (
                     ASHEN_ONI_ENRAGED_ATTACK if self.enemy_phase == 2
                     else ASHEN_ONI_ATTACK
                 )
                 engage_range = 154.0
+            if not getattr(self.enemy, "phases", ()):
+                attack_definition = replace(attack_definition, damage=self.enemy.attack_power)
+            elif self.enemy_phase > 1 and self.enemy_attack_index % 3 == 2:
+                base_attack = getattr(self.enemy, "attack_definition", attack_definition)
+                attack_definition = replace(base_attack, damage=self.enemy.attack_power)
+            self.enemy_attack_index += 1
+            speed_multiplier = 1.0
+            if getattr(self.enemy, "phases", ()) and self.enemy_phase > 1:
+                speed_multiplier = self.enemy.phases[self.enemy_phase - 2].speed_multiplier
             if distance > engage_range:
                 return
             direction = top_down_attack_direction(self.enemy.rect.center, target.rect.center)
-            self.enemy_attack = AttackInstance(attack_definition, direction)
+            self.enemy_attack = AttackInstance(attack_definition, direction, speed_multiplier=speed_multiplier)
             attack = self.enemy_attack
 
         attack.advance(dt, self.FRAMES_PER_SECOND)
@@ -815,7 +862,11 @@ class RealtimeCombat:
         attack.hitbox.try_hit(Hurtbox(self.player.rect), self.player)
         damage = max(
             1,
-            round(self.weapon.heavy_attack.damage * self.counter_damage_multiplier),
+            round(
+                self.weapon.heavy_attack.damage
+                * self.counter_damage_multiplier
+                * getattr(self.player, "outgoing_damage_multiplier", 1.0)
+            ),
         )
         self.enemy.vitality.apply_damage(damage)
         away = pygame.Vector2(self.enemy.rect.center) - pygame.Vector2(self.player.rect.center)
@@ -851,7 +902,12 @@ class RealtimeCombat:
         if not attack.hitbox.try_hit(Hurtbox(target.rect), target):
             return False
 
-        applied = target.vitality.apply_damage(attack.hitbox.damage.amount)
+        damage = attack.hitbox.damage.amount
+        if attacker is self.player:
+            damage = max(1, round(damage * getattr(self.player, "outgoing_damage_multiplier", 1.0)))
+        elif target is self.player:
+            damage = max(1, round(damage * (1.0 - getattr(self.player, "damage_reduction", 0.0))))
+        applied = target.vitality.apply_damage(damage)
         if applied <= 0:
             return False
         direction = _ATTACK_SPACE_VECTORS.get(

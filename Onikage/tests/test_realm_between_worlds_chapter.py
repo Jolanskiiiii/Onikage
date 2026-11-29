@@ -33,11 +33,16 @@ class RealmBetweenWorldsChapterTests(unittest.TestCase):
         self.assertIn("FINAL CHAPTER", source)
 
     def test_game_routes_saves_and_rewards_final_guardian(self):
+        from onikage.encounters import GUARDIAN_BY_MASK_NAME
+        from onikage.game import WORLD_TYPES
+        from onikage.realm_between_worlds import RealmBetweenWorlds
+
+        self.assertIs(WORLD_TYPES["realm_between_worlds"], RealmBetweenWorlds)
+        self.assertEqual(GUARDIAN_BY_MASK_NAME["Nameless One"], "guardian_nameless_one")
         source = (self.root / "onikage" / "game.py").read_text(encoding="utf-8")
-        self.assertIn('self.campaign.current_region == "realm_between_worlds"', source)
-        self.assertIn('"Nameless One": ("nameless_one", MaskType.DECEPTION', source)
         self.assertIn('self.campaign.choose_ending(ending)', source)
         self.assertIn("def _travel(self, option: TravelOption)", source)
+        self.assertIn("MaskType.DECEPTION", source)
 
 
 if __name__ == "__main__":

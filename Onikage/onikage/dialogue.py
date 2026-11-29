@@ -1,5 +1,6 @@
 import pygame
 
+from onikage.art.characters.npc_sprites import PORTRAIT_IDS, portrait_frame
 from onikage.art.ui.panels import draw_frame, hana_portrait
 
 
@@ -52,10 +53,12 @@ class DialogueSystem:
         name = name_font.render(self.speaker, True, (230, 199, 144))
         surface.blit(name, (nameplate.x + 16, nameplate.y + 4))
 
-        portrait_rect = pygame.Rect(box.x + 22, box.y + 54, 72, 72)
+        portrait_rect = pygame.Rect(box.x + 24, box.y + 52, 72, 72)
         pygame.draw.rect(surface, (9, 12, 15), portrait_rect)
         pygame.draw.rect(surface, (157, 118, 74), portrait_rect, 2)
-        surface.blit(hana_portrait(), (portrait_rect.x + 3, portrait_rect.y + 3))
+        speaker_id = self.speaker.split(",", 1)[0].split("'", 1)[0].strip().lower()
+        portrait = portrait_frame(speaker_id) if speaker_id in PORTRAIT_IDS else hana_portrait()
+        surface.blit(portrait, (portrait_rect.x + 4, portrait_rect.y + 4))
 
         text_left = portrait_rect.right + 20
         lines = self._wrap(self.current_line, text_font, box.right - text_left - 34)

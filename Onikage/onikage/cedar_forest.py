@@ -19,6 +19,7 @@ class CedarForestWorld(VillageWorld):
         self.show_village_sign = False
         self.show_villager = False
         self.show_village_quests = False
+        self.quest_sites = {}
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Hollow Stalker"
         self.wraith.vitality.maximum = 270
@@ -46,6 +47,7 @@ class CedarForestWorld(VillageWorld):
         self._refresh_scenery_obstacles()
         self.obstacles.extend(r.copy() for r in self.thickets)
         self._forest_phase = 0.0
+        self._load_quest_sites()
 
     def update(self, dt: float) -> None:
         super().update(dt)

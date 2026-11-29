@@ -13,11 +13,18 @@ class KuroganeCastleChapterSourceTests(unittest.TestCase):
         self.assertIn("CHAPTER V", source)
 
     def test_game_routes_and_restores_castle_region(self):
+        from onikage.campaign import GUARDIAN_BY_REGION
+        from onikage.encounters import GUARDIAN_BY_MASK_NAME
+        from onikage.game import WORLD_TYPES
+        from onikage.kurogane_castle import KuroganeCastleWorld
+        from onikage.masks import MaskType
+
+        self.assertIs(WORLD_TYPES["kurogane_castle"], KuroganeCastleWorld)
+        self.assertEqual(GUARDIAN_BY_REGION["kurogane_castle"], "fallen_shogun")
+        self.assertEqual(GUARDIAN_BY_MASK_NAME["Fallen Shogun"], "guardian_fallen_shogun")
         source = (self.root / "onikage" / "game.py").read_text(encoding="utf-8")
-        self.assertIn('self.campaign.current_region == "kurogane_castle"', source)
-        self.assertIn('"kurogane_castle": "fallen_shogun"', source)
-        self.assertIn('"Fallen Shogun": ("fallen_shogun", MaskType.PRIDE', source)
         self.assertIn("def _travel(self, option: TravelOption)", source)
+        self.assertIn("MaskType.PRIDE", source)
 
 
 if __name__ == "__main__":

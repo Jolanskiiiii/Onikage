@@ -9,12 +9,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from onikage.masks import MaskManager
-from onikage.campaign import CampaignProgress
+from onikage.masks import MaskManager, SHRINE_PROGRESS, WRAITH_PROGRESS
+from onikage.campaign import CampaignProgress, GUARDIAN_BY_REGION, REGION_ORDER
+from onikage.encounters import ARCHETYPES, SPAWN_BY_ID
+from onikage.quest_content import QUEST_DEFINITIONS
+from onikage.quests import QuestLog
 from onikage.weapons import WeaponInventory
 
 
-SAVE_VERSION = 3
+SAVE_VERSION = 4
 VALID_DIRECTIONS = {"up", "up-right", "right", "down-right", "down", "down-left", "left", "up-left"}
 WORLD_WIDTH = 84 * 32
 WORLD_HEIGHT = 60 * 32
@@ -36,6 +39,9 @@ class SaveData:
     mask_manager: dict[str, Any] = field(default_factory=lambda: MaskManager().to_dict())
     active_quest_ids: list[str] = field(default_factory=list)
     completed_quest_ids: list[str] = field(default_factory=list)
+    quests: dict[str, Any] = field(default_factory=dict)
+    region_states: dict[str, Any] = field(default_factory=dict)
+    play_seconds: float = 0.0
     wraith_health: int = 72
     campaign: dict[str, Any] = field(default_factory=lambda: CampaignProgress().to_dict())
     version: int = SAVE_VERSION
@@ -57,6 +63,9 @@ class SaveData:
             "mask_manager": self.mask_manager,
             "active_quest_ids": list(self.active_quest_ids),
             "completed_quest_ids": list(self.completed_quest_ids),
+            "quests": self.quests,
+            "region_states": self.region_states,
+            "play_seconds": self.play_seconds,
             "wraith_health": self.wraith_health,
             "campaign": self.campaign,
         }
@@ -67,7 +76,7 @@ class SaveData:
             raise ValueError("Save root must be a JSON object.")
 
         version = _integer(data.get("version", 1), "version", minimum=1)
-        if version not in (1, 2, SAVE_VERSION):
+        if version not in (1, 2, 3, SAVE_VERSION):
             raise ValueError(f"Unsupported save version: {version}.")
 
         player = data.get("player", {})
@@ -95,6 +104,22 @@ class SaveData:
             raise ValueError("Saved weapon or mask data is invalid.") from exc
 
         campaign = CampaignProgress.from_dict(data.get("campaign", {}))
+        if "burning_village" in campaign.unlocked_regions:
+            mask_manager.progression.add(SHRINE_PROGRESS)
+
+        active_quest_ids = _string_list(data.get("active_quest_ids"))
+        completed_quest_ids = _string_list(data.get("completed_quest_ids"))
+        quest_log = QuestLog()
+        quest_log.register_all(QUEST_DEFINITIONS)
+        quest_log.restore(data.get("quests"), active_quest_ids, completed_quest_ids)
+        quest_snapshots = quest_log.to_dict()
+        region_states = _region_states(data.get("region_states"), campaign, data.get("wraith_health", 72))
+        village_enemy = region_states.get("kagehama_village", {}).get("enemies", {}).get("kagehama_cedar_wraith")
+        if village_enemy and village_enemy["health"] <= 0:
+            mask_manager.progression.add(WRAITH_PROGRESS)
+        play_seconds = _number(data.get("play_seconds", 0.0), "play_seconds")
+        if play_seconds < 0 or play_seconds > 100_000_000:
+            raise ValueError("Play time is outside supported limits.")
 
         health = _integer(player.get("health", 100), "player.health", minimum=0)
         stamina = _number(player.get("stamina", 100.0), "player.stamina")
@@ -103,7 +128,9 @@ class SaveData:
         rations = _integer(player.get("rations", 3), "player.rations", minimum=0)
         wraith_health = _integer(data.get("wraith_health", 72), "wraith_health", minimum=0)
 
-        if health > 100 or not 0 <= stamina <= 100 or level > 999 or experience > 1_000_000_000:
+        max_health = 100 + 10 * (level - 1)
+        max_stamina = 100.0 + 5 * (level - 1)
+        if health > max_health or not 0 <= stamina <= max_stamina or level > 20 or experience > 1_000_000_000:
             raise ValueError("Saved player statistics are outside supported limits.")
         if rations > 999:
             raise ValueError("Saved progression values are outside supported limits.")
@@ -119,8 +146,17 @@ class SaveData:
             rations=rations,
             weapon_inventory=inventory.to_dict(),
             mask_manager=mask_manager.to_dict(),
-            active_quest_ids=_string_list(data.get("active_quest_ids")),
-            completed_quest_ids=_string_list(data.get("completed_quest_ids")),
+            active_quest_ids=[
+                quest_id for quest_id, snapshot in quest_snapshots.items()
+                if snapshot["status"] == "active"
+            ],
+            completed_quest_ids=[
+                quest_id for quest_id, snapshot in quest_snapshots.items()
+                if snapshot["status"] == "completed"
+            ],
+            quests=quest_snapshots,
+            region_states=region_states,
+            play_seconds=play_seconds,
             wraith_health=wraith_health,
             campaign=campaign.to_dict(),
             version=SAVE_VERSION,
@@ -146,6 +182,84 @@ def _string_list(value: object) -> list[str]:
     if not isinstance(value, list):
         return []
     return [entry for entry in value if isinstance(entry, str)]
+
+
+def _region_states(value: object, campaign: CampaignProgress, legacy_health: object) -> dict[str, dict]:
+    if value is None:
+        value = {}
+    if not isinstance(value, dict):
+        raise ValueError("Regional encounter save data must be an object.")
+    wraith_health = _integer(legacy_health, "wraith_health", minimum=0)
+    if wraith_health > 100_000:
+        raise ValueError("Legacy enemy health is outside supported limits.")
+    normalized: dict[str, dict] = {}
+    for region, raw_state in value.items():
+        if region not in REGION_ORDER or not isinstance(raw_state, dict):
+            raise ValueError("Regional encounter save data contains an invalid region.")
+        raw_enemies = raw_state.get("enemies", {})
+        if not isinstance(raw_enemies, dict):
+            raise ValueError("Regional enemy records must be an object.")
+        enemies: dict[str, dict] = {}
+        for encounter_id, raw_enemy in raw_enemies.items():
+            spawn = SPAWN_BY_ID.get(encounter_id)
+            if spawn is None or spawn.region != region or not isinstance(raw_enemy, dict):
+                raise ValueError("Regional enemy record is invalid.")
+            maximum = ARCHETYPES[spawn.archetype_id].max_health
+            health = _integer(raw_enemy.get("health", maximum), "enemy.health", minimum=0)
+            if health > maximum:
+                raise ValueError("Enemy health is outside supported limits.")
+            x = _number(raw_enemy.get("x", spawn.x), "enemy.x")
+            y = _number(raw_enemy.get("y", spawn.y), "enemy.y")
+            if not 0 <= x <= WORLD_WIDTH or not 0 <= y <= WORLD_HEIGHT:
+                raise ValueError("Enemy position is outside the world bounds.")
+            enemies[encounter_id] = {
+                "health": health,
+                "x": x,
+                "y": y,
+                "reward_granted": bool(raw_enemy.get("reward_granted", False)),
+                "defeated": health <= 0,
+            }
+        safe = raw_state.get("safe_position", [755.0, 580.0])
+        if not isinstance(safe, list) or len(safe) != 2:
+            raise ValueError("Regional safe position is invalid.")
+        safe_x = _number(safe[0], "safe_position.x")
+        safe_y = _number(safe[1], "safe_position.y")
+        if not 0 <= safe_x <= WORLD_WIDTH or not 0 <= safe_y <= WORLD_HEIGHT:
+            raise ValueError("Regional safe position is outside the world bounds.")
+        normalized[region] = {
+            "enemies": enemies,
+            "claimed_sites": _string_list(raw_state.get("claimed_sites")),
+            "claimed_loot": _string_list(raw_state.get("claimed_loot")),
+            "safe_position": [safe_x, safe_y],
+        }
+    if not normalized:
+        encounter_id = "kagehama_cedar_wraith"
+        guardian = GUARDIAN_BY_REGION.get(campaign.current_region)
+        if guardian:
+            encounter_id = f"guardian_{guardian}"
+        spawn = SPAWN_BY_ID[encounter_id]
+        maximum = ARCHETYPES[spawn.archetype_id].max_health
+        normalized[campaign.current_region] = {
+            "enemies": {encounter_id: {
+                "health": min(wraith_health, maximum), "x": spawn.x, "y": spawn.y,
+                "reward_granted": wraith_health <= 0, "defeated": wraith_health <= 0,
+            }},
+            "claimed_sites": [], "claimed_loot": [],
+            "safe_position": [755.0, 580.0],
+        }
+    for guardian in campaign.defeated_guardians:
+        region = next(key for key, name in GUARDIAN_BY_REGION.items() if name == guardian)
+        state = normalized.setdefault(region, {
+            "enemies": {}, "claimed_sites": [], "claimed_loot": [], "safe_position": [755.0, 580.0],
+        })
+        state["enemies"][f"guardian_{guardian}"] = {
+            "health": 0,
+            "x": SPAWN_BY_ID[f"guardian_{guardian}"].x,
+            "y": SPAWN_BY_ID[f"guardian_{guardian}"].y,
+            "reward_granted": True,
+            "defeated": True,
+        }
+    return normalized
 
 
 class SaveManager:

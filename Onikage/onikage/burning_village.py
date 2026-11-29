@@ -27,6 +27,7 @@ class BurningVillageWorld(VillageWorld):
         self.show_village_sign = False
         self.show_villager = False
         self.show_village_quests = False
+        self.quest_sites = {}
         self.wraith.name = "Ashen Oni"
         self.wraith.vitality.maximum = 190
         self.wraith.health = 190
@@ -60,6 +61,7 @@ class BurningVillageWorld(VillageWorld):
         self.trees = []
         self._refresh_scenery_obstacles()
         self.obstacles.extend(r.copy() for r in self.fire_pits)
+        self._load_quest_sites()
         self._embers = [
             (random.Random(8100 + i).randrange(80, 1710),
              random.Random(9100 + i).randrange(100, 1160),

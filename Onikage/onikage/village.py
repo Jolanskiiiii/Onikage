@@ -12,6 +12,7 @@ from onikage.art.objects.region_props import draw_region_prop, region_depth_entr
 from onikage.art.tiles.village import make_village_tiles
 from onikage.art.ui.panels import item_icon
 from onikage.enemy import Enemy
+from onikage.encounters import spawns_for_region
 from onikage.masks import MaskManager, MaskType
 from onikage.npc import NPC
 from onikage.weapons import WeaponType
@@ -90,7 +91,69 @@ class VillageWorld:
             "names_on_stone": ((890, 875), "The memorial names are clear again. A quiet bell answers from the shrine."),
             "merchants_lost_ledger": ((650, 930), "You recover the merchant's ledger. The missing supply names are written inside."),
         }
-        self.wraith = Enemy(850, 420)
+        self.enemies = self._create_enemies()
+        self.wraith = self.enemies[0]
+        self.npcs = [self.villager]
+        region = getattr(self, "REGION_ID", "kagehama_village")
+        regional_npcs = {
+            "kagehama_village": (
+                NPC(650, 1010, "Jin, Traveling Merchant", (
+                    "If you find a ledger near the southern cart, bring its story back to me.",
+                    "A sharp blade is useful. A safe road is worth more.",
+                )),
+                NPC(1010, 810, "Masanori, Village Elder", (
+                    "Count the lanterns before dusk. The forest dislikes an unlit path.",
+                    "The cedar wraith predates every house here. Break its hold and the village can breathe.",
+                )),
+            ),
+            "burning_village": (
+                NPC(900, 510, "Jin, Traveling Merchant", (
+                    "The register is still beneath the market awning. I will not leave until its names are read.",
+                    "Recover the grain marks too. Every stolen bundle left someone hungry.",
+                )),
+                NPC(1020, 510, "Masanori, Village Elder", (
+                    "I came back for one name and found a village of ash. Help me finish the memorial.",
+                    "The Cinder Captain still guards the furnace road; the Ashen Oni waits beyond it.",
+                )),
+            ),
+            "drowned_temple": (
+                NPC(880, 510, "Jin, Traveling Merchant", (
+                    "This wedding vow belongs at the river altar, not in a merchant's pack.",
+                    "I crossed the flooded road for its owner. Find it, and let the river hear her name.",
+                )),
+                NPC(1000, 510, "Yurei, Name Keeper", (
+                    "The river took our voices, not our names. Read the tablets before the Bride takes yours.",
+                    "The Rite Keeper and Tide Warden must fall before the sanctuary will open.",
+                )),
+            ),
+            "cedar_forest": (
+                NPC(880, 510, "Masanori, Village Elder", (
+                    "My hunters marked the safest paths before the spirits learned their names.",
+                    "Break their arrows, gather the trail signs, and face the mother of thorns.",
+                )),
+                NPC(1020, 510, "Yurei, Forest Witness", (
+                    "Do not follow every footstep. Some of them belong to those the forest kept.",
+                    "Thorn Mother and the Hollow Watcher are only echoes. The Stalker itself is ahead.",
+                )),
+            ),
+            "kurogane_castle": (
+                NPC(1030, 510, "Masanori, Castle Warden", (
+                    "I held this gate when the Shogun was flesh. Now I guard the memory of that oath.",
+                    "Silence the Gate Captain, Siege Lord, and Throne Echo before facing the empty throne.",
+                )),
+            ),
+            "realm_between_worlds": (
+                NPC(1020, 510, "Hana's Echo", (
+                    "You carried the names this far. Do not let the last mask choose who you are.",
+                    "The Memory Jailer and Faceless Twin linger between worlds. Beyond them waits the Nameless One.",
+                )),
+            ),
+        }
+        self.npcs.extend(regional_npcs.get(region, ()))
+        self.claimed_sites: set[str] = set()
+        self.claimed_loot: set[str] = set()
+        self.visible_quest_sites: set[str] = set()
+        self.safe_position = getattr(self, "ENTRY_POINT", (755.0, 580.0))
         self.weapon_pickups = [
             WeaponPickup(WeaponType.YARI, pygame.Rect(1354, 682, 26, 22)),
         ]
@@ -113,7 +176,71 @@ class VillageWorld:
             (1080, 1370, "market"),
             (430, 1390, "garden"),
         ]
+        self._load_quest_sites()
         self._refresh_scenery_obstacles()
+
+    def _load_quest_sites(self) -> None:
+        try:
+            from onikage.quest_content import QUEST_SITES
+        except ImportError:
+            return
+        region = getattr(self, "REGION_ID", "kagehama_village")
+        for (site_region, site_id), (x, y, label, description) in QUEST_SITES.items():
+            if site_region == region:
+                self.quest_sites[site_id] = ((x, y), f"{label}: {description}")
+
+    def _create_enemies(self) -> list[Enemy]:
+        region = getattr(self, "REGION_ID", "kagehama_village")
+        spawns = list(spawns_for_region(region))
+        guardian = next((spawn for spawn in spawns if spawn.kind == "guardian"), None)
+        if guardian is not None:
+            spawns.remove(guardian)
+            spawns.insert(0, guardian)
+        elif spawns:
+            village_wraith = next((spawn for spawn in spawns if spawn.encounter_id == "kagehama_cedar_wraith"), spawns[0])
+            spawns.remove(village_wraith)
+            spawns.insert(0, village_wraith)
+        return [Enemy.from_spawn(spawn) for spawn in spawns]
+
+    def sync_enemy_obstacles(self) -> None:
+        enemy_rects = {id(enemy.rect) for enemy in self.enemies}
+        self.obstacles = [obstacle for obstacle in self.obstacles if id(obstacle) not in enemy_rects]
+        self.obstacles.extend(enemy.rect for enemy in self.enemies if enemy.health > 0)
+
+    def update_ai(self, dt: float, player_rect: pygame.Rect, active_enemy: Enemy | None = None) -> None:
+        for enemy in self.enemies:
+            if enemy is not active_enemy:
+                enemy.update(dt, player_rect, self.obstacles)
+        self.sync_enemy_obstacles()
+
+    def enemy_by_id(self, encounter_id: str) -> Enemy | None:
+        return next((enemy for enemy in self.enemies if enemy.spawn_id == encounter_id), None)
+
+    def snapshot(self) -> dict:
+        return {
+            "enemies": {enemy.spawn_id: enemy.to_dict() for enemy in self.enemies},
+            "claimed_sites": sorted(self.claimed_sites),
+            "claimed_loot": sorted(self.claimed_loot),
+            "safe_position": [self.safe_position[0], self.safe_position[1]],
+        }
+
+    def restore_snapshot(self, data: dict) -> None:
+        enemies = data.get("enemies", {})
+        if isinstance(enemies, dict):
+            for enemy in self.enemies:
+                snapshot = enemies.get(enemy.spawn_id)
+                if isinstance(snapshot, dict):
+                    enemy.restore(snapshot)
+        self.claimed_sites = {site for site in data.get("claimed_sites", []) if isinstance(site, str)}
+        self.claimed_loot = {loot for loot in data.get("claimed_loot", []) if isinstance(loot, str)}
+        safe = data.get("safe_position", [755.0, 580.0])
+        if isinstance(safe, list) and len(safe) == 2:
+            try:
+                self.safe_position = (max(0.0, min(self.WORLD_SIZE[0], float(safe[0]))),
+                                      max(0.0, min(self.WORLD_SIZE[1], float(safe[1]))))
+            except (TypeError, ValueError):
+                pass
+        self.sync_enemy_obstacles()
 
     def _refresh_scenery_obstacles(self) -> None:
         shrines = [
@@ -127,12 +254,13 @@ class VillageWorld:
             *[pygame.Rect(x - 10, y + TREE_GROUND_OFFSET - 12, 20, 12)
               for x, y, _height in self.trees],
             *shrines,
-            self.wraith.rect,
+            *(enemy.rect for enemy in self.enemies if enemy.health > 0),
         ]
         if self.show_village_sign:
             self.obstacles.append(self.sign_rect.copy())
         if self.show_villager:
             self.obstacles.append(self.villager.rect.copy())
+        self.obstacles.extend(npc.rect.copy() for npc in self.npcs if npc is not self.villager)
 
     @staticmethod
     def _make_trees() -> list[tuple[int, int, int]]:
@@ -168,7 +296,8 @@ class VillageWorld:
 
     def update(self, dt: float) -> None:
         self.atmosphere.update(dt)
-        self.wraith.update(dt)
+        for enemy in self.enemies:
+            enemy.update(dt)
 
     @property
     def elapsed(self) -> float:
@@ -221,9 +350,14 @@ class VillageWorld:
 
     def _draw_quest_sites(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         """Subtle gold discovery markers for optional Kagehama errands."""
-        if not self.show_village_quests:
+        if not self.show_village_quests and not self.visible_quest_sites:
             return
-        for (wx, wy), _description in self.quest_sites.values():
+        for quest_id, site in self.quest_sites.items():
+            if quest_id in self.claimed_sites:
+                continue
+            if self.visible_quest_sites and quest_id not in self.visible_quest_sites:
+                continue
+            wx, wy = site[0]
             sx, sy = wx - round(camera.x), wy - round(camera.y)
             if not (-24 <= sx <= surface.get_width()+24 and -24 <= sy <= surface.get_height()+24):
                 continue
@@ -294,14 +428,17 @@ class VillageWorld:
             if tree_bounds.colliderect(view):
                 entries.append((self._tree_ground_y(y, height), x, "tree", (x, y, height)))
 
-        if self.wraith.health > 0:
-            entries.append((self.wraith.rect.bottom, self.wraith.rect.centerx, "wraith", self.wraith))
+        for enemy in self.enemies:
+            if enemy.health > 0 or not enemy.death_animation_finished:
+                entries.append((enemy.rect.bottom, enemy.rect.centerx, "enemy", enemy))
 
         for pickup in self.weapon_pickups:
             entries.append((pickup.rect.bottom, pickup.rect.centerx, "weapon", pickup))
 
-        if self.show_villager:
-            entries.append((self.villager.rect.bottom, self.villager.rect.centerx, "npc", self.villager))
+        for npc in self.npcs:
+            if npc is self.villager and not self.show_villager:
+                continue
+            entries.append((npc.rect.bottom, npc.rect.centerx, "npc", npc))
 
         for x, y, kind in self.decorations:
             if view.collidepoint(x, y):
@@ -337,7 +474,7 @@ class VillageWorld:
             elif kind == "tree":
                 x, y, height = payload
                 draw_cedar_tree(surface, x, y, height, camera)
-            elif kind == "wraith":
+            elif kind == "enemy":
                 payload.draw(surface, camera)
             elif kind == "weapon":
                 self._draw_weapon_pickup(surface, payload, camera)
@@ -367,8 +504,10 @@ class VillageWorld:
                     ),
                 )
                 return "shrine", (x, y), "The shrine bells answer your prayer."
-        if self.show_village_quests:
+        if self.quest_sites:
             for quest_id, site in self.quest_sites.items():
+                if quest_id in self.claimed_sites:
+                    continue
                 if pygame.Vector2(point).distance_to(site[0]) <= 48:
                     return "quest", (quest_id, site), site[1]
         return None
@@ -378,18 +517,24 @@ class VillageWorld:
         return interaction[2] if interaction is not None else None
 
     def find_villager(self, point: tuple[int, int]) -> NPC | None:
-        if not self.show_villager:
-            return None
         target = pygame.Rect(point[0] - 12, point[1] - 12, 24, 24)
-        if target.colliderect(self.villager.interaction_area):
-            return self.villager
-        return None
+        candidates = [
+            npc for npc in self.npcs
+            if (npc is not self.villager or self.show_villager)
+            and target.colliderect(npc.interaction_area)
+        ]
+        return min(candidates, key=lambda npc: pygame.Vector2(point).distance_to(npc.rect.center), default=None)
 
     def find_enemy(self, point: tuple[int, int]) -> Enemy | None:
         target = pygame.Rect(point[0] - 12, point[1] - 12, 24, 24)
-        if self.wraith.health > 0 and target.colliderect(self.wraith.interaction_area):
-            return self.wraith
-        return None
+        pickup_targets = [pickup.rect.inflate(12, 12) for pickup in (*self.weapon_pickups, *self.mask_pickups)]
+        candidates = [
+            enemy for enemy in self.enemies
+            if enemy.health > 0
+            and target.colliderect(enemy.rect.inflate(18, 14))
+            and not any(target.colliderect(pickup) for pickup in pickup_targets)
+        ]
+        return min(candidates, key=lambda enemy: pygame.Vector2(point).distance_to(enemy.rect.center), default=None)
 
     def find_weapon_pickup(self, point: tuple[int, int]) -> WeaponPickup | None:
         target = pygame.Rect(point[0] - 14, point[1] - 14, 28, 28)

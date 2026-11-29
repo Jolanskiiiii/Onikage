@@ -19,6 +19,7 @@ class KuroganeCastleWorld(VillageWorld):
         self.show_village_sign = False
         self.show_villager = False
         self.show_village_quests = False
+        self.quest_sites = {}
         self.buildings = []  # These regions use bespoke landmarks, not Kagehama houses.
         self.wraith.name = "Fallen Shogun"
         self.wraith.vitality.maximum = 340
@@ -50,6 +51,7 @@ class KuroganeCastleWorld(VillageWorld):
             pygame.Rect(1016, 100, 150, 190),
         ])
         self._ash_phase = 0.0
+        self._load_quest_sites()
 
     def update(self, dt: float) -> None:
         super().update(dt)
