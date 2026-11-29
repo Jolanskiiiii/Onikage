@@ -293,4 +293,4 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 
 These are transparent planning estimates, not a claimed completed human playthrough. Even the efficient scenario exceeds the three-hour main-plus-side target without health inflation, repeat-grind objectives, or mandatory cross-map backtracking; NPC turn-ins remain the only required returns. A manual first-playthrough is still required to validate real-world pacing.
 
-**Commit/push status:** Expansion changes are verified locally but not yet committed or pushed.
+**Commit/push status:** Committed as `1696bb919394e3566508c19bc09cfb2acf9d89db` and pushed to `onikage/main`; GitHub `main` was verified at the same hash.
