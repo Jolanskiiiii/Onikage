@@ -199,6 +199,42 @@ class MapPlacementRegressionTests(unittest.TestCase):
             {second.spawn_id, third.spawn_id, warden.spawn_id, first.spawn_id},
         )
 
+    def test_starter_ambience_is_visible_and_blocking_from_a_new_game(self):
+        from onikage.game import ALWAYS_VISIBLE_ENEMY_IDS, AMBIENT_ENEMY_IDS
+
+        world = VillageWorld()
+        world.set_active_enemy_ids(set(AMBIENT_ENEMY_IDS) | set(ALWAYS_VISIBLE_ENEMY_IDS))
+        for spawn_id in ALWAYS_VISIBLE_ENEMY_IDS:
+            with self.subTest(spawn_id=spawn_id):
+                enemy = world.enemy_by_id(spawn_id)
+                self.assertIsNotNone(enemy)
+                self.assertGreater(enemy.health, 0)
+                self.assertIn(enemy, world.visible_enemies)
+                self.assertIn(enemy.rect, world.obstacles)
+                self.assertIs(world.find_enemy(enemy.rect.center), enemy)
+        defeated = world.enemy_by_id("kagehama_wraith_05")
+        defeated.health = 0
+        defeated.set_animation("death")
+        self.assertIn(defeated, world.visible_enemies)
+        for _ in range(200):
+            defeated.update(0.02, pygame.Rect(0, 0, 1, 1), [])
+        self.assertTrue(defeated.death_animation_finished)
+        world.update_ai(0.02, pygame.Rect(0, 0, 1, 1))
+        self.assertNotIn(defeated, world.visible_enemies)
+        self.assertNotIn(defeated.rect, world.obstacles)
+
+    def test_starter_ambience_stays_out_of_the_playable_settlement(self):
+        from onikage.game import ALWAYS_VISIBLE_ENEMY_IDS
+
+        world = VillageWorld()
+        for spawn_id in ALWAYS_VISIBLE_ENEMY_IDS:
+            with self.subTest(spawn_id=spawn_id):
+                enemy = world.enemy_by_id(spawn_id)
+                self.assertIsNotNone(enemy)
+                x, y = enemy.sprite_position
+                visual = pygame.Rect(x - 40, y - 60, 120, 100)
+                self.assertFalse(visual.colliderect(world.SETTLEMENT_AREA))
+
     def test_legacy_crowded_village_snapshot_relocates_living_affected_enemies(self):
         world = VillageWorld()
         crowded = world.enemy_by_id("kagehama_cedar_wraith")

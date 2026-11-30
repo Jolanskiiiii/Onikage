@@ -212,7 +212,7 @@ class VillageWorld:
             return self.enemies
         return [
             enemy for enemy in self.enemies
-            if enemy.spawn_id in self.active_enemy_ids
+            if (enemy.health > 0 and enemy.spawn_id in self.active_enemy_ids)
             or (enemy.health <= 0 and not enemy.death_animation_finished)
         ]
 

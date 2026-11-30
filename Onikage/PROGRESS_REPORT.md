@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 229 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, fixed quest-stage enemy activation, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 231 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -341,3 +341,11 @@ These are transparent planning estimates, not a claimed completed human playthro
 - `compileall` passed and all **229 regression tests passed**. A scripted runtime check exercised quest acceptance, investigation-to-combat transition, casefile stage advancement, collision, interaction targeting, world/quest snapshot restoration, and defeated-state persistence. Headless village and Bell Warden stage renders were generated and visually inspected.
 
 **Correction status:** This verified quest-stage activation correction is included in the authorized push to `onikage/main`; the rejected proximity-streaming implementation remains preserved in history.
+
+## Starter ambience rebalance (2026-11-30)
+
+- User testing found the corrected village too sparse: with no quest active, Kagehama showed only its two ambient Wraiths at the far north fence, so the settlement surroundings looked deserted from a new game.
+- Added a small fixed `ALWAYS_VISIBLE_ENEMY_IDS` set: `kagehama_wraith_05`, `kagehama_wraith_07`, `kagehama_grave_acolyte_29`, and `kagehama_shade_stalker_30`. These four existing encounters are visible, simulated, colliding, and targetable from a new game, in addition to the two ambient Wraiths; they never phase in or out with player distance.
+- A fresh Kagehama game now shows **six** enemies in total: four Wraiths spaced along the north fence (max four per viewport) and two southern-approach enemies. The playable settlement rectangle remains clear of enemy visuals, and every quest-stage combat group still activates on top of this fixed baseline.
+- Tightened the `visible_enemies` contract: a defeated enemy leaves the set (and the obstacle list) once its death animation finishes, so killed ambience and ambient encounters never linger invisibly after a re-sync.
+- Added regressions covering ambience visibility/blocking/targeting, settlement clearness, and finished-death removal. `compileall` passed and all **231 regression tests passed**. Headless spawn, north-road, and southern-home views were rendered and visually inspected: the starting town core is calm with NPCs, the north road shows a spaced row of four enemies, and the southern pair stands below the residential quarter.

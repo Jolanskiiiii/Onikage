@@ -94,6 +94,14 @@ AMBIENT_ENEMY_IDS = frozenset(
     spawn.encounter_id for spawn in SPAWNS
     if spawn.encounter_id not in QUEST_ENEMY_IDS
 )
+# A small fixed set of enemies visible from a new game so the Kagehama map
+# does not look deserted before quests activate their combat groups.
+ALWAYS_VISIBLE_ENEMY_IDS = frozenset({
+    "kagehama_wraith_05",
+    "kagehama_wraith_07",
+    "kagehama_grave_acolyte_29",
+    "kagehama_shade_stalker_30",
+})
 
 
 ENDING_OPTIONS = (
@@ -715,7 +723,9 @@ class Game:
         if self.world is None:
             return
         self.world.set_active_enemy_ids(
-            set(AMBIENT_ENEMY_IDS) | self.quest_log.current_defeat_targets(),
+            set(AMBIENT_ENEMY_IDS)
+            | set(ALWAYS_VISIBLE_ENEMY_IDS)
+            | self.quest_log.current_defeat_targets(),
         )
 
     def _record_quest_event(self, kind: str, target: str, count: int = 1) -> None:
