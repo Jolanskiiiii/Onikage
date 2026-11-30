@@ -48,7 +48,7 @@ py -3.13 -m compileall -q onikage tests
 py -3.13 -m unittest discover -s tests -q
 ```
 
-The expanded campaign currently passes compilation and all 231 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, all 785 quest-site/enemy targets, spawn clearance, and optional-boss phase transitions.
+The expanded campaign currently passes compilation and all 247 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, all 785 quest-site/enemy targets, spawn clearance, optional-boss phase transitions, pack-style main menu rendering (five reference entries plus an Extras panel), NPC directional animation with corrected sheet row order, and six pack-style enemy sprite sets with per-archetype remaps verified across all six regions.
 
 ## Asset licenses
 

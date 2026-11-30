@@ -140,5 +140,66 @@ class VillageVisualAlignmentTests(unittest.TestCase):
         self.assertEqual(VillageWorld._decoration_ground_y(710, "shrine"), 754)
 
 
+class NpcAnimationTests(unittest.TestCase):
+    def _jin(self) -> NPC:
+        return NPC(650, 1010, "Jin, Traveling Merchant", ("Hello",))
+
+    def test_npc_faces_the_player_inside_interaction_range(self):
+        npc = self._jin()
+        base = pygame.Vector2(npc.position[0] + 12, npc.position[1] + 18)
+        cases = {
+            (-60, 0): "left",
+            (60, 0): "right",
+            (0, -60): "up",
+            (0, 60): "down",
+        }
+        for offset, expected in cases.items():
+            with self.subTest(offset=offset):
+                player = pygame.Rect(
+                    int(base.x + offset[0] - 8), int(base.y + offset[1] - 10), 16, 20)
+                npc.direction = "down"
+                npc.update(0.016, player)
+                self.assertEqual(npc.direction, expected)
+
+    def test_npc_keeps_facing_when_player_is_far_away(self):
+        npc = self._jin()
+        npc.direction = "up"
+        npc.update(0.016, pygame.Rect(2000, 2000, 16, 20))
+        self.assertEqual(npc.direction, "up")
+
+    def test_npc_idle_animation_cycles_through_three_frames(self):
+        npc = self._jin()
+        player = pygame.Rect(2000, 2000, 16, 20)
+        seen = set()
+        for _ in range(6):
+            npc.update(npc.IDLE_FRAME_TIME + 0.01, player)
+            seen.add(npc.frame)
+        self.assertEqual(seen, {0, 1, 2})
+        npc.update(npc.IDLE_FRAME_TIME, player)
+        self.assertEqual(npc.frame, 1)
+
+    def test_npc_draw_uses_three_distinct_idle_frames(self):
+        if pygame.display.get_surface() is None:
+            pygame.display.set_mode((320, 240))
+        npc = self._jin()
+        draws = []
+        for frame in range(3):
+            npc.frame = frame
+            canvas = pygame.Surface((64, 64), pygame.SRCALPHA)
+            npc.draw(canvas, pygame.Vector2(650 - 32, 1010 - 32))
+            draws.append(pygame.image.tobytes(canvas, "RGBA"))
+        self.assertEqual(len(set(draws)), 3)
+
+    def test_world_update_ai_advances_npc_animation(self):
+        if pygame.display.get_surface() is None:
+            pygame.display.set_mode((320, 240))
+        world = VillageWorld()
+        world.active_enemy_ids = set()
+        npc = world.villager
+        start_frame = npc.frame
+        world.update_ai(1.0, pygame.Rect(0, 0, 1, 1))
+        self.assertNotEqual(npc.frame, start_frame)
+
+
 if __name__ == "__main__":
     unittest.main()

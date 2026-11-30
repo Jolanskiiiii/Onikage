@@ -232,6 +232,8 @@ class VillageWorld:
         for enemy in self.visible_enemies:
             if enemy is not active_enemy and enemy.health > 0:
                 enemy.update(dt, player_rect, self.obstacles)
+        for npc in self.npcs:
+            npc.update(dt, player_rect)
         self.sync_enemy_obstacles()
 
     def enemy_by_id(self, encounter_id: str) -> Enemy | None:

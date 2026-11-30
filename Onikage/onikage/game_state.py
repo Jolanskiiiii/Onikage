@@ -9,6 +9,7 @@ class GameState(Enum):
     QUEST_OFFER = auto()
     QUEST_LOG = auto()
     SETTINGS = auto()
+    EXTRAS = auto()
     FINAL_CHOICE = auto()
 
 
@@ -19,6 +20,7 @@ class GameManager:
         GameState.MENU: {
             GameState.EXPLORATION,
             GameState.SETTINGS,
+            GameState.EXTRAS,
             GameState.FINAL_CHOICE,
         },
         GameState.EXPLORATION: {
@@ -33,6 +35,7 @@ class GameManager:
         GameState.QUEST_LOG: {GameState.EXPLORATION},
         GameState.INVENTORY: {GameState.EXPLORATION},
         GameState.SETTINGS: {GameState.MENU},
+        GameState.EXTRAS: {GameState.MENU},
         GameState.FINAL_CHOICE: {GameState.EXPLORATION, GameState.MENU},
     }
 

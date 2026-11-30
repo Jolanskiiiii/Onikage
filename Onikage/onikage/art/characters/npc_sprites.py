@@ -1,7 +1,7 @@
 """Cached supplied-asset NPC frames with a safe procedural fallback.
 
 The Jin, Masanori, and Yurei sheets use 35x54 cells in direction rows
-``down, up, left, right``. Hana delegates to the existing ``hana_sprite.png``
+``down, left, right, up``. Hana delegates to the existing ``hana_sprite.png``
 and is nearest-neighbor downscaled by an integer factor of three. Cached
 surfaces should be treated as read-only by callers.
 """
@@ -14,7 +14,7 @@ import pygame
 
 NPC_IDS = ("hana", "jin", "masanori", "yurei")
 PORTRAIT_IDS = ("akihiro", "hana", "jin", "masanori", "yurei")
-DIRECTIONS = ("down", "up", "left", "right")
+DIRECTIONS = ("down", "left", "right", "up")
 FRAME_COUNT = 3
 FRAME_SIZE = (35, 54)
 

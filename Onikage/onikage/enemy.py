@@ -5,6 +5,7 @@ from pathlib import Path
 import pygame
 
 from onikage.art.enemies.common_enemy_sprites import ENEMY_IDS, common_enemy_frame
+from onikage.art.enemies.pack_enemy_sprites import PACK_ENEMY_IDS, pack_enemy_frame
 from onikage.art.enemies.wraith_sprite import wraith_animation_frame
 from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.combat import ENEMY_ATTACK, AttackDefinition, Health
@@ -213,6 +214,14 @@ class Enemy:
             hover = round(math.sin(self.animation_time * 1.7))
         elif self.sprite_key in ENEMY_IDS:
             sprite = common_enemy_frame(self.sprite_key, self.direction, frame)
+            if self.sprite_scale != 1.0:
+                sprite = pygame.transform.scale(sprite, (
+                    round(sprite.get_width() * self.sprite_scale),
+                    round(sprite.get_height() * self.sprite_scale),
+                ))
+            hover = round(1.5 * math.sin(self.animation_time * 2.2))
+        elif self.sprite_key in PACK_ENEMY_IDS:
+            sprite = pack_enemy_frame(self.sprite_key, self.animation, self.direction, frame)
             if self.sprite_scale != 1.0:
                 sprite = pygame.transform.scale(sprite, (
                     round(sprite.get_width() * self.sprite_scale),

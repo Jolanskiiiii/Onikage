@@ -63,6 +63,13 @@ def _attack(
     )
 
 
+# Sprite keys: ``wraith`` is the animated sheet ghost; the pack keys are
+# the individually extracted pack sprites (ronin_spirit, oni_minion,
+# bandit_pack, cursed_villager, shadow_assassin, wraith_pack); the
+# remaining classic keys (cursed_samurai, forest_spirit, temple_shade,
+# oni_brute, bandit) keep the original 72x80 supplied poses. Pack sprites
+# are ~59 px tall, so their scales are set to preserve the previous
+# on-screen heights.
 ARCHETYPES: dict[str, EnemyArchetype] = {
     "wraith": EnemyArchetype(
         "wraith", "Cedar-Wood Wraith", 62, 11, 58, 155, 265, 42,
@@ -71,16 +78,16 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "cursed_samurai": EnemyArchetype(
         "cursed_samurai", "Cursed Samurai", 82, 14, 67, 170, 285, 46,
         _attack("Rusted Cut", 14, 25, 7, 33, 62, 34, 195, .28, 24, HitboxShape.THRUST),
-        38, "cursed_samurai",
+        38, "ronin_spirit", 1.45,
     ),
     "bandit": EnemyArchetype(
         "bandit", "Bandit", 58, 10, 82, 150, 250, 38,
-        _attack("Sickle Feint", 10, 17, 6, 29, 50, 38, 150, .22, 18), 24, "bandit",
+        _attack("Sickle Feint", 10, 17, 6, 29, 50, 38, 150, .22, 18), 24, "bandit_pack", 1.45,
     ),
     "oni_brute": EnemyArchetype(
         "oni_brute", "Oni Brute", 118, 19, 43, 165, 270, 54,
         _attack("Iron Club", 19, 34, 9, 43, 70, 58, 260, .42, 34, HitboxShape.WIDE),
-        55, "oni_brute", 1.12,
+        55, "oni_minion", 1.5,
     ),
     "forest_spirit": EnemyArchetype(
         "forest_spirit", "Forest Spirit", 74, 13, 74, 180, 290, 58,
@@ -95,7 +102,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "bell_warden": EnemyArchetype(
         "bell_warden", "Bell Warden", 138, 16, 61, 175, 285, 48,
         _attack("Bronze Toll", 16, 25, 8, 34, 70, 50, 215, .34, 25, HitboxShape.WIDE),
-        64, "temple_shade", 1.08,
+        64, "cursed_villager", 1.5,
     ),
     "cinder_captain": EnemyArchetype(
         "cinder_captain", "Cinder Captain", 155, 18, 63, 180, 300, 48,
@@ -104,7 +111,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "ash_foreman": EnemyArchetype(
         "ash_foreman", "Ash Foreman", 180, 21, 45, 175, 295, 55,
         _attack("Furnace Hammer", 21, 32, 10, 40, 76, 64, 280, .44, 31, HitboxShape.WIDE),
-        96, "oni_brute", 1.2,
+        96, "oni_minion", 1.75,
     ),
     "rite_keeper": EnemyArchetype(
         "rite_keeper", "Rite Keeper", 165, 20, 57, 185, 305, 50,
@@ -124,7 +131,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "hollow_watcher": EnemyArchetype(
         "hollow_watcher", "Hollow Watcher", 185, 24, 78, 200, 320, 60,
         _attack("Pale Pursuit", 24, 19, 8, 32, 78, 42, 250, .36, 23, HitboxShape.THRUST),
-        108, "wraith", 1.16,
+        108, "shadow_assassin", 1.5,
     ),
     "gate_captain": EnemyArchetype(
         "gate_captain", "Gate Captain", 215, 25, 61, 195, 315, 50,
@@ -149,17 +156,17 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "faceless_twin": EnemyArchetype(
         "faceless_twin", "Faceless Twin", 275, 31, 76, 215, 335, 64,
         _attack("Stolen Face", 31, 18, 9, 34, 86, 46, 280, .42, 24, HitboxShape.THRUST),
-        150, "wraith", 1.26,
+        150, "shadow_assassin", 1.7,
     ),
     "shade_stalker": EnemyArchetype(
         "shade_stalker", "Shade Stalker", 150, 15, 72, 185, 300, 48,
         _attack("Grave Reach", 15, 20, 7, 33, 66, 34, 180, .28, 22, HitboxShape.THRUST),
-        55, "wraith", 1.02,
+        55, "shadow_assassin", 1.45,
     ),
     "grave_acolyte": EnemyArchetype(
         "grave_acolyte", "Grave Acolyte", 175, 17, 60, 180, 295, 50,
         _attack("Funeral Cut", 17, 24, 8, 36, 70, 48, 205, .32, 25),
-        62, "cursed_samurai", 1.04,
+        62, "wraith_pack", 1.5,
     ),
     "ember_raider": EnemyArchetype(
         "ember_raider", "Ember Raider", 195, 18, 78, 190, 310, 46,
@@ -169,12 +176,12 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "ash_burner": EnemyArchetype(
         "ash_burner", "Ash Burner", 225, 20, 58, 185, 305, 52,
         _attack("Ash Sweep", 20, 28, 9, 39, 78, 58, 250, .38, 27, HitboxShape.WIDE),
-        78, "cursed_samurai", 1.08,
+        78, "cursed_villager", 1.5,
     ),
     "tide_acolyte": EnemyArchetype(
         "tide_acolyte", "Tide Acolyte", 215, 21, 64, 195, 315, 54,
         _attack("Drowned Verse", 21, 24, 8, 37, 76, 52, 225, .35, 25),
-        84, "temple_shade", 1.08,
+        84, "cursed_villager", 1.5,
     ),
     "drowned_retainer": EnemyArchetype(
         "drowned_retainer", "Drowned Retainer", 245, 23, 55, 190, 310, 50,
@@ -189,7 +196,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "antler_shade": EnemyArchetype(
         "antler_shade", "Antler Shade", 265, 24, 70, 200, 320, 56,
         _attack("Borrowed Antlers", 24, 22, 9, 36, 86, 50, 260, .40, 25),
-        104, "wraith", 1.10,
+        104, "wraith_pack", 1.5,
     ),
     "oath_deserter": EnemyArchetype(
         "oath_deserter", "Oath Deserter", 275, 25, 74, 210, 335, 52,
@@ -204,12 +211,12 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "memory_shade": EnemyArchetype(
         "memory_shade", "Memory Shade", 315, 28, 68, 215, 340, 60,
         _attack("Stolen Moment", 28, 25, 10, 39, 96, 62, 295, .45, 25, HitboxShape.WIDE),
-        132, "temple_shade", 1.14,
+        132, "cursed_villager", 1.6,
     ),
     "nameless_wraith": EnemyArchetype(
         "nameless_wraith", "Nameless Wraith", 345, 30, 80, 220, 345, 62,
         _attack("Faceless Feint", 30, 20, 9, 35, 100, 46, 310, .46, 23, HitboxShape.THRUST),
-        140, "wraith", 1.16,
+        140, "wraith_pack", 1.6,
     ),
     "abandoned_prior": EnemyArchetype(
         "abandoned_prior", "Abandoned Prior", 260, 19, 56, 210, 340, 64,
@@ -224,17 +231,17 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "furnace_oni": EnemyArchetype(
         "furnace_oni", "Furnace Oni", 340, 24, 52, 220, 350, 66,
         _attack("Furnace Hammer", 24, 31, 11, 42, 104, 76, 330, .50, 30, HitboxShape.WIDE),
-        155, "oni_brute", 1.20,
+        155, "oni_minion", 1.9,
     ),
     "cinder_judge": EnemyArchetype(
         "cinder_judge", "Cinder Judge", 380, 26, 58, 225, 355, 62,
         _attack("Ember Edict", 26, 24, 10, 38, 110, 52, 340, .48, 27, HitboxShape.THRUST),
-        170, "cursed_samurai", 1.18,
+        170, "temple_shade", 1.18,
     ),
     "salt_oracle": EnemyArchetype(
         "salt_oracle", "Salt Oracle", 420, 28, 54, 225, 355, 66,
         _attack("Brine Prophecy", 28, 27, 11, 40, 112, 70, 340, .50, 28),
-        190, "temple_shade", 1.18,
+        190, "wraith_pack", 1.85,
     ),
     "flood_confessor": EnemyArchetype(
         "flood_confessor", "Flood Confessor", 460, 30, 60, 230, 360, 64,
@@ -284,7 +291,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "undertide_matron": EnemyArchetype(
         "undertide_matron", "Undertide Matron", 520, 33, 58, 240, 370, 70,
         _attack("Undertide Lament", 33, 28, 12, 42, 132, 86, 390, .55, 29),
-        235, "temple_shade", 1.22,
+        235, "shadow_assassin", 1.85,
     ),
     "widow_of_thorns": EnemyArchetype(
         "widow_of_thorns", "Widow of Thorns", 600, 35, 66, 245, 375, 72,
@@ -294,7 +301,7 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "crimson_standard_bearer": EnemyArchetype(
         "crimson_standard_bearer", "Crimson Standard Bearer", 680, 38, 64, 250, 380, 74,
         _attack("Crimson Standard", 38, 28, 12, 42, 144, 84, 420, .57, 29, HitboxShape.WIDE),
-        300, "cursed_samurai", 1.26,
+        300, "cursed_villager", 1.75,
     ),
     "mirror_without_face": EnemyArchetype(
         "mirror_without_face", "Mirror Without a Face", 760, 42, 74, 260, 390, 72,

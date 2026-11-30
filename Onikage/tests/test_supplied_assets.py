@@ -24,6 +24,10 @@ from onikage.art.enemies.common_enemy_sprites import (
     ENEMY_IDS,
     common_enemy_frame,
 )
+from onikage.art.enemies.pack_enemy_sprites import (
+    PACK_ENEMY_IDS,
+    pack_enemy_frame,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,7 +102,7 @@ class SuppliedAssetsTests(unittest.TestCase):
 
     def test_npc_sheet_files_and_grid(self) -> None:
         self.assertEqual(NPC_IDS, ("hana", "jin", "masanori", "yurei"))
-        self.assertEqual(DIRECTIONS, ("down", "up", "left", "right"))
+        self.assertEqual(DIRECTIONS, ("down", "left", "right", "up"))
         self.assertEqual(FRAME_SIZE, (35, 54))
         self.assertEqual(FRAME_COUNT, 3)
         for name in SHEET_NAMES:
@@ -128,6 +132,47 @@ class SuppliedAssetsTests(unittest.TestCase):
                 ]
                 with self.subTest(name=name, direction=direction):
                     self.assertEqual(len(set(frames)), 3)
+
+    def test_npc_direction_rows_match_left_right_back_layout(self) -> None:
+        skin = {
+            "jin": (225, 181, 137),
+            "masanori": (221, 172, 126),
+            "yurei": (239, 207, 190),
+        }
+        for name in SHEET_NAMES:
+            with self.subTest(name=name):
+
+                def face_center(direction: str, frame: int) -> float:
+                    cell = npc_frame(name, direction, frame)
+                    positions = []
+                    target = skin[name]
+                    for y in range(30):
+                        for x in range(cell.get_width()):
+                            pixel = cell.get_at((x, y))
+                            if (
+                                abs(pixel.r - target[0]) < 30
+                                and abs(pixel.g - target[1]) < 30
+                                and abs(pixel.b - target[2]) < 30
+                            ):
+                                positions.append(x)
+                    return sum(positions) / len(positions) if positions else 0.0
+
+                def face_pixels(direction: str, frame: int) -> int:
+                    cell = npc_frame(name, direction, frame)
+                    target = skin[name]
+                    return sum(
+                        1
+                        for y in range(30)
+                        for x in range(cell.get_width())
+                        if abs(cell.get_at((x, y)).r - target[0]) < 30
+                        and abs(cell.get_at((x, y)).g - target[1]) < 30
+                        and abs(cell.get_at((x, y)).b - target[2]) < 30
+                    )
+
+                for frame in range(3):
+                    self.assertLess(face_center("left", frame), face_center("right", frame))
+                self.assertLess(face_pixels("up", 0), face_pixels("left", 0))
+                self.assertLess(face_pixels("up", 0), face_pixels("right", 0))
 
     def test_common_enemy_files_are_transparent_and_native_size(self) -> None:
         self.assertEqual(
@@ -264,6 +309,108 @@ class SuppliedAssetsTests(unittest.TestCase):
                     self.assert_opaque_content(fallback)
         finally:
             common_enemy_frame.cache_clear()
+
+
+class PackEnemyAssetsTests(unittest.TestCase):
+    PACK_SPRITE_SIZES = {
+        "wraith_pack": (39, 59),
+        "cursed_villager": (42, 59),
+        "ronin_spirit": (41, 59),
+        "oni_minion": (41, 59),
+        "bandit_pack": (41, 59),
+        "shadow_assassin": (43, 59),
+    }
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        pygame.display.quit()
+
+    def assert_opaque_content(self, surface: pygame.Surface) -> None:
+        bounds = surface.get_bounding_rect()
+        self.assertGreater(bounds.width, 0)
+        self.assertGreater(bounds.height, 0)
+
+    def test_pack_enemy_files_exist_with_fully_transparent_borders(self) -> None:
+        for kind in PACK_ENEMY_IDS:
+            with self.subTest(kind=kind):
+                path = ENEMIES / f"{kind}.png"
+                self.assertTrue(path.is_file(), path)
+                sprite = pygame.image.load(str(path))
+                self.assertEqual(sprite.get_size(), self.PACK_SPRITE_SIZES[kind])
+                self.assert_opaque_content(sprite)
+                width, height = sprite.get_size()
+                pixels = pygame.image.tobytes(sprite, "RGBA")
+                for y in range(height):
+                    for x in range(width):
+                        if x in (0, width - 1) or y in (0, height - 1):
+                            alpha = pixels[(y * width + x) * 4 + 3]
+                            self.assertEqual(alpha, 0, f"{kind} border pixel at ({x}, {y})")
+
+    def test_pack_enemy_loader_contract(self) -> None:
+        for kind in PACK_ENEMY_IDS:
+            with self.subTest(kind=kind):
+                base_width, base_height = self.PACK_SPRITE_SIZES[kind]
+                idle = pack_enemy_frame(kind, "idle", "down", 0)
+                self.assertEqual(idle.get_size(), (base_width + 6, base_height + 6))
+                self.assertIs(idle, pack_enemy_frame(kind, "idle", "down", 0))
+                self.assert_opaque_content(idle)
+                walk = [pack_enemy_frame(kind, "walk", "down", frame) for frame in range(4)]
+                self.assertGreaterEqual(
+                    len({pygame.image.tobytes(frame, "RGBA") for frame in walk}), 2
+                )
+                left = pack_enemy_frame(kind, "walk", "left", 0)
+                right = pack_enemy_frame(kind, "walk", "right", 0)
+                self.assertEqual(
+                    pygame.image.tobytes(left, "RGBA"),
+                    pygame.image.tobytes(pygame.transform.flip(right, True, False), "RGBA"),
+                )
+                self.assertEqual(
+                    pygame.image.tobytes(pack_enemy_frame(kind, "invalid", "down", 0), "RGBA"),
+                    pygame.image.tobytes(idle, "RGBA"),
+                )
+        with self.assertRaises(ValueError):
+            pack_enemy_frame("unknown", "idle", "down", 0)
+
+    def test_pack_enemy_loader_has_procedural_fallback(self) -> None:
+        from onikage.art.enemies import pack_enemy_sprites
+
+        try:
+            with patch(
+                "onikage.art.enemies.pack_enemy_sprites.pygame.image.load",
+                side_effect=pygame.error("supplied asset missing"),
+            ):
+                pack_enemy_frame.cache_clear()
+                pack_enemy_sprites._load_sprite.cache_clear()
+                for kind in PACK_ENEMY_IDS:
+                    with self.subTest(kind=kind):
+                        fallback = pack_enemy_frame(kind, "walk", "down", 1)
+                        self.assertEqual(fallback.get_size(), (42, 62))
+                        self.assert_opaque_content(fallback)
+        finally:
+            pack_enemy_frame.cache_clear()
+            pack_enemy_sprites._load_sprite.cache_clear()
+
+
+class ArchetypeSpriteKeyTests(unittest.TestCase):
+    BOSS_SPRITE_KEYS = {
+        "ashen_oni",
+        "weeping_bride",
+        "hollow_stalker",
+        "fallen_shogun",
+        "nameless_one",
+    }
+
+    def test_every_archetype_sprite_key_resolves_to_a_loader_family(self) -> None:
+        from onikage.encounters import ARCHETYPES
+
+        valid = self.BOSS_SPRITE_KEYS | set(ENEMY_IDS) | set(PACK_ENEMY_IDS) | {"wraith"}
+        for archetype_id, archetype in ARCHETYPES.items():
+            with self.subTest(archetype=archetype_id):
+                self.assertIn(archetype.sprite_key, valid)
 
 
 if __name__ == "__main__":

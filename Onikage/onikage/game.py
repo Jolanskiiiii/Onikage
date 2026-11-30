@@ -224,6 +224,8 @@ class Game:
                     self._continue_game()
                 elif action == "settings":
                     self.state_manager.transition_to(GameState.SETTINGS)
+                elif action == "extras":
+                    self.state_manager.transition_to(GameState.EXTRAS)
                 elif action == "exit":
                     self._save_progress()
                     self.running = False
@@ -238,6 +240,14 @@ class Game:
                         self.state_manager.transition_to(GameState.MENU)
                     elif result == "fullscreen":
                         self._toggle_fullscreen()
+            elif state == GameState.EXTRAS:
+                if event.type == pygame.KEYDOWN and (
+                    event.key in (pygame.K_ESCAPE, pygame.K_RETURN)
+                ):
+                    self.state_manager.transition_to(GameState.MENU)
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    if self.menu.handle_extras_click(event.pos) == "back":
+                        self.state_manager.transition_to(GameState.MENU)
             elif state == GameState.EXPLORATION:
                 if event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_ESCAPE:
@@ -1503,6 +1513,9 @@ class Game:
         elif state == GameState.SETTINGS:
             self.menu.draw(self.screen)
             self._draw_settings()
+        elif state == GameState.EXTRAS:
+            self.menu.draw(self.screen)
+            self._draw_extras()
         elif state == GameState.FINAL_CHOICE:
             self._draw_final_choice()
         elif state in (
@@ -1675,6 +1688,9 @@ class Game:
 
     def _draw_settings(self) -> None:
         self.menu.draw_settings_panel(self.screen, self.fullscreen)
+
+    def _draw_extras(self) -> None:
+        self.menu.draw_extras_panel(self.screen)
 
     def _draw_scrim(self, alpha: int) -> None:
         self.overlay_surface.fill((8, 8, 13, alpha))

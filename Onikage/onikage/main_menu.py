@@ -49,13 +49,13 @@ class MainMenu:
     """Draws the title screen and reports the chosen menu action.
 
     Actions returned by ``handle_event``: ``resume``, ``new_game``, ``continue``,
-    ``settings`` and ``exit``.
+    ``settings``, ``extras`` and ``exit``.
     """
 
     WIDTH = 1280
     HEIGHT = 720
     GOLD = _GOLD
-    VERSION = "PROTOTYPE BUILD"
+    VERSION = "v1.0.0  |  ONIKAGE PROJECT"
     INTRO_SECONDS = 2.0
 
     _LAYER_PAD = 60
@@ -70,14 +70,31 @@ class MainMenu:
     _BUTTON_PITCH = 58
     _BUTTON_BOTTOM = 612
     _SETTINGS_PANEL = pygame.Rect(240, 120, 800, 480)
+    _EXTRAS_PANEL = pygame.Rect(240, 100, 800, 520)
 
     _ENTRIES = {
         "resume": ("RESUME", "再開"),
         "new_game": ("NEW GAME", "新たな旅"),
         "continue": ("CONTINUE", "続きから"),
         "settings": ("SETTINGS", "設定"),
+        "extras": ("EXTRAS", "特典"),
         "exit": ("EXIT", "終了"),
     }
+    ENDING_NOTES = (
+        ("HUMANITY", "Seal the masks and return the stolen names.", (210, 176, 108)),
+        ("CURSE", "Claim the masks and become their keeper.", (190, 82, 79)),
+        ("EXILE", "Carry the curse beyond the known world.", (137, 122, 181)),
+    )
+    CREDITS = (
+        "ONIKAGE - THE CURSE OF THE FIVE MASKS",
+        "A prototype journey through six haunted provinces.",
+        "",
+        "Art direction, pixel scenes, and encounters",
+        "by the Onikage project.",
+        "",
+        "Fonts: DotGothic16 (SIL Open Font License)",
+        "Audio: Kenney RPG Audio (CC0)",
+    )
     _CONTROLS = (
         (
             ("WASD / ARROWS", "Move"),
@@ -130,9 +147,20 @@ class MainMenu:
         ]
         self._crow_timer = 5.0
         self._crow_progress = -1.0
+        self._petals = [
+            {
+                "x": random.uniform(0, 220),
+                "y": random.uniform(-40, 180),
+                "speed": random.uniform(14, 26),
+                "drift": random.uniform(14, 34),
+                "phase": random.uniform(0, math.tau),
+                "size": random.choice((2, 3)),
+            }
+            for _ in range(14)
+        ]
 
         self.title_font = load_pixel_font(96)
-        self.kanji_font = load_pixel_font(320)
+        self.kanji_font = load_pixel_font(72)
         self.heading_font = load_pixel_font(32)
         self.button_font = load_pixel_font(24)
         self.subtitle_font = load_pixel_font(20)
@@ -144,6 +172,7 @@ class MainMenu:
         self._sky = self._build_sky()
         self._moon = self._build_moon()
         self._glow = self._build_glow(70, (255, 170, 90))
+        self._glow_pink = self._build_glow(40, (255, 160, 190))
         self._far_layer = self._build_layer(
             ridge=[
                 (-60, 480), (70, 410), (200, 445), (340, 372), (480, 440),
@@ -177,6 +206,16 @@ class MainMenu:
         self._mist_near = self._build_mist(seed=8, blobs=8, strength=22)
         self._torii = self._build_torii()
         self._ground = self._build_ground()
+        self._castle = self._build_castle()
+        self._waterfall = self._build_waterfall()
+        self._branches = self._build_cherry_branches()
+        self._lantern = self._build_stone_lantern()
+        self._lantern_glow = self._build_glow(46, (255, 166, 86))
+        self._flagpoles = self._build_flagpoles()
+        self._samurai = self._build_samurai()
+        self._cape = self._build_cape()
+        self._rock = self._build_rock()
+        self._icons = self._build_button_icons()
         self._vignette_strips = self._build_vignette_strips()
         self._scrim = pygame.Surface((self.WIDTH, self.HEIGHT), pygame.SRCALPHA)
         self._scrim.fill((8, 8, 13, 205))
@@ -187,7 +226,11 @@ class MainMenu:
 
         self._title = self.title_font.render("ONIKAGE", False, _CREAM)
         self._title_shadow = self.title_font.render("ONIKAGE", False, (81, 37, 42))
-        self._kanji = self.kanji_font.render("鬼影", False, (130, 42, 50))
+        self._kanji_glyphs = [
+            self.kanji_font.render(character, False, (168, 46, 54))
+            for character in ("鬼", "影")
+        ]
+        self._red_mark = self._build_red_mark(self.title_font.size("ONIKAGE"))
         self._line_y = self._TITLE_Y + self._title.get_height() + 4
         panel = self._SETTINGS_PANEL
         self._toggle_rect = pygame.Rect(panel.right - 44 - 72, panel.y + 102, 72, 32)
@@ -211,7 +254,7 @@ class MainMenu:
                 button.enabled = available
 
     def _rebuild_buttons(self) -> None:
-        actions = ["new_game", "continue", "settings", "exit"]
+        actions = ["new_game", "continue", "settings", "extras", "exit"]
         if self.has_session:
             actions.insert(0, "resume")
         width, height = self._BUTTON_SIZE
@@ -249,6 +292,15 @@ class MainMenu:
             self._crow_timer -= dt
             if self._crow_timer <= 0.0:
                 self._crow_progress = 0.0
+
+        for petal in self._petals:
+            petal["y"] += petal["speed"] * dt
+            petal["x"] += (
+                petal["drift"] + math.sin(self.elapsed * 0.9 + petal["phase"]) * 22
+            ) * dt
+            if petal["y"] > 240 or petal["x"] > 260:
+                petal["y"] = random.uniform(-40, -8)
+                petal["x"] = random.uniform(0, 220)
 
         target = float(self.buttons[self.selected_index].rect.y)
         self._bar_y += (target - self._bar_y) * (1.0 - math.exp(-dt * 16.0))
@@ -313,16 +365,23 @@ class MainMenu:
             self._far_layer,
             (-self._LAYER_PAD + int(math.sin(t * 0.12) * 8), self._FAR_TOP),
         )
+        self._draw_castle(surface)
         self._draw_mist(surface, self._mist_far, 9.0, 345)
         surface.blit(
             self._near_layer,
             (-self._LAYER_PAD + int(math.sin(t * 0.12 + 1.0) * 16), self._NEAR_TOP),
         )
-        self._draw_torii(surface)
+        self._draw_waterfall(surface)
         self._draw_mist(surface, self._mist_near, 18.0, 465)
         surface.blit(self._ground, (0, self._GROUND_TOP))
+        self._draw_torii(surface)
+        self._draw_samurai(surface)
+        self._draw_lanterns(surface)
+        self._draw_flagpoles(surface)
+        self._draw_cherry_branches(surface)
         self._draw_kanji(surface)
         self._draw_embers(surface)
+        self._draw_petals(surface)
         for strip, position in self._vignette_strips:
             surface.blit(strip, position)
         self._draw_title(surface)
@@ -371,6 +430,67 @@ class MainMenu:
 
         self.draw_back_button(surface, self.hint_font)
 
+    def draw_extras_panel(self, surface: pygame.Surface) -> None:
+        surface.blit(self._scrim, (0, 0))
+        panel = self._EXTRAS_PANEL
+        draw_frame(surface, panel, (15, 17, 21), (177, 139, 86))
+        left = panel.x + 44
+
+        title = self._text(self.heading_font, "EXTRAS", _CREAM)
+        surface.blit(title, (left, panel.y + 30))
+        kanji = self._text(self.subtitle_font, "特典", _GOLD)
+        surface.blit(kanji, (left + title.get_width() + 16, panel.y + 42))
+        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 82, panel.width - 88, 1))
+
+        heading = self._text(self.hint_font, "CREDITS", _GOLD)
+        surface.blit(heading, (left, panel.y + 100))
+        pygame.draw.rect(
+            surface, (98, 79, 58), (left + heading.get_width() + 14, panel.y + 109, 260, 1)
+        )
+        for row, line in enumerate(self.CREDITS):
+            color = _CREAM if line and not line.startswith("Fonts") else (168, 158, 142)
+            if line:
+                surface.blit(
+                    self._text(self.hint_font, line, color),
+                    (left, panel.y + 132 + row * 24),
+                )
+
+        heading_right = panel.x + 460
+        heading = self._text(self.hint_font, "ENDINGS", _GOLD)
+        surface.blit(heading, (heading_right, panel.y + 100))
+        pygame.draw.rect(
+            surface, (98, 79, 58), (heading_right + heading.get_width() + 14, panel.y + 109, 200, 1)
+        )
+        for row, (name, summary, accent) in enumerate(self.ENDING_NOTES):
+            y = panel.y + 132 + row * 62
+            self._draw_ending_emblem(surface, (heading_right, y), accent)
+            surface.blit(
+                self._text(self.button_font, f"{name} ENDING", accent),
+                (heading_right + 46, y - 2),
+            )
+            surface.blit(
+                self._text(self.hint_font, summary, (168, 158, 142)),
+                (heading_right + 46, y + 24),
+            )
+
+        self.draw_back_button(surface, self.hint_font)
+
+    def _draw_ending_emblem(
+        self, surface: pygame.Surface, position: tuple[int, int], accent
+    ) -> None:
+        x, y = position
+        pygame.draw.circle(surface, (24, 22, 28), (x + 16, y + 16), 16)
+        pygame.draw.circle(surface, accent, (x + 16, y + 16), 16, 2)
+        pygame.draw.polygon(
+            surface, accent,
+            [(x + 10, y + 20), (x + 16, y + 8), (x + 22, y + 20)],
+        )
+
+    def handle_extras_click(self, pos: tuple[int, int]) -> str | None:
+        if self.back_button.collidepoint(pos):
+            return "back"
+        return None
+
     def _draw_toggle(self, surface: pygame.Surface, enabled: bool) -> None:
         rect = self._toggle_rect
         hovered = rect.collidepoint(pygame.mouse.get_pos())
@@ -391,8 +511,8 @@ class MainMenu:
             pygame.draw.rect(surface, color, (x, y, size, size))
 
     def _draw_moon(self, surface: pygame.Surface) -> None:
-        moon_y = 185 + int(math.sin(self.elapsed * 0.35) * 3)
-        surface.blit(self._moon, (1000 - 150, moon_y - 150))
+        moon_y = 156 + int(math.sin(self.elapsed * 0.35) * 3)
+        surface.blit(self._moon, (1000 - 180, moon_y - 180))
 
     def _draw_crow(self, surface: pygame.Surface) -> None:
         if self._crow_progress < 0.0:
@@ -420,8 +540,66 @@ class MainMenu:
         surface.blit(tile, (-offset, y))
         surface.blit(tile, (self.WIDTH - offset, y))
 
+    def _draw_castle(self, surface: pygame.Surface) -> None:
+        surface.blit(self._castle, (586, 128))
+
+    def _draw_waterfall(self, surface: pygame.Surface) -> None:
+        frame = int(self.elapsed * 6.0) % 2
+        x = 903 + int(math.sin(self.elapsed * 0.5) * 2)
+        surface.blit(self._waterfall, (x, 300), area=self._waterfall.get_rect().move(0, 0))
+        for streak in self._waterfall_streaks:
+            sx = x + streak[0]
+            sy = 300 + streak[1] + int(streak[2] * ((self.elapsed * 90) % 1.0))
+            pygame.draw.rect(surface, (206, 224, 226), (sx, sy, 2, 6))
+        if frame:
+            x += 1
+        pygame.draw.line(surface, (120, 150, 158), (x + 4, 300), (x + 4, 596), 1)
+
+    def _draw_samurai(self, surface: pygame.Surface) -> None:
+        bob = int(math.sin(self.elapsed * 1.1) * 1.5)
+        sway = int(math.sin(self.elapsed * 0.6) * 3)
+        x, y = 896, 452
+        surface.blit(self._rock, (x + 4, y + 106))
+        surface.blit(self._cape, (x + 14 + sway, y + 74 + bob))
+        surface.blit(self._samurai, (x, y + bob))
+        self._glow_pink.set_alpha(28 + int(10 * math.sin(self.elapsed * 1.7)))
+        surface.blit(self._glow_pink, (x + 40, y + 66))
+
+    def _draw_lanterns(self, surface: pygame.Surface) -> None:
+        for x, y, phase in ((500, 606, 0.0), (1128, 528, 1.9)):
+            flicker = 0.78 + 0.18 * math.sin(self.elapsed * 6.0 + phase) + 0.06 * math.sin(self.elapsed * 15.0 + phase)
+            level = _clamp01(flicker)
+            self._lantern_glow.set_alpha(int(120 * level))
+            surface.blit(self._lantern, (x, y))
+            surface.blit(self._lantern_glow, (x + 15 - 46, y + 12 - 46))
+            lit = _clamp01(level + 0.2)
+            pygame.draw.rect(
+                surface,
+                (int(240 * lit), int(168 * lit), int(96 * lit)),
+                (x + 11, y + 8, 10, 9),
+            )
+
+    def _draw_flagpoles(self, surface: pygame.Surface) -> None:
+        surface.blit(self._flagpoles, (0, 78))
+
+    def _draw_cherry_branches(self, surface: pygame.Surface) -> None:
+        surface.blit(self._branches, (0, 0))
+
+    def _draw_petals(self, surface: pygame.Surface) -> None:
+        for petal in self._petals:
+            flicker = 0.6 + 0.4 * math.sin(self.elapsed * 1.6 + petal["phase"])
+            alpha = 120 + int(90 * flicker)
+            speck = self._ember_cached(petal["size"], alpha, (244, 158, 182))
+            surface.blit(speck, (int(petal["x"]), int(petal["y"])))
+
     def _draw_torii(self, surface: pygame.Surface) -> None:
         x, y = self._TORII
+        for index, (width, step_y) in enumerate(((92, 592), (76, 580), (60, 568))):
+            step_x = x + 34 - width // 2 - index * 6
+            pygame.draw.rect(surface, (32, 34, 42), (step_x - 3, step_y + 6, width + 6, 10))
+            pygame.draw.rect(surface, (50, 52, 60), (step_x, step_y, width, 12))
+            pygame.draw.rect(surface, (76, 78, 88), (step_x, step_y, width, 3))
+            pygame.draw.rect(surface, (38, 40, 48), (step_x, step_y + 12, width, 6))
         surface.blit(self._torii, (x - 130, y - 185))
         for offset, phase in ((-30, 0.0), (30, 1.7)):
             flicker = (
@@ -446,11 +624,15 @@ class MainMenu:
             pygame.draw.rect(surface, dark, (cx - 8, cy + 9, 16, 3))
 
     def _draw_kanji(self, surface: pygame.Surface) -> None:
-        reveal = _ease((self.elapsed - 0.3) / 1.2)
+        reveal = _ease((self.elapsed - 0.5) / 1.1)
         if reveal <= 0.0:
             return
-        self._kanji.set_alpha(int(38 * reveal))
-        surface.blit(self._kanji, (70 + int(math.sin(self.elapsed * 0.2) * 6), 30))
+        x = self._TITLE_X + self._title.get_width() + 46
+        y = self._TITLE_Y + 2
+        for index, glyph in enumerate(self._kanji_glyphs):
+            glyph.set_alpha(int(235 * reveal))
+            sway = int(math.sin(self.elapsed * 0.9 + index) * 2)
+            surface.blit(glyph, (x + sway, y + index * (glyph.get_height() + 8)))
 
     def _draw_embers(self, surface: pygame.Surface) -> None:
         for particle in self.particles:
@@ -459,12 +641,17 @@ class MainMenu:
             speck = self._ember(particle["size"], alpha)
             surface.blit(speck, (int(particle["x"]), int(particle["y"])))
 
-    def _ember(self, size: int, alpha: int) -> pygame.Surface:
-        key = (size, alpha)
+    def _ember(self, size: int, alpha: int, color: tuple[int, int, int] = (232, 140, 84)) -> pygame.Surface:
+        return self._ember_cached(size, alpha, color)
+
+    def _ember_cached(
+        self, size: int, alpha: int, color: tuple[int, int, int]
+    ) -> pygame.Surface:
+        key = (size, alpha, color)
         speck = self._ember_cache.get(key)
         if speck is None:
             speck = pygame.Surface((size, size), pygame.SRCALPHA)
-            speck.fill((232, 140, 84, alpha))
+            speck.fill((*color, alpha))
             self._ember_cache[key] = speck
         return speck
 
@@ -492,6 +679,10 @@ class MainMenu:
 
         alpha = int(255 * _ease((t - 0.75) / 0.7))
         if alpha > 0:
+            mark_alpha = int(96 * _ease((t - 0.8) / 0.5))
+            if mark_alpha > 0:
+                self._red_mark.set_alpha(mark_alpha)
+                surface.blit(self._red_mark, (x - 30, y - 20))
             self._title_shadow.set_alpha(alpha)
             self._title.set_alpha(alpha)
             surface.blit(self._title_shadow, (x + 4, y + 5))
@@ -511,24 +702,35 @@ class MainMenu:
 
         sub_alpha = int(255 * _ease((t - 1.2) / 0.6))
         if sub_alpha > 0:
-            subtitle = self._text(self.subtitle_font, "THE CURSE OF THE FALLEN SAMURAI", (190, 157, 121))
-            subtitle.set_alpha(sub_alpha)
-            surface.blit(subtitle, (x + 10, self._line_y + 14))
-            tagline = self._text(self.note_font, "A TALE WRITTEN IN BLOOD AND ASH", (132, 127, 124))
-            tagline.set_alpha(sub_alpha)
-            surface.blit(tagline, (x + 12, self._line_y + 44))
+            parts = (
+                ("THE CURSE OF", (186, 158, 130)),
+                (" - ", _GOLD),
+                ("THE FIVE MASKS", (222, 205, 178)),
+                (" - ", _GOLD),
+            )
+            offset = x + 10
+            for text, color in parts:
+                part = self._text(self.subtitle_font, text, color)
+                part.set_alpha(sub_alpha)
+                surface.blit(part, (offset, self._line_y + 14))
+                offset += part.get_width()
 
     def _draw_buttons(self, surface: pygame.Surface) -> None:
         t = self.elapsed
-        mouse_pos = pygame.mouse.get_pos()
         appear = [_ease((t - 1.2 - index * 0.09) / 0.45) for index in range(len(self.buttons))]
 
         for button, amount in zip(self.buttons, appear):
             if amount <= 0.0:
                 continue
             rect = button.rect.move(int((1.0 - amount) * -26), 0)
-            plate = tuple(int(v * amount) for v in (21, 23, 29))
-            edge = tuple(int(v * amount) for v in (91, 79, 67))
+            if button.enabled:
+                plate = tuple(int(v * amount) for v in (19, 21, 28))
+                edge = tuple(int(v * amount) for v in (173, 139, 84))
+                if button.hovered:
+                    edge = tuple(int(v * amount) for v in (228, 194, 126))
+            else:
+                plate = tuple(int(v * amount) for v in (15, 16, 20))
+                edge = tuple(int(v * amount) for v in (52, 51, 54))
             pygame.draw.rect(surface, plate, rect)
             pygame.draw.rect(surface, edge, rect, 1)
 
@@ -542,83 +744,70 @@ class MainMenu:
                 selected.rect.height,
             )
             pulse = 0.5 + 0.5 * math.sin(t * 3.0)
-            pygame.draw.rect(surface, (48 + int(8 * pulse), 34, 33), bar)
-            pygame.draw.rect(surface, _GOLD, bar, 2)
-            pygame.draw.rect(surface, (130, 47, 51), (bar.left, bar.top, 5, bar.height))
-            self._draw_sword(surface, bar.left - 74 + int(math.sin(t * 4.0) * 2), bar.centery)
+            pygame.draw.rect(
+                surface, (int(96 * pulse) + 66, 30, 34), bar.inflate(8, 8), 1
+            )
+            pygame.draw.rect(surface, (52, 24, 28), bar)
+            pygame.draw.rect(surface, (int(28 * pulse) + 202, 96, 66), bar, 2)
+            pygame.draw.rect(surface, _GOLD, (bar.left, bar.top, 3, bar.height))
+            pygame.draw.polygon(
+                surface,
+                (206, 82, 60),
+                [(bar.left - 22, bar.centery - 8), (bar.left - 22, bar.centery + 8), (bar.left - 12, bar.centery)],
+            )
 
+        icon_actions = {
+            "resume": "torii", "new_game": "torii", "continue": "scroll",
+            "settings": "gear", "extras": "book", "exit": "power",
+        }
         for button, amount in zip(self.buttons, appear):
             if amount <= 0.0:
                 continue
             rect = button.rect.move(int((1.0 - amount) * -26), 0)
             active = button.enabled and abs(button.rect.y - self._bar_y) < 25
             if not button.enabled:
-                label_color, kanji_color = (91, 91, 91), (70, 70, 70)
+                label_color = (96, 94, 96)
             elif active:
-                label_color, kanji_color = (239, 223, 194), (214, 176, 108)
+                label_color = (243, 232, 208)
             else:
-                label_color, kanji_color = (170, 158, 138), (126, 106, 74)
+                label_color = (162, 150, 132)
+            icon = self._icons.get(icon_actions.get(button.action, "torii"))
+            icon.set_alpha(int(255 * amount))
+            surface.blit(icon, (rect.x + 16, rect.centery - 12))
             label = self._text(self.button_font, button.label, label_color)
             label.set_alpha(int(255 * amount))
-            surface.blit(label, (rect.x + 30, rect.centery - label.get_height() // 2))
-            kanji = self._text(self.hint_font, button.kanji, kanji_color)
-            kanji.set_alpha(int(255 * amount))
-            surface.blit(
-                kanji,
-                (rect.right - 18 - kanji.get_width(), rect.centery - kanji.get_height() // 2),
-            )
-
-        target = selected
-        for button in self.buttons:
-            if not button.enabled and button.rect.collidepoint(mouse_pos):
-                target = button
-        hint_alpha = int(255 * _ease((t - 1.8) / 0.4))
-        if hint_alpha > 0:
-            hint = self._text(self.hint_font, self._hint_for(target), (176, 160, 132))
-            hint.set_alpha(hint_alpha)
-            surface.blit(hint, (self._BUTTON_X + 2, self.buttons[-1].rect.bottom + 18))
-
-    def _draw_sword(self, surface: pygame.Surface, x: int, cy: int) -> None:
-        steel = (178, 196, 198)
-        gold = (213, 173, 100)
-        pygame.draw.polygon(
-            surface, steel,
-            [(x + 14, cy - 2), (x + 52, cy - 2), (x + 58, cy), (x + 52, cy + 1), (x + 14, cy + 1)],
-        )
-        pygame.draw.line(surface, (232, 236, 224), (x + 16, cy - 2), (x + 52, cy - 2), 1)
-        pygame.draw.rect(surface, gold, (x + 10, cy - 5, 4, 9))
-        pygame.draw.rect(surface, (120, 43, 47), (x - 6, cy - 2, 16, 4))
-        pygame.draw.rect(surface, gold, (x - 8, cy - 3, 3, 6))
-
-    def _hint_for(self, button: MenuButton) -> str:
-        if not button.enabled:
-            return "No saved journey found yet."
-        if button.action == "resume":
-            return "Return to your journey where you left off."
-        if button.action == "new_game":
-            if self.has_session:
-                return "Abandon the current journey and begin anew."
-            return "Begin the exile's journey at the cedar village."
-        if button.action == "continue":
-            return self.save_summary or "Load your most recent save."
-        if button.action == "settings":
-            return "Display options and a reference of the controls."
-        return "Leave the world of Onikage."
+            surface.blit(label, (rect.x + 50, rect.centery - label.get_height() // 2))
 
     def _draw_footer(self, surface: pygame.Surface) -> None:
         alpha = int(255 * _ease((self.elapsed - 1.8) / 0.4))
         if alpha <= 0:
             return
-        left = self._text(
-            self.note_font, "ARROW KEYS / W S   SELECT     ENTER   CONFIRM", (121, 119, 119)
-        )
-        right = self._text(self.note_font, "F11  FULLSCREEN", (121, 119, 119))
-        version = self._text(self.note_font, self.VERSION, (96, 92, 92))
-        for item in (left, right, version):
-            item.set_alpha(alpha)
-        surface.blit(left, (118, 690))
-        surface.blit(right, (self.WIDTH - 118 - right.get_width(), 690))
-        surface.blit(version, (self.WIDTH - 118 - version.get_width(), 668))
+        x, y = 118, 686
+        controls = ((None, "\u2191\u2193", "SELECT"), ("ENTER", None, "CONFIRM"), ("ESC", None, "BACK"))
+        for key_label, arrows, action in controls:
+            key_rect = pygame.Rect(x, y - 3, 40, 24)
+            pygame.draw.rect(surface, (26, 26, 30), key_rect)
+            pygame.draw.rect(surface, (99, 92, 84), key_rect, 1)
+            if arrows:
+                pygame.draw.polygon(
+                    surface, (232, 224, 204),
+                    [(key_rect.centerx - 6, key_rect.y + 5), (key_rect.centerx + 6, key_rect.y + 5), (key_rect.centerx, key_rect.y + 11)],
+                )
+                pygame.draw.polygon(
+                    surface, (232, 224, 204),
+                    [(key_rect.centerx - 6, key_rect.y + 19), (key_rect.centerx + 6, key_rect.y + 19), (key_rect.centerx, key_rect.y + 13)],
+                )
+            else:
+                key = self._text(self.note_font, key_label or "", (232, 224, 204))
+                key.set_alpha(alpha)
+                surface.blit(key, (key_rect.x + 7, key_rect.y + 5))
+            label = self._text(self.note_font, action, (133, 129, 128))
+            label.set_alpha(alpha)
+            surface.blit(label, (key_rect.right + 10, y + 2))
+            x = key_rect.right + 10 + label.get_width() + 30
+        version = self._text(self.note_font, self.VERSION, (108, 104, 104))
+        version.set_alpha(alpha)
+        surface.blit(version, (self.WIDTH - 118 - version.get_width(), y + 2))
 
     def _draw_intro_overlays(self, surface: pygame.Surface) -> None:
         t = self.elapsed
@@ -658,18 +847,21 @@ class MainMenu:
 
     @staticmethod
     def _build_moon() -> pygame.Surface:
-        size = 300
+        size = 360
         c = size // 2
         moon = pygame.Surface((size, size), pygame.SRCALPHA)
-        for radius in range(148, 92, -4):
-            alpha = int(4 + (148 - radius) * 0.55)
-            pygame.draw.circle(moon, (150, 48, 56, alpha), (c, c), radius)
-        pygame.draw.circle(moon, (98, 36, 47), (c, c), 92)
-        pygame.draw.circle(moon, (142, 49, 56), (c, c), 78)
-        pygame.draw.circle(moon, (166, 65, 66), (c, c), 68)
-        pygame.draw.circle(moon, (142, 49, 56), (c, c), 57)
-        for dx, dy, radius in ((-22, -18, 9), (18, -30, 6), (10, 20, 11), (-30, 24, 5)):
-            pygame.draw.circle(moon, (128, 44, 52), (c + dx, c + dy), radius)
+        for radius in range(186, 118, -3):
+            alpha = int(5 + (186 - radius) * 0.5)
+            pygame.draw.circle(moon, (150, 44, 52, alpha), (c, c), radius)
+        pygame.draw.circle(moon, (94, 30, 40), (c, c), 118)
+        pygame.draw.circle(moon, (140, 40, 48), (c, c), 102)
+        pygame.draw.circle(moon, (163, 54, 58), (c, c), 90)
+        pygame.draw.circle(moon, (138, 44, 50), (c, c - 4), 78)
+        for dx, dy, radius in ((-39, -27, 13), (31, -43, 9), (12, 32, 16), (-38, 27, 8), (0, -4, 6), (46, 12, 7)):
+            pygame.draw.circle(moon, (126, 40, 48), (c + dx, c + dy), radius)
+        for dx, dy, radius in ((-39, -27, 9), (31, -43, 5), (12, 32, 11), (-38, 27, 4)):
+            pygame.draw.circle(moon, (108, 34, 42), (c + dx + 3, c + dy + 3), radius)
+        moon.set_alpha(230)
         return moon
 
     @staticmethod
@@ -804,3 +996,282 @@ class MainMenu:
             pygame.Rect(edge, self.HEIGHT - edge, self.WIDTH - 2 * edge, edge),
         )
         return [(vignette.subsurface(area), area.topleft) for area in areas]
+
+    # -------------------------------------------------------- pack-style scene
+
+    @staticmethod
+    def _build_red_mark(title_size: tuple[int, int]) -> pygame.Surface:
+        """Rough vermilion brush-stroke silhouette that sits behind the logo."""
+        width, height = title_size
+        surface = pygame.Surface((width + 60, height + 40), pygame.SRCALPHA)
+        rng = random.Random(29)
+        for x, y, radius in (
+            (-2, 20, 44), (64, -4, 50), (150, 14, 46), (236, 2, 48),
+            (330, 16, 44), (420, 8, 38), (430, height - 8, 30),
+            (width - 10, 26, 30), (40, height + 4, 28), (200, height, 26),
+            (300, height + 2, 24),
+        ):
+            pygame.draw.circle(surface, (170, 44, 52, 190), (x, y), radius)
+            for _ in range(5):
+                angle = rng.uniform(0, math.tau)
+                dist = rng.uniform(radius * 0.7, radius * 1.12)
+                pygame.draw.circle(
+                    surface, (188, 52, 58, 150),
+                    (int(x + math.cos(angle) * dist), int(y + math.sin(angle) * dist)),
+                    rng.randrange(4, 9),
+                )
+        return surface
+
+    @staticmethod
+    def _build_castle() -> pygame.Surface:
+        surface = pygame.Surface((300, 210), pygame.SRCALPHA)
+        dark = (13, 14, 21)
+        wall = (17, 18, 26)
+        roof = (11, 12, 18)
+        roof_rim = (30, 28, 40)
+        warm = (222, 150, 74)
+        base = 196
+        pygame.draw.rect(surface, wall, (42, 128, 218, base - 128))
+        for x, y, w in ((52, 118, 60), (120, 94, 74), (196, 126, 58)):
+            # tiered roofs with swept eaves
+            roof_w = w + 44
+            pygame.draw.polygon(
+                surface, roof,
+                [(x - 22, y + 10), (x + roof_w // 2, y - 18), (x + roof_w + 22, y + 10),
+                 (x + roof_w - 10, y + 12), (x + 10, y + 12)],
+            )
+            pygame.draw.polygon(
+                surface, roof_rim,
+                [(x - 22, y + 10), (x + roof_w // 2, y - 18), (x + 2, y + 10)], 1,
+            )
+            pygame.draw.rect(surface, wall, (x + 4, y + 12, w - 8, (base - 40) - y))
+        pygame.draw.polygon(surface, roof, [(216, 84), (266, 96), (262, 112), (224, 100)])
+        pygame.draw.rect(surface, (10, 11, 16), (8, 96, 34, 44))
+        pygame.draw.rect(surface, (10, 11, 16), (258, 100, 30, 40))
+        for x, y in ((62, 156), (98, 156), (140, 138), (178, 138), (216, 152), (252, 158)):
+            pygame.draw.rect(surface, warm, (x, y, 7, 10))
+            pygame.draw.rect(surface, (255, 204, 135), (x + 1, y + 1, 5, 4))
+        pygame.draw.rect(surface, (8, 9, 14), (0, base - 16, 300, 26))
+        rng = random.Random(9)
+        for _ in range(26):
+            x = rng.randrange(46, 256)
+            y = rng.randrange(base - 8, base - 3)
+            pygame.draw.rect(surface, (20, 21, 30), (x, y, 5, 5))
+        return surface
+
+    def _build_waterfall(self) -> pygame.Surface:
+        surface = pygame.Surface((48, 300), pygame.SRCALPHA)
+        rng = random.Random(21)
+        for x in range(48):
+            shade = rng.choice((24, 26, 30, 34))
+            color = (64, 98, 116) if shade < 28 else (78, 116, 132)
+            width = rng.choice((2, 3, 3, 4))
+            pygame.draw.rect(surface, color + (150,), (x, 0, width, 300))
+        for _ in range(60):
+            x = rng.randrange(2, 46)
+            y = rng.randrange(0, 292)
+            pygame.draw.rect(surface, (210, 228, 232, 190), (x, y, 2, rng.randrange(4, 10)))
+        for x in (0, 47):
+            for y in range(0, 300, 6):
+                pygame.draw.rect(surface, (30, 40, 46, 120), (x, y, 3, 3))
+        self._waterfall_streaks = [
+            (rng.randrange(6, 40), rng.randrange(0, 240), rng.uniform(0, 1))
+            for _ in range(5)
+        ]
+        return surface
+
+    @staticmethod
+    def _build_cherry_branches() -> pygame.Surface:
+        surface = pygame.Surface((280, 210), pygame.SRCALPHA)
+        rng = random.Random(17)
+        bark = (52, 34, 36)
+        blossom = (233, 158, 173)
+        blossom_light = (246, 202, 212)
+        for width, points in (
+            (6, [(0, 0), (60, 34), (150, 40), (252, 96)]),
+            (4, [(0, 0), (34, 58), (96, 116), (150, 168)]),
+            (3, [(0, 0), (150, 40), (238, 84)]),
+            (4, [(60, 34), (126, 70)]),
+            (3, [(96, 116), (188, 150)]),
+            (3, [(150, 40), (210, 10)]),
+        ):
+            pygame.draw.lines(surface, bark, False, points, width)
+        clusters = [(252, 96, 5), (238, 84, 4), (210, 10, 5), (188, 150, 4), (150, 168, 3), (126, 70, 3), (96, 116, 2)]
+        for cx, cy, size in clusters:
+            for _ in range(size * size + 2):
+                angle = rng.uniform(0, math.tau)
+                radius = rng.uniform(0, size * 5)
+                x = int(cx + math.cos(angle) * radius)
+                y = int(cy + math.sin(angle) * radius)
+                color = blossom_light if rng.random() < 0.3 else blossom
+                pygame.draw.rect(surface, color, (x, y, 2, 2))
+        return surface
+
+    @staticmethod
+    def _build_stone_lantern() -> pygame.Surface:
+        surface = pygame.Surface((46, 62), pygame.SRCALPHA)
+        stone, stone_dark, stone_light = (86, 88, 94), (54, 56, 62), (118, 120, 128)
+        pygame.draw.rect(surface, stone_dark, (4, 52, 38, 8))
+        pygame.draw.rect(surface, stone, (7, 49, 32, 6))
+        pygame.draw.rect(surface, stone_dark, (16, 36, 14, 14))
+        pygame.draw.rect(surface, stone, (13, 33, 20, 7))
+        pygame.draw.rect(surface, stone_dark, (12, 28, 3, 8))
+        pygame.draw.rect(surface, stone_dark, (31, 28, 3, 8))
+        pygame.draw.rect(surface, (20, 21, 24), (12, 16, 22, 13))
+        pygame.draw.rect(surface, stone_light, (11, 15, 24, 3))
+        pygame.draw.rect(surface, stone_dark, (6, 8, 34, 8))
+        pygame.draw.rect(surface, stone, (2, 3, 42, 6))
+        pygame.draw.rect(surface, stone_light, (2, 2, 42, 2))
+        return surface
+
+    @staticmethod
+    def _build_flagpoles() -> pygame.Surface:
+        surface = pygame.Surface((1280, 340), pygame.SRCALPHA)
+        for pole_x in (26, 1238):
+            pygame.draw.rect(surface, (48, 40, 44), (pole_x, 60, 6, 280))
+            pygame.draw.rect(surface, (72, 58, 62), (pole_x + 1, 60, 2, 280))
+            pygame.draw.rect(surface, (150, 54, 56), (pole_x + 5, 66, 58, 132))
+            pygame.draw.rect(surface, (104, 38, 44), (pole_x + 5, 66, 58, 10))
+            pygame.draw.rect(surface, (104, 38, 44), (pole_x + 5, 188, 58, 10))
+            pygame.draw.circle(surface, (26, 24, 28), (pole_x + 34, 126), 22)
+            pygame.draw.circle(surface, (198, 182, 148), (pole_x + 34, 126), 18, 2)
+            pygame.draw.circle(surface, (52, 47, 52), (pole_x + 34, 126), 7)
+            pygame.draw.circle(surface, (178, 66, 70), (pole_x + 34, 126), 4)
+        return surface
+
+    @staticmethod
+    def _build_samurai() -> pygame.Surface:
+        surface = pygame.Surface((110, 170), pygame.SRCALPHA)
+        dark = (24, 23, 30)
+        dark_rim = (46, 42, 54)
+        steel = (172, 180, 184)
+        steel_dark = (110, 120, 126)
+        gold = (176, 138, 84)
+        hair = (28, 24, 30)
+        # legs
+        pygame.draw.rect(surface, dark, (34, 120, 13, 38))
+        pygame.draw.rect(surface, dark, (55, 120, 13, 38))
+        pygame.draw.rect(surface, dark_rim, (30, 152, 20, 8))
+        pygame.draw.rect(surface, dark_rim, (51, 152, 20, 8))
+        # back plate of the torso armor
+        pygame.draw.polygon(
+            surface, dark_rim,
+            [(26, 86), (76, 86), (80, 126), (68, 132), (38, 132), (24, 126)],
+        )
+        pygame.draw.polygon(
+            surface, dark,
+            [(32, 91), (70, 91), (74, 124), (66, 128), (40, 128), (30, 124)],
+        )
+        pygame.draw.rect(surface, gold, (44, 112, 16, 3))
+        # shoulder plates seen from behind
+        pygame.draw.polygon(surface, dark_rim, [(18, 88), (34, 84), (40, 104), (22, 106)])
+        pygame.draw.polygon(surface, dark_rim, [(66, 84), (84, 88), (82, 106), (64, 104)])
+        pygame.draw.polygon(surface, dark, [(21, 90), (33, 87), (37, 102), (24, 103)])
+        pygame.draw.polygon(surface, dark, [(69, 87), (81, 90), (78, 103), (66, 102)])
+        # head from behind with topknot
+        pygame.draw.rect(surface, hair, (41, 44, 22, 30))
+        pygame.draw.rect(surface, hair, (46, 52, 12, 20))
+        pygame.draw.rect(surface, dark_rim, (48, 26, 8, 24))
+        pygame.draw.rect(surface, hair, (45, 18, 14, 12))
+        # katana over the right shoulder
+        pygame.draw.polygon(
+            surface, steel,
+            [(92, 62), (106, 100), (102, 101), (88, 63)],
+        )
+        pygame.draw.line(surface, steel_dark, (96, 72), (100, 86), 2)
+        pygame.draw.rect(surface, gold, (76, 46, 4, 16))
+        pygame.draw.rect(surface, dark_rim, (72, 42, 12, 7))
+        return surface
+
+    @staticmethod
+    def _build_cape() -> pygame.Surface:
+        """Cape seen from behind: drapes from the shoulders and fans rightward."""
+        surface = pygame.Surface((110, 88), pygame.SRCALPHA)
+        dark_red = (108, 30, 38)
+        red = (152, 40, 46)
+        bright = (190, 62, 66)
+        pygame.draw.polygon(
+            surface, dark_red,
+            [(30, 0), (68, 0), (98, 14), (106, 36), (98, 58), (84, 74), (68, 70), (58, 52), (44, 28), (22, 8)],
+        )
+        pygame.draw.polygon(
+            surface, red,
+            [(32, 2), (64, 2), (93, 16), (100, 37), (93, 56), (82, 70), (68, 67), (59, 52), (46, 30), (26, 10)],
+        )
+        for dx, dy in ((0, 4), (-10, 24), (-20, 44)):
+            pygame.draw.polygon(
+                surface, bright,
+                [(90 + dx, 18 + dy), (102 + dx, 12 + dy), (100 + dx, 26 + dy), (86 + dx, 30 + dy)],
+            )
+        for start, end in (((50, 12), (45, 50)), ((70, 16), (66, 60))):
+            pygame.draw.line(surface, dark_red, start, end, 2)
+        return surface
+
+    @staticmethod
+    def _build_rock() -> pygame.Surface:
+        surface = pygame.Surface((104, 44), pygame.SRCALPHA)
+        stone = (40, 42, 50)
+        stone_dark = (27, 29, 36)
+        stone_light = (60, 62, 72)
+        pygame.draw.polygon(
+            surface, stone_dark,
+            [(0, 34), (26, 18), (54, 28), (80, 12), (104, 30), (104, 44), (0, 44)],
+        )
+        pygame.draw.polygon(
+            surface, stone,
+            [(2, 34), (26, 21), (54, 31), (80, 17), (102, 32), (0, 32)],
+        )
+        pygame.draw.lines(surface, stone_light, False, [(26, 21), (54, 31), (80, 17), (102, 32)], 2)
+        for x, y in ((34, 28), (62, 35), (88, 26)):
+            pygame.draw.line(surface, stone_dark, (x, y), (x + 11, y - 3), 2)
+            pygame.draw.line(surface, stone_dark, (x + 11, y - 3), (x + 20, y + 1), 2)
+        return surface
+
+    def _build_button_icons(self) -> dict[str, pygame.Surface]:
+        icons: dict[str, pygame.Surface] = {}
+        gold = _GOLD
+        cream = _CREAM
+        red = (146, 46, 52)
+        dark = (30, 28, 33)
+
+        torii = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.rect(torii, red, (2, 6, 20, 4))
+        pygame.draw.rect(torii, red, (4, 14, 16, 4))
+        pygame.draw.rect(torii, red, (5, 4, 2, 16))
+        pygame.draw.rect(torii, red, (17, 4, 2, 16))
+        pygame.draw.rect(torii, gold, (2, 20, 20, 3))
+        icons["torii"] = torii
+
+        scroll = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.rect(scroll, cream, (5, 4, 13, 16))
+        pygame.draw.rect(scroll, dark, (3, 4, 18, 16), 1)
+        pygame.draw.rect(scroll, gold, (5, 2, 2, 20))
+        pygame.draw.rect(scroll, gold, (16, 2, 2, 20))
+        pygame.draw.rect(scroll, red, (4, 9, 16, 2))
+        icons["scroll"] = scroll
+
+        gear = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.circle(gear, gold, (12, 12), 7)
+        pygame.draw.circle(gear, dark, (12, 12), 3)
+        for angle in range(0, 360, 45):
+            rad = math.radians(angle)
+            x1 = int(12 + math.cos(rad) * 7)
+            y1 = int(12 + math.sin(rad) * 7)
+            x2 = int(12 + math.cos(rad) * 10)
+            y2 = int(12 + math.sin(rad) * 10)
+            pygame.draw.line(gear, gold, (x1, y1), (x2, y2), 2)
+        icons["gear"] = gear
+
+        book = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.polygon(book, red, [(3, 8), (12, 3), (12, 20), (3, 24)])
+        pygame.draw.polygon(book, red, [(21, 8), (12, 3), (12, 20), (21, 24)])
+        pygame.draw.polygon(book, cream, [(5, 6), (12, 3), (12, 18), (5, 21)])
+        pygame.draw.polygon(book, cream, [(19, 6), (12, 3), (12, 18), (19, 21)])
+        pygame.draw.line(book, gold, (12, 5), (12, 17), 1)
+        icons["book"] = book
+
+        power = pygame.Surface((24, 24), pygame.SRCALPHA)
+        pygame.draw.circle(power, gold, (12, 12), 9, 3)
+        pygame.draw.line(power, gold, (12, 3), (12, 14), 3)
+        icons["power"] = power
+        return icons
