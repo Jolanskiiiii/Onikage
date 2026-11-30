@@ -51,9 +51,9 @@ class VillageWorld:
     COLUMNS = 84
     ROWS = 60
     WORLD_SIZE = (COLUMNS * TILE_SIZE, ROWS * TILE_SIZE)
-    # World-space bounds of the initial camera; keep enemy visuals out of this view.
-    SAFE_AREA = pygame.Rect(127, 238, 1280, 720)
-    ENEMY_LAYOUT_VERSION = 1
+    # Keep enemy visuals out of the playable settlement and its southern approaches.
+    SETTLEMENT_AREA = pygame.Rect(0, 238, 1792, 1234)
+    ENEMY_LAYOUT_VERSION = 2
 
     def __init__(self) -> None:
         self.atmosphere = VillageAtmosphere(self.WORLD_SIZE)
@@ -238,10 +238,7 @@ class VillageWorld:
                     enemy.restore(snapshot)
                     relocated = VILLAGE_SPAWN_RELOCATIONS.get(enemy.spawn_id)
                     if legacy_layout and enemy.health > 0 and relocated is not None:
-                        x, y = enemy.sprite_position
-                        visual = pygame.Rect(x - 40, y - 60, 120, 100)
-                        if visual.colliderect(self.SAFE_AREA):
-                            enemy.place_at(*relocated)
+                        enemy.place_at(*relocated)
         self.claimed_sites = {site for site in data.get("claimed_sites", []) if isinstance(site, str)}
         self.claimed_loot = {loot for loot in data.get("claimed_loot", []) if isinstance(loot, str)}
         safe = data.get("safe_position", [755.0, 580.0])

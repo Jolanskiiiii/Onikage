@@ -129,26 +129,35 @@ class MapPlacementRegressionTests(unittest.TestCase):
                     ):
                         self.assertFalse(first.rect.colliderect(second.rect))
 
-    def test_village_starting_district_stays_clear_of_enemy_visuals(self):
+    def test_village_settlement_stays_clear_of_enemy_visuals(self):
         world = VillageWorld()
         for enemy in world.enemies:
             x, y = enemy.sprite_position
             visual = pygame.Rect(x - 40, y - 60, 120, 100)
             with self.subTest(enemy=enemy.spawn_id):
-                self.assertFalse(visual.colliderect(world.SAFE_AREA))
+                self.assertFalse(visual.colliderect(world.SETTLEMENT_AREA))
 
-    def test_legacy_crowded_village_snapshot_relocates_only_living_affected_enemies(self):
+    def test_village_enemies_keep_minimum_outskirts_spacing(self):
+        world = VillageWorld()
+        for index, first in enumerate(world.enemies):
+            for second in world.enemies[index + 1:]:
+                with self.subTest(first=first.spawn_id, second=second.spawn_id):
+                    self.assertGreaterEqual(
+                        pygame.Vector2(first.sprite_position).distance_to(second.sprite_position),
+                        144,
+                    )
+
+    def test_legacy_crowded_village_snapshot_relocates_living_affected_enemies(self):
         world = VillageWorld()
         crowded = world.enemy_by_id("kagehama_cedar_wraith")
         defeated = world.enemy_by_id("kagehama_wraith_02")
-        already_safe = world.enemy_by_id("kagehama_wraith_03")
-        unrelated = world.enemy_by_id("kagehama_shade_stalker_02")
+        previous_layout = world.enemy_by_id("kagehama_wraith_03")
         world.restore_snapshot({
+            "enemy_layout_version": 1,
             "enemies": {
                 crowded.spawn_id: {"health": 17, "x": 640, "y": 560, "reward_granted": True},
                 defeated.spawn_id: {"health": 0, "x": 640, "y": 560},
-                already_safe.spawn_id: {"health": 23, "x": 1800, "y": 1300},
-                unrelated.spawn_id: {"health": 31, "x": 700, "y": 600},
+                previous_layout.spawn_id: {"health": 23, "x": 1800, "y": 1300},
             },
         })
 
@@ -158,8 +167,8 @@ class MapPlacementRegressionTests(unittest.TestCase):
         self.assertEqual(defeated.sprite_position, (640, 560))
         self.assertEqual(defeated.health, 0)
         self.assertEqual(defeated.animation, "death")
-        self.assertEqual(already_safe.sprite_position, (1800, 1300))
-        self.assertEqual(unrelated.sprite_position, (700, 600))
+        self.assertEqual(previous_layout.sprite_position, VILLAGE_SPAWN_RELOCATIONS[previous_layout.spawn_id])
+        self.assertEqual(previous_layout.health, 23)
 
     def test_current_village_snapshot_preserves_enemy_positions(self):
         world = VillageWorld()

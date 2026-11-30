@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 221 regression tests, save migration, all 785 target reachability checks, spawn-clearance checks, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 225 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -306,3 +306,15 @@ These are transparent planning estimates, not a claimed completed human playthro
 - Headless renders of both a fresh village and a synthetic pre-fix save restored through the migration path were visually inspected. Neither shows an enemy in the starting camera. Four outer-district views were also rendered and inspected to confirm the relocated encounters remain visible in their new areas.
 
 **Follow-up commit/push status:** This verified starting-village correction is included in the authorized push to `onikage/main`.
+
+## Full-settlement encounter clearance follow-up (2026-11-30)
+
+- The first correction cleared only the opening camera. The reported crowd occurred farther south at player position `(499, 1045)`, where the camera looked into the next district.
+- Relocated all **96 Kagehama encounters** rather than deleting content or moving one crowd into an adjacent district. Their conservative 120×100 visual bounds now stay outside the full settlement rectangle from world `(0, 238)` to `(1792, 1472)`, and every pair of village spawns is at least **144 pixels** apart.
+- Raised `ENEMY_LAYOUT_VERSION` to **2**. Loading an older snapshot relocates every living Kagehama encounter to the canonical outskirts layout, regardless of its old position. Defeated enemies retain their saved coordinates, health, reward state, and death animation; version-2 snapshots continue to preserve current positions.
+- Added full-settlement visual-clearance and minimum-spacing regressions and expanded the legacy migration regression to cover a living enemy from the previous outskirts layout.
+- `compileall` passed and all **225 regression tests passed**. The collider-aware audit still finds all **785 quest-site/enemy targets reachable**, with no spawn inside terrain, quest-site points, NPC interaction areas, or another enemy spawn.
+- Recomputed the thorough route: Kagehama is now **261,232 pixels** and the full campaign is **1,309,472 pixels**. Current modeled durations are **3 h 24 min efficient**, **4 h 19 min typical**, and **5 h 20 min cautious**; these remain planning estimates, not a completed human playthrough.
+- Loaded the actual version-1 save at `(499, 1045)`, migrated it through the world restore path, simulated five seconds of enemy AI, and visually inspected the resulting camera view. It is clear of enemy visuals. A fresh start and four outer-district views were also rendered and inspected; the relocated encounters remain present outside the settlement.
+
+**Follow-up commit/push status:** This verified full-settlement correction is included in the authorized push to `onikage/main`.
