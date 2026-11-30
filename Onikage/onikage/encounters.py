@@ -618,7 +618,48 @@ for encounter_id, region, archetype in _GUARDIANS:
         encounter_id, region, archetype, 1160, 565, "guardian", _GUARDIAN_PHASES[archetype],
     ))
 
-SPAWNS = tuple(SPAWNS)
+VILLAGE_SPAWN_RELOCATIONS = {
+    "kagehama_cedar_wraith": (160, 1120),
+    "kagehama_wraith_02": (160, 1440),
+    "kagehama_wraith_03": (864, 192),
+    "kagehama_wraith_04": (960, 192),
+    "kagehama_wraith_05": (864, 96),
+    "kagehama_wraith_06": (1696, 192),
+    "kagehama_wraith_07": (1792, 192),
+    "kagehama_wraith_08": (1696, 96),
+    "kagehama_shade_stalker_01": (2464, 896),
+    "kagehama_grave_acolyte_01": (2560, 896),
+    "kagehama_shade_stalker_07": (1024, 1696),
+    "kagehama_grave_acolyte_07": (1120, 1696),
+    "kagehama_shade_stalker_08": (1024, 1600),
+    "kagehama_grave_acolyte_08": (1024, 1792),
+    "kagehama_shade_stalker_09": (928, 1664),
+    "kagehama_grave_acolyte_09": (1120, 1600),
+    "kagehama_shade_stalker_10": (1120, 1792),
+    "kagehama_grave_acolyte_10": (928, 1760),
+    "kagehama_shade_stalker_11": (928, 1568),
+    "kagehama_grave_acolyte_11": (1216, 1696),
+    "kagehama_shade_stalker_12": (1024, 1504),
+    "kagehama_grave_acolyte_24": (1696, 1216),
+    "kagehama_grave_acolyte_31": (2560, 480),
+    "kagehama_grave_acolyte_33": (2560, 1184),
+    "kagehama_grave_acolyte_34": (160, 1536),
+    "kagehama_grave_acolyte_35": (2528, 1280),
+    "kagehama_grave_acolyte_38": (1696, 1312),
+    "kagehama_shade_stalker_40": (1792, 1216),
+    "kagehama_grave_acolyte_40": (1600, 1216),
+    "kagehama_grave_acolyte_42": (1696, 1120),
+    "kagehama_abandoned_prior": (160, 1664),
+    "bell_warden": (2528, 1664),
+}
+
+# Keep the starting market, shrine, and NPC approaches clear without removing encounters.
+SPAWNS = tuple(
+    replace(spawn, x=VILLAGE_SPAWN_RELOCATIONS[spawn.encounter_id][0],
+            y=VILLAGE_SPAWN_RELOCATIONS[spawn.encounter_id][1])
+    if spawn.encounter_id in VILLAGE_SPAWN_RELOCATIONS else spawn
+    for spawn in SPAWNS
+)
 SPAWN_BY_ID = {spawn.encounter_id: spawn for spawn in SPAWNS}
 GUARDIAN_BY_MASK_NAME = {
     "Ashen Oni": "guardian_ashen_oni",

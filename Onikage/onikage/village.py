@@ -12,7 +12,7 @@ from onikage.art.objects.region_props import draw_region_prop, region_depth_entr
 from onikage.art.tiles.village import make_village_tiles
 from onikage.art.ui.panels import item_icon
 from onikage.enemy import Enemy
-from onikage.encounters import spawns_for_region
+from onikage.encounters import VILLAGE_SPAWN_RELOCATIONS, spawns_for_region
 from onikage.masks import MaskManager, MaskType
 from onikage.npc import NPC
 from onikage.weapons import WeaponType
@@ -51,6 +51,9 @@ class VillageWorld:
     COLUMNS = 84
     ROWS = 60
     WORLD_SIZE = (COLUMNS * TILE_SIZE, ROWS * TILE_SIZE)
+    # World-space bounds of the initial camera; keep enemy visuals out of this view.
+    SAFE_AREA = pygame.Rect(127, 238, 1280, 720)
+    ENEMY_LAYOUT_VERSION = 1
 
     def __init__(self) -> None:
         self.atmosphere = VillageAtmosphere(self.WORLD_SIZE)
@@ -218,6 +221,7 @@ class VillageWorld:
 
     def snapshot(self) -> dict:
         return {
+            "enemy_layout_version": self.ENEMY_LAYOUT_VERSION,
             "enemies": {enemy.spawn_id: enemy.to_dict() for enemy in self.enemies},
             "claimed_sites": sorted(self.claimed_sites),
             "claimed_loot": sorted(self.claimed_loot),
@@ -226,11 +230,18 @@ class VillageWorld:
 
     def restore_snapshot(self, data: dict) -> None:
         enemies = data.get("enemies", {})
+        legacy_layout = data.get("enemy_layout_version") != self.ENEMY_LAYOUT_VERSION
         if isinstance(enemies, dict):
             for enemy in self.enemies:
                 snapshot = enemies.get(enemy.spawn_id)
                 if isinstance(snapshot, dict):
                     enemy.restore(snapshot)
+                    relocated = VILLAGE_SPAWN_RELOCATIONS.get(enemy.spawn_id)
+                    if legacy_layout and enemy.health > 0 and relocated is not None:
+                        x, y = enemy.sprite_position
+                        visual = pygame.Rect(x - 40, y - 60, 120, 100)
+                        if visual.colliderect(self.SAFE_AREA):
+                            enemy.place_at(*relocated)
         self.claimed_sites = {site for site in data.get("claimed_sites", []) if isinstance(site, str)}
         self.claimed_loot = {loot for loot in data.get("claimed_loot", []) if isinstance(loot, str)}
         safe = data.get("safe_position", [755.0, 580.0])

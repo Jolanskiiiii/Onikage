@@ -48,7 +48,7 @@ py -3.13 -m compileall -q onikage tests
 py -3.13 -m unittest discover -s tests -q
 ```
 
-The expanded campaign currently passes compilation and all 221 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, all 785 quest-site/enemy targets, spawn clearance, and optional-boss phase transitions.
+The expanded campaign currently passes compilation and all 224 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear village starting view after legacy-save relocation, all 785 quest-site/enemy targets, spawn clearance, and optional-boss phase transitions.
 
 ## Asset licenses
 
@@ -73,4 +73,4 @@ The campaign contains 90 authored quests: six main-story quests and 84 side stor
 
 Investigations and casefiles combine reading or recovering clues with dedicated enemy encounters and an NPC turn-in. Each casefile adds twelve unique standard enemies and two local evidence sites. Encounters remain one-time and persistent, combat stays strictly one-versus-one, and already-defeated quest enemies supply retroactive credit when their objective stage becomes active.
 
-The Ashen Oni has a dedicated sprite and a two-phase encounter. Optional minibosses use distinct phase attacks, and the full guardian campaign remains available. A collider-aware thorough-route model estimates approximately 3 hours 18 minutes for efficient play, 4 hours 13 minutes typically, and 5 hours 14 minutes for cautious play; these are modeled estimates rather than a completed manual human playthrough.
+The Ashen Oni has a dedicated sprite and a two-phase encounter. Optional minibosses use distinct phase attacks, and the full guardian campaign remains available. A collider-aware thorough-route model estimates approximately 3 hours 18 minutes for efficient play, 4 hours 12 minutes typically, and 5 hours 12 minutes for cautious play; these are modeled estimates rather than a completed manual human playthrough.

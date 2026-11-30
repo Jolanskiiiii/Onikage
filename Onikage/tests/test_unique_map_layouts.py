@@ -10,6 +10,7 @@ from onikage.art.objects.region_props import REGION_LAYOUTS, draw_region_prop, s
 from onikage.burning_village import BurningVillageWorld
 from onikage.cedar_forest import CedarForestWorld
 from onikage.drowned_temple import DrownedTempleWorld
+from onikage.encounters import VILLAGE_SPAWN_RELOCATIONS
 from onikage.kurogane_castle import KuroganeCastleWorld
 from onikage.quest_content import QUEST_SITES
 from onikage.realm_between_worlds import RealmBetweenWorlds
@@ -127,6 +128,50 @@ class MapPlacementRegressionTests(unittest.TestCase):
                         world=world_type.__name__, first=first.spawn_id, second=second.spawn_id,
                     ):
                         self.assertFalse(first.rect.colliderect(second.rect))
+
+    def test_village_starting_district_stays_clear_of_enemy_visuals(self):
+        world = VillageWorld()
+        for enemy in world.enemies:
+            x, y = enemy.sprite_position
+            visual = pygame.Rect(x - 40, y - 60, 120, 100)
+            with self.subTest(enemy=enemy.spawn_id):
+                self.assertFalse(visual.colliderect(world.SAFE_AREA))
+
+    def test_legacy_crowded_village_snapshot_relocates_only_living_affected_enemies(self):
+        world = VillageWorld()
+        crowded = world.enemy_by_id("kagehama_cedar_wraith")
+        defeated = world.enemy_by_id("kagehama_wraith_02")
+        already_safe = world.enemy_by_id("kagehama_wraith_03")
+        unrelated = world.enemy_by_id("kagehama_shade_stalker_02")
+        world.restore_snapshot({
+            "enemies": {
+                crowded.spawn_id: {"health": 17, "x": 640, "y": 560, "reward_granted": True},
+                defeated.spawn_id: {"health": 0, "x": 640, "y": 560},
+                already_safe.spawn_id: {"health": 23, "x": 1800, "y": 1300},
+                unrelated.spawn_id: {"health": 31, "x": 700, "y": 600},
+            },
+        })
+
+        self.assertEqual(crowded.sprite_position, VILLAGE_SPAWN_RELOCATIONS[crowded.spawn_id])
+        self.assertEqual(crowded.health, 17)
+        self.assertTrue(crowded.reward_granted)
+        self.assertEqual(defeated.sprite_position, (640, 560))
+        self.assertEqual(defeated.health, 0)
+        self.assertEqual(defeated.animation, "death")
+        self.assertEqual(already_safe.sprite_position, (1800, 1300))
+        self.assertEqual(unrelated.sprite_position, (700, 600))
+
+    def test_current_village_snapshot_preserves_enemy_positions(self):
+        world = VillageWorld()
+        enemy = world.enemy_by_id("kagehama_cedar_wraith")
+        enemy.place_at(640, 560)
+        snapshot = world.snapshot()
+        enemy.place_at(*VILLAGE_SPAWN_RELOCATIONS[enemy.spawn_id])
+
+        world.restore_snapshot(snapshot)
+
+        self.assertEqual(snapshot["enemy_layout_version"], world.ENEMY_LAYOUT_VERSION)
+        self.assertEqual(enemy.sprite_position, (640, 560))
 
     def test_every_quest_site_and_enemy_is_reachable_from_entry(self):
         target_count = 0

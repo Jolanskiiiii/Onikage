@@ -260,7 +260,7 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 - Casefile investigation objectives use concise world labels while the full clue prose remains available at the quest site, preventing journal overflow without removing lore.
 - Corrected singular ration labels in quest offers and journal rewards.
 
-### Verification
+### Verification at expansion commit
 
 - `python -m compileall -q onikage tests`: passed.
 - Full `unittest` suite: **221 tests passed**.
@@ -293,4 +293,16 @@ Validation: Python source compilation passed. Pygame is not installed in the bui
 
 These are transparent planning estimates, not a claimed completed human playthrough. Even the efficient scenario exceeds the three-hour main-plus-side target without health inflation, repeat-grind objectives, or mandatory cross-map backtracking; NPC turn-ins remain the only required returns. A manual first-playthrough is still required to validate real-world pacing.
 
-**Commit/push status:** Committed as `1696bb919394e3566508c19bc09cfb2acf9d89db` and pushed to `onikage/main`; GitHub `main` was verified at the same hash.
+**Commit/push status:** Committed as `1696bb919394e3566508c19bc09cfb2acf9d89db` and pushed to `onikage/main`; GitHub `main` was verified at the same hash. The follow-up documentation commit is `5b7173e13b62b6421a2e2e4bd596584081a338dc`.
+
+## Starting-village encounter layout correction (2026-11-30)
+
+- Relocated **32 Kagehama encounters** out of the initial 1280×720 camera view and into northern, southern, eastern, and western outer districts. The starting market, shrine, and NPC approaches are clear without deleting or weakening content.
+- Preserved all **96 Kagehama encounters**, all **609 campaign encounters**, stable encounter IDs, archetypes, health, rewards, phases, and one-versus-one combat.
+- Marked new world snapshots with an enemy-layout version. Legacy unmarked snapshots relocate only living affected enemies whose saved visual still overlaps the starting camera; defeated enemies, unrelated enemies, already-safe positions, and current-version positions retain their saved state.
+- Added regressions for the clear starting view, selective legacy-save migration, defeated-state preservation, and current-save position preservation.
+- `compileall` passed and all **224 regression tests passed**. The collider-aware audit still finds all **785 quest-site/enemy targets reachable**, with no spawn inside terrain, quest-site points, NPC interaction areas, or another enemy spawn.
+- Recomputed the thorough route after relocation: Kagehama is **184,176 pixels** and the full campaign is **1,232,416 pixels**, down from 1,240,896. Current modeled durations are **3 h 18 min efficient**, **4 h 12 min typical**, and **5 h 12 min cautious**; these remain planning estimates, not a completed human playthrough.
+- Headless renders of both a fresh village and a synthetic pre-fix save restored through the migration path were visually inspected. Neither shows an enemy in the starting camera. Four outer-district views were also rendered and inspected to confirm the relocated encounters remain visible in their new areas.
+
+**Follow-up commit/push status:** This verified starting-village correction is included in the authorized push to `onikage/main`.
