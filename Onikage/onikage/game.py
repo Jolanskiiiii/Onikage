@@ -26,6 +26,8 @@ from onikage.quest_content import MAIN_QUEST_IDS, QUEST_DEFINITIONS
 from onikage.quests import Quest, QuestLog, QuestObjective, QuestStatus
 from onikage.encounters import EncounterDirector, GUARDIAN_BY_MASK_NAME
 from onikage.save_data import SaveData, SaveManager
+from onikage.playtest_overlay import PlaytestOverlay
+from onikage.playtest_setup import GUARDIANS, PlaytestHooks
 from onikage.village import VillageWorld
 from onikage.burning_village import BurningVillageWorld
 from onikage.drowned_temple import DrownedTempleWorld
@@ -171,6 +173,10 @@ class Game:
         )
 
         self.title_font, self.body_font, self.small_font = create_ui_fonts()
+        self.playtest = PlaytestHooks()
+        self.playtest_overlay = PlaytestOverlay(
+            self.playtest.tracker, font=self.small_font, guardian_total=len(GUARDIANS)
+        )
 
     def run(self) -> None:
         while self.running:
@@ -178,9 +184,20 @@ class Game:
             self._handle_events()
             self.menu.update(dt)
             self._update(dt)
+            tracked = self._tracked_quest()
+            self.playtest.frame(
+                dt,
+                self.state_manager.current_state == GameState.EXPLORATION,
+                self.campaign,
+                self.combat,
+                tracked_quest_id=tracked.quest_id if tracked else None,
+                main_quest_ids=MAIN_QUEST_IDS,
+            )
             self._draw()
+            self.playtest_overlay.draw(self.screen)
             pygame.display.flip()
 
+        self.playtest.flush()
         pygame.quit()
 
     def _handle_events(self) -> None:
@@ -192,6 +209,9 @@ class Game:
 
             if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
                 self._toggle_fullscreen()
+                continue
+
+            if self.playtest_overlay.handle_event(event):
                 continue
 
             state = self.state_manager.current_state
@@ -377,6 +397,7 @@ class Game:
         option = ENDING_OPTIONS[self.final_choice_index]
         ending = option.ending
         self.campaign.choose_ending(ending)
+        self.playtest.ending(ending)
         self.notice = f"Ending chosen: {option.title} — {LORE_FRAGMENTS[f'{ending}_ending']['title']}."
         self.notice_time = 7.0
         self.audio.play_ui(opening=True)
@@ -587,6 +608,7 @@ class Game:
             self.menu.set_continue_available(False)
             self.notice = "No saved journey is available."
             self.notice_time = 3.0
+            self.playtest.loaded(ok=False, note="no save available")
             return
 
         self.campaign = CampaignProgress.from_dict(save.campaign)
@@ -631,6 +653,7 @@ class Game:
         if not self._open_final_choice():
             self.state_manager.transition_to(GameState.EXPLORATION)
         self._autosave_elapsed = 0.0
+        self.playtest.loaded(ok=True, note=self.save_manager.last_load_source or "")
         self._save_progress()
 
     def _save_progress(self) -> bool:
@@ -694,8 +717,10 @@ class Game:
         except (OSError, TypeError, ValueError, AttributeError) as exc:
             self.notice = "Unable to save your journey. Check available disk space and permissions."
             self.notice_time = 4.0
+            self.playtest.saved(ok=False, note=str(exc))
             return False
         self.menu.set_continue_available(True, "Continue your journey")
+        self.playtest.saved(ok=True)
         return True
 
     def _record_quest_event(self, kind: str, target: str, count: int = 1) -> None:
