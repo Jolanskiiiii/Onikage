@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 225 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 229 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, bounded enemy presentation, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -318,3 +318,14 @@ These are transparent planning estimates, not a claimed completed human playthro
 - Loaded the actual version-1 save at `(499, 1045)`, migrated it through the world restore path, simulated five seconds of enemy AI, and visually inspected the resulting camera view. It is clear of enemy visuals. A fresh start and four outer-district views were also rendered and inspected; the relocated encounters remain present outside the settlement.
 
 **Follow-up commit/push status:** This verified full-settlement correction is included in the authorized push to `onikage/main`.
+
+## Enemy-density follow-up (2026-11-30)
+
+- Reduced simultaneous enemy presentation without removing campaign content. Each world now presents at most **four** of the nearest living encounters within a 768-pixel activation radius.
+- The active combat encounter always keeps its presentation slot. Dormant enemies do not render, move, block movement, or accept mouse/interaction targeting; they activate normally when the player approaches.
+- Preserved all **96 Kagehama encounters**, all **609 campaign encounters**, stable IDs, quest credit, saves, combat order, spawn positions, and thorough-route pacing.
+- Added four regressions covering the presentation cap in dense areas, active-combat priority, activation of every village encounter, and dormant-enemy freezing/non-blocking/non-interactive behavior.
+- `compileall` passed and all **229 regression tests passed**. The map suite still finds all **785 quest-site/enemy targets reachable**.
+- Rendered the northern, eastern, southern, and western Kagehama outskirts with the density limiter active; each view presented four enemies rather than a crowd. The actual saved position was also rendered and inspected after migration and five seconds of AI simulation.
+
+**Follow-up commit/push status:** This verified enemy-density correction is included in the authorized push to `onikage/main`.

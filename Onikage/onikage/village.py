@@ -54,6 +54,8 @@ class VillageWorld:
     # Keep enemy visuals out of the playable settlement and its southern approaches.
     SETTLEMENT_AREA = pygame.Rect(0, 238, 1792, 1234)
     ENEMY_LAYOUT_VERSION = 2
+    MAX_PRESENTED_ENEMIES = 4
+    ENEMY_PRESENTATION_RADIUS = 768
 
     def __init__(self) -> None:
         self.atmosphere = VillageAtmosphere(self.WORLD_SIZE)
@@ -95,6 +97,7 @@ class VillageWorld:
             "merchants_lost_ledger": ((650, 930), "You recover the merchant's ledger. The missing supply names are written inside."),
         }
         self.enemies = self._create_enemies()
+        self.presented_enemies: list[Enemy] = []
         self.wraith = self.enemies[0]
         self.npcs = [self.villager]
         region = getattr(self, "REGION_ID", "kagehama_village")
@@ -205,14 +208,40 @@ class VillageWorld:
             spawns.insert(0, village_wraith)
         return [Enemy.from_spawn(spawn) for spawn in spawns]
 
+    def refresh_presented_enemies(
+        self,
+        player_rect: pygame.Rect,
+        active_enemy: Enemy | None = None,
+    ) -> None:
+        # Dormant encounters stay out of the scene until the player approaches.
+        center = pygame.Vector2(player_rect.center)
+        nearby = [
+            enemy for enemy in self.enemies
+            if enemy.health > 0
+            and center.distance_to(enemy.rect.center) <= self.ENEMY_PRESENTATION_RADIUS
+        ]
+        if active_enemy is not None and active_enemy.health > 0 and active_enemy not in nearby:
+            nearby.append(active_enemy)
+        nearby.sort(key=lambda enemy: (
+            enemy is not active_enemy,
+            center.distance_squared_to(enemy.rect.center),
+            enemy.spawn_id,
+        ))
+        presented = nearby[:self.MAX_PRESENTED_ENEMIES]
+        for enemy in self.enemies:
+            if enemy.health <= 0 and not enemy.death_animation_finished and enemy not in presented:
+                presented.append(enemy)
+        self.presented_enemies = presented
+
     def sync_enemy_obstacles(self) -> None:
         enemy_rects = {id(enemy.rect) for enemy in self.enemies}
         self.obstacles = [obstacle for obstacle in self.obstacles if id(obstacle) not in enemy_rects]
-        self.obstacles.extend(enemy.rect for enemy in self.enemies if enemy.health > 0)
+        self.obstacles.extend(enemy.rect for enemy in self.presented_enemies if enemy.health > 0)
 
     def update_ai(self, dt: float, player_rect: pygame.Rect, active_enemy: Enemy | None = None) -> None:
-        for enemy in self.enemies:
-            if enemy is not active_enemy:
+        self.refresh_presented_enemies(player_rect, active_enemy)
+        for enemy in self.presented_enemies:
+            if enemy is not active_enemy and enemy.health > 0:
                 enemy.update(dt, player_rect, self.obstacles)
         self.sync_enemy_obstacles()
 
@@ -251,6 +280,12 @@ class VillageWorld:
         self.sync_enemy_obstacles()
 
     def _refresh_scenery_obstacles(self) -> None:
+        self.refresh_presented_enemies(pygame.Rect(
+            self.safe_position[0] - 12,
+            self.safe_position[1] - 18,
+            24,
+            36,
+        ))
         shrines = [
             pygame.Rect(x - 4, y + 34, 52, 10)
             for x, y, kind in self.decorations if kind == "shrine"
@@ -262,7 +297,7 @@ class VillageWorld:
             *[pygame.Rect(x - 10, y + TREE_GROUND_OFFSET - 12, 20, 12)
               for x, y, _height in self.trees],
             *shrines,
-            *(enemy.rect for enemy in self.enemies if enemy.health > 0),
+            *(enemy.rect for enemy in self.presented_enemies if enemy.health > 0),
         ]
         if self.show_village_sign:
             self.obstacles.append(self.sign_rect.copy())
@@ -436,7 +471,7 @@ class VillageWorld:
             if tree_bounds.colliderect(view):
                 entries.append((self._tree_ground_y(y, height), x, "tree", (x, y, height)))
 
-        for enemy in self.enemies:
+        for enemy in self.presented_enemies:
             if enemy.health > 0 or not enemy.death_animation_finished:
                 entries.append((enemy.rect.bottom, enemy.rect.centerx, "enemy", enemy))
 
@@ -537,7 +572,7 @@ class VillageWorld:
         target = pygame.Rect(point[0] - 12, point[1] - 12, 24, 24)
         pickup_targets = [pickup.rect.inflate(12, 12) for pickup in (*self.weapon_pickups, *self.mask_pickups)]
         candidates = [
-            enemy for enemy in self.enemies
+            enemy for enemy in self.presented_enemies
             if enemy.health > 0
             and target.colliderect(enemy.rect.inflate(18, 14))
             and not any(target.colliderect(pickup) for pickup in pickup_targets)

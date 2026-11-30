@@ -147,6 +147,59 @@ class MapPlacementRegressionTests(unittest.TestCase):
                         144,
                     )
 
+    def test_dense_areas_present_at_most_four_enemies(self):
+        for world_type in ALL_WORLDS:
+            world = world_type()
+            living = [enemy for enemy in world.enemies if enemy.health > 0]
+            anchor = max(living, key=lambda enemy: sum(
+                pygame.Vector2(enemy.rect.center).distance_to(other.rect.center)
+                <= world.ENEMY_PRESENTATION_RADIUS
+                for other in living
+            ))
+            world.update_ai(0, anchor.rect.copy())
+            with self.subTest(world=world_type.__name__, anchor=anchor.spawn_id):
+                self.assertIn(anchor, world.presented_enemies)
+                self.assertLessEqual(len(world.presented_enemies), world.MAX_PRESENTED_ENEMIES)
+                self.assertTrue(all(
+                    pygame.Vector2(anchor.rect.center).distance_to(enemy.rect.center)
+                    <= world.ENEMY_PRESENTATION_RADIUS
+                    for enemy in world.presented_enemies
+                ))
+
+    def test_active_combat_enemy_stays_presented_within_the_cap(self):
+        world = VillageWorld()
+        anchor = world.enemy_by_id("kagehama_grave_acolyte_36")
+        world.update_ai(0, anchor.rect.copy())
+        distant = next(enemy for enemy in world.enemies if enemy not in world.presented_enemies)
+
+        world.update_ai(0, anchor.rect.copy(), active_enemy=distant)
+
+        self.assertIn(distant, world.presented_enemies)
+        self.assertLessEqual(len(world.presented_enemies), world.MAX_PRESENTED_ENEMIES)
+
+    def test_every_village_encounter_activates_when_approached(self):
+        world = VillageWorld()
+        self.assertEqual(len(world.enemies), 96)
+        for enemy in world.enemies:
+            with self.subTest(enemy=enemy.spawn_id):
+                world.update_ai(0, enemy.rect.copy())
+                self.assertIn(enemy, world.presented_enemies)
+
+    def test_dormant_enemies_stay_frozen_non_blocking_and_non_interactive(self):
+        world = VillageWorld()
+        anchor = world.enemy_by_id("kagehama_grave_acolyte_36")
+        world.update_ai(0, anchor.rect.copy())
+        dormant = next(enemy for enemy in world.enemies if enemy not in world.presented_enemies)
+        position = dormant.sprite_position
+        patrol_time = dormant.patrol_time
+
+        world.update_ai(0.25, anchor.rect.copy())
+
+        self.assertEqual(dormant.sprite_position, position)
+        self.assertEqual(dormant.patrol_time, patrol_time)
+        self.assertNotIn(dormant.rect, world.obstacles)
+        self.assertIsNone(world.find_enemy(dormant.rect.center))
+
     def test_legacy_crowded_village_snapshot_relocates_living_affected_enemies(self):
         world = VillageWorld()
         crowded = world.enemy_by_id("kagehama_cedar_wraith")

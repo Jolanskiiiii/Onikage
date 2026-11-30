@@ -431,7 +431,7 @@ class Game:
 
         aim_point = pygame.Vector2(screen_position) + self.camera
         enemies = sorted(
-            (enemy for enemy in self.world.enemies if enemy.health > 0),
+            (enemy for enemy in self.world.presented_enemies if enemy.health > 0),
             key=lambda enemy: pygame.Vector2(self.player.rect.center).distance_to(enemy.rect.center),
         )
         for enemy in enemies:

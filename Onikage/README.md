@@ -48,7 +48,7 @@ py -3.13 -m compileall -q onikage tests
 py -3.13 -m unittest discover -s tests -q
 ```
 
-The expanded campaign currently passes compilation and all 225 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, all 785 quest-site/enemy targets, spawn clearance, and optional-boss phase transitions.
+The expanded campaign currently passes compilation and all 229 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, bounded enemy presentation, all 785 quest-site/enemy targets, spawn clearance, and optional-boss phase transitions.
 
 ## Asset licenses
 
