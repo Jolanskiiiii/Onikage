@@ -147,58 +147,57 @@ class MapPlacementRegressionTests(unittest.TestCase):
                         144,
                     )
 
-    def test_dense_areas_present_at_most_four_enemies(self):
+    def test_enemy_activation_does_not_change_with_player_distance(self):
         for world_type in ALL_WORLDS:
             world = world_type()
-            living = [enemy for enemy in world.enemies if enemy.health > 0]
-            anchor = max(living, key=lambda enemy: sum(
-                pygame.Vector2(enemy.rect.center).distance_to(other.rect.center)
-                <= world.ENEMY_PRESENTATION_RADIUS
-                for other in living
-            ))
-            world.update_ai(0, anchor.rect.copy())
-            with self.subTest(world=world_type.__name__, anchor=anchor.spawn_id):
-                self.assertIn(anchor, world.presented_enemies)
-                self.assertLessEqual(len(world.presented_enemies), world.MAX_PRESENTED_ENEMIES)
-                self.assertTrue(all(
-                    pygame.Vector2(anchor.rect.center).distance_to(enemy.rect.center)
-                    <= world.ENEMY_PRESENTATION_RADIUS
-                    for enemy in world.presented_enemies
-                ))
+            enemy = next(enemy for enemy in world.enemies if enemy.health > 0)
+            world.set_active_enemy_ids({enemy.spawn_id})
+            expected = tuple(world.visible_enemies)
+            anchors = (
+                enemy.rect.copy(),
+                pygame.Rect(world.WORLD_SIZE[0] - 24, world.WORLD_SIZE[1] - 36, 24, 36),
+            )
+            for anchor in anchors:
+                with self.subTest(world=world_type.__name__, anchor=anchor.center):
+                    world.update_ai(0.25, anchor)
+                    self.assertEqual(tuple(world.visible_enemies), expected)
+                    self.assertIn(enemy, world.visible_enemies)
+                    self.assertIn(enemy.rect, world.obstacles)
+                    self.assertIs(world.find_enemy(enemy.rect.center), enemy)
 
-    def test_active_combat_enemy_stays_presented_within_the_cap(self):
+    def test_future_quest_enemies_do_not_block_or_accept_targeting(self):
         world = VillageWorld()
-        anchor = world.enemy_by_id("kagehama_grave_acolyte_36")
-        world.update_ai(0, anchor.rect.copy())
-        distant = next(enemy for enemy in world.enemies if enemy not in world.presented_enemies)
+        ambient = world.enemy_by_id("kagehama_wraith_03")
+        future = world.enemy_by_id("kagehama_wraith_02")
+        world.set_active_enemy_ids({ambient.spawn_id})
 
-        world.update_ai(0, anchor.rect.copy(), active_enemy=distant)
+        self.assertEqual(world.visible_enemies, [ambient])
+        self.assertIn(ambient.rect, world.obstacles)
+        self.assertNotIn(future.rect, world.obstacles)
+        self.assertIs(world.find_enemy(ambient.rect.center), ambient)
+        self.assertIsNone(world.find_enemy(future.rect.center))
 
-        self.assertIn(distant, world.presented_enemies)
-        self.assertLessEqual(len(world.presented_enemies), world.MAX_PRESENTED_ENEMIES)
-
-    def test_every_village_encounter_activates_when_approached(self):
+    def test_next_quest_stage_activates_its_fixed_enemy_group(self):
         world = VillageWorld()
-        self.assertEqual(len(world.enemies), 96)
-        for enemy in world.enemies:
-            with self.subTest(enemy=enemy.spawn_id):
-                world.update_ai(0, enemy.rect.copy())
-                self.assertIn(enemy, world.presented_enemies)
+        first = world.enemy_by_id("kagehama_wraith_02")
+        second = world.enemy_by_id("kagehama_wraith_04")
+        third = world.enemy_by_id("kagehama_wraith_05")
+        warden = world.enemy_by_id("bell_warden")
+        world.set_active_enemy_ids({first.spawn_id})
+        first.health = 0
+        first.set_animation("death")
+        positions = {enemy.spawn_id: enemy.sprite_position for enemy in (second, third, warden)}
+        world.set_active_enemy_ids({second.spawn_id, third.spawn_id, warden.spawn_id})
 
-    def test_dormant_enemies_stay_frozen_non_blocking_and_non_interactive(self):
-        world = VillageWorld()
-        anchor = world.enemy_by_id("kagehama_grave_acolyte_36")
-        world.update_ai(0, anchor.rect.copy())
-        dormant = next(enemy for enemy in world.enemies if enemy not in world.presented_enemies)
-        position = dormant.sprite_position
-        patrol_time = dormant.patrol_time
-
-        world.update_ai(0.25, anchor.rect.copy())
-
-        self.assertEqual(dormant.sprite_position, position)
-        self.assertEqual(dormant.patrol_time, patrol_time)
-        self.assertNotIn(dormant.rect, world.obstacles)
-        self.assertIsNone(world.find_enemy(dormant.rect.center))
+        self.assertEqual(
+            {enemy.spawn_id: enemy.sprite_position for enemy in (second, third, warden)},
+            positions,
+        )
+        world.update_ai(0.25, pygame.Rect(0, 0, 24, 36))
+        self.assertEqual(
+            {enemy.spawn_id for enemy in world.visible_enemies},
+            {second.spawn_id, third.spawn_id, warden.spawn_id, first.spawn_id},
+        )
 
     def test_legacy_crowded_village_snapshot_relocates_living_affected_enemies(self):
         world = VillageWorld()
@@ -220,6 +219,7 @@ class MapPlacementRegressionTests(unittest.TestCase):
         self.assertEqual(defeated.sprite_position, (640, 560))
         self.assertEqual(defeated.health, 0)
         self.assertEqual(defeated.animation, "death")
+        self.assertTrue(defeated.death_animation_finished)
         self.assertEqual(previous_layout.sprite_position, VILLAGE_SPAWN_RELOCATIONS[previous_layout.spawn_id])
         self.assertEqual(previous_layout.health, 23)
 

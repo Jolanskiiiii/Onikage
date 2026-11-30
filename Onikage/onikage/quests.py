@@ -298,6 +298,18 @@ class QuestLog:
     def quests(self) -> tuple[Quest, ...]:
         return tuple(self._quests.values())
 
+    def current_defeat_targets(self) -> set[str]:
+        targets: set[str] = set()
+        for quest in self._quests.values():
+            if quest.status != QuestStatus.ACTIVE or quest.definition is None:
+                continue
+            stage = quest.definition.stages[quest.stage_index]
+            targets.update(
+                objective.target for objective in stage.objectives
+                if objective.kind == "defeat"
+            )
+        return targets
+
     def _prerequisites(self, quest: Quest) -> tuple[str, ...]:
         return () if quest.definition is None else quest.definition.prerequisites
 

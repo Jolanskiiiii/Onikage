@@ -24,7 +24,7 @@ from onikage.player import Player
 from onikage.progression import apply_reward, experience_for_level
 from onikage.quest_content import MAIN_QUEST_IDS, QUEST_DEFINITIONS
 from onikage.quests import Quest, QuestLog, QuestObjective, QuestStatus
-from onikage.encounters import EncounterDirector, GUARDIAN_BY_MASK_NAME
+from onikage.encounters import EncounterDirector, GUARDIAN_BY_MASK_NAME, SPAWNS
 from onikage.save_data import SaveData, SaveManager
 from onikage.village import VillageWorld
 from onikage.burning_village import BurningVillageWorld
@@ -83,6 +83,17 @@ MAIN_QUEST_BY_REGION = {
     "kurogane_castle": "empty_throne",
     "realm_between_worlds": "world_without_names",
 }
+QUEST_ENEMY_IDS = frozenset(
+    objective.target
+    for definition in QUEST_DEFINITIONS
+    for stage in definition.stages
+    for objective in stage.objectives
+    if objective.kind == "defeat"
+)
+AMBIENT_ENEMY_IDS = frozenset(
+    spawn.encounter_id for spawn in SPAWNS
+    if spawn.encounter_id not in QUEST_ENEMY_IDS
+)
 
 
 ENDING_OPTIONS = (
@@ -431,7 +442,7 @@ class Game:
 
         aim_point = pygame.Vector2(screen_position) + self.camera
         enemies = sorted(
-            (enemy for enemy in self.world.presented_enemies if enemy.health > 0),
+            (enemy for enemy in self.world.visible_enemies if enemy.health > 0),
             key=lambda enemy: pygame.Vector2(self.player.rect.center).distance_to(enemy.rect.center),
         )
         for enemy in enemies:
@@ -574,6 +585,7 @@ class Game:
         self.dialogue.active = False
         self.quest_log = QuestLog()
         self.quest_log.register_all(QUEST_DEFINITIONS)
+        self._sync_active_enemies()
         self.camera.update(self._camera_target())
         self.notice = "Speak with Hana at the village shrine to begin your journey."
         self.notice_time = 6.0
@@ -616,6 +628,7 @@ class Game:
         self.quest_log.register_all(QUEST_DEFINITIONS)
         self.quest_log.restore(save.quests, save.active_quest_ids, save.completed_quest_ids)
         self._sync_quest_defeats()
+        self._sync_active_enemies()
         self.world.weapon_pickups = [
             pickup for pickup in self.world.weapon_pickups
             if pickup.weapon_type not in self.player.weapon_inventory.owned
@@ -698,11 +711,19 @@ class Game:
         self.menu.set_continue_available(True, "Continue your journey")
         return True
 
+    def _sync_active_enemies(self) -> None:
+        if self.world is None:
+            return
+        self.world.set_active_enemy_ids(
+            set(AMBIENT_ENEMY_IDS) | self.quest_log.current_defeat_targets(),
+        )
+
     def _record_quest_event(self, kind: str, target: str, count: int = 1) -> None:
         changed = self.quest_log.record_event(kind, target, count)
         if not changed:
             return
         self._sync_quest_defeats()
+        self._sync_active_enemies()
         for quest in changed:
             if quest.status == QuestStatus.READY_TO_TURN_IN and quest.definition is not None:
                 self.notice = f"Objective complete. Return to {quest.definition.turn_in}."
@@ -775,6 +796,7 @@ class Game:
             if details:
                 self.notice += " Reward: " + ", ".join(details) + "."
             self.audio.play_ui(opening=True)
+        self._sync_active_enemies()
         self.pending_quest_id = None
         self.notice_time = 5.0
         self._save_progress()
@@ -1036,6 +1058,7 @@ class Game:
     def _refresh_quest_guidance(self) -> None:
         if self.world is None or not hasattr(self.world, "visible_quest_sites"):
             return
+        self._sync_active_enemies()
         quest = self._tracked_quest()
         self.world.visible_quest_sites = {
             target for kind, target, _, _, _ in self._objective_targets(quest)
@@ -1445,6 +1468,7 @@ class Game:
         self.world = option.world_type()
         incoming_state = getattr(self, "region_states", {}).get(option.region_id, {})
         self.world.restore_snapshot(incoming_state)
+        self._sync_active_enemies()
         self.world.safe_position = tuple(option.entry_point)
         self.player.rect.topleft = option.entry_point
         self.player.position.update(self.player.rect.topleft)

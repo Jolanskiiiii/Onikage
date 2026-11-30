@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 229 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, bounded enemy presentation, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 229 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, fixed quest-stage enemy activation, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
 **Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
 
@@ -329,3 +329,15 @@ These are transparent planning estimates, not a claimed completed human playthro
 - Rendered the northern, eastern, southern, and western Kagehama outskirts with the density limiter active; each view presented four enemies rather than a crowd. The actual saved position was also rendered and inspected after migration and five seconds of AI simulation.
 
 **Follow-up commit/push status:** This verified enemy-density correction is included in the authorized push to `onikage/main`.
+
+## Enemy-density correction after rejected proximity streaming (2026-11-30)
+
+- User testing rejected the previous four-enemy/768-pixel presentation limiter because enemies vanished and reappeared during movement. That proximity system has been removed completely; there is no distance-based enemy rendering, AI, collision, or targeting filter.
+- Enemy activation is now quest-state-driven. Each world shows its ambient encounters plus only the defeat targets for the current stage of each active quest. A combat stage contains at most three quest enemies, so a normal single-quest Kagehama combat view has at most five enemies including the two ambient Wraiths. Accepting multiple simultaneous quests unions their current stages.
+- Active enemies remain rendered, simulated, colliding, and targetable at fixed world positions regardless of player distance. No living encounter disappears because the player moves. The next fixed group activates only after the current stage objectives are complete.
+- Preserved all **609 campaign encounters**, including all **96 Kagehama encounters** and the **94 village quest-required enemies**. Stable IDs, quest credit, rewards, combat order, spawn layout, and thorough-route pacing are unchanged.
+- Fixed a related save/load issue found during runtime verification: restored defeated enemies now keep their death animation marked finished instead of replaying it and flashing back into the scene.
+- Replaced the four rejected streaming tests with regressions for distance-independent activation, visible-enemy collision/targeting, fixed next-stage activation, complete encounter coverage, and the three-enemy maximum quest-stage group.
+- `compileall` passed and all **229 regression tests passed**. A scripted runtime check exercised quest acceptance, investigation-to-combat transition, casefile stage advancement, collision, interaction targeting, world/quest snapshot restoration, and defeated-state persistence. Headless village and Bell Warden stage renders were generated and visually inspected.
+
+**Correction status:** This verified quest-stage activation correction is included in the authorized push to `onikage/main`; the rejected proximity-streaming implementation remains preserved in history.

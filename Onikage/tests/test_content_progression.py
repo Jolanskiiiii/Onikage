@@ -302,6 +302,29 @@ class QuestContentTests(unittest.TestCase):
         self.assertGreater(kinds["miniboss"], 0)
         self.assertEqual(kinds["guardian"], 5)
 
+    def test_stage_activation_covers_every_encounter_in_small_fixed_groups(self):
+        activated: set[str] = set()
+        largest_group = 0
+        for definition in QUEST_DEFINITIONS:
+            log = QuestLog()
+            log.register(definition)
+            quest = log.get(definition.quest_id)
+            quest.status = QuestStatus.ACTIVE
+            for stage_index in range(len(definition.stages)):
+                quest.stage_index = stage_index
+                targets = log.current_defeat_targets()
+                activated.update(targets)
+                largest_group = max(largest_group, len(targets))
+        expected = {
+            objective.target
+            for definition in QUEST_DEFINITIONS
+            for stage in definition.stages
+            for objective in stage.objectives
+            if objective.kind == "defeat"
+        }
+        self.assertEqual(activated, expected)
+        self.assertLessEqual(largest_group, 3)
+
     def test_reward_fields_are_valid(self):
         for quest in QUEST_DEFINITIONS:
             reward = quest.rewards

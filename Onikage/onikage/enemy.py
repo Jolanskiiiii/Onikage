@@ -195,6 +195,7 @@ class Enemy:
         self.health = max(0, int(data.get("health", self.max_health)))
         self.place_at(int(data.get("x", self.sprite_position[0])), int(data.get("y", self.sprite_position[1])))
         self.reward_granted = bool(data.get("reward_granted", False))
+        self.death_animation_finished = self.health <= 0
         if self.health <= 0:
             self.set_animation("death")
 
