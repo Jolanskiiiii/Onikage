@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "targets": {
+    "main_hours": null,
+    "side_hours": null,
+    "total_hours": 3.0
+  },
+  "expected": {
+    "regions": [
+      "kagehama_village",
+      "burning_village",
+      "drowned_temple",
+      "cedar_forest",
+      "kurogane_castle",
+      "realm_between_worlds"
+    ],
+    "endings": [
+      "humanity",
+      "curse",
+      "exile"
+    ]
+  },
+  "seconds": {
+    "main": 0.0,
+    "side": 0.0
+  },
+  "regions": {},
+  "transitions": [],
+  "guardians": {},
+  "encounters": [],
+  "deaths": [],
+  "saves": [],
+  "endings": [],
+  "issues": []
+}
