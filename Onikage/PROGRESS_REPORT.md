@@ -1,0 +1,296 @@
+# ONIKAGE: The Curse of the Fallen Samurai
+
+## Project progress
+
+**Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 221 regression tests, save migration, all 785 target reachability checks, spawn-clearance checks, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
+
+**Weapon system:** Akihiro starts with a Katana. Dual Blades are the existing shrine quest reward, a Yari can be found through village exploration, and the Odachi is earned from the existing wraith encounter. Weapon profiles define separate combo, heavy attack, timing, range, stamina, speed, and hitbox data; ownership and equipment are saved.
+
+**Cursed masks:** Pass 9 aligns the system with the five story masks: Wrath, Grief, Fear, Pride, and Deception. New acquisition is tied to each mask's own guardian-defeated progression flag. Existing legacy ownership and upgrade progress are migrated and preserved.
+
+**Development environment:** Python 3.13.17 and Pygame 2.6.1.
+
+**Visual pass 1:** The samurai and starting village now use a consistent, cached pixel-art style. Existing gameplay and the main menu remain unchanged.
+
+**Visual pass 2:** Dialogue, quest, inventory, and battle screens now share a framed pixel-art UI; the wraith and battle samurai reuse cached sprites.
+
+**Visual pass 3:** Procedural assets are organized by category under `onikage/art/`; village effects, village props, battle environments, and font setup now have dedicated modules. The game retains a traditional top-down camera and rectangular world layout.
+
+**Visual pass 4:** Refined the existing top-down pixel art without changing world geometry or gameplay: added small armor/cloth details to Akihiro, expanded the wraith idle animation to four subtle frames, and added deterministic grass/path accents plus roof, cedar-branch, and bark highlights. Sprite output sizes and existing rendering entry points remain compatible.
+
+**Visual pass 5 — Akihiro sprite upgrade:** Replaced Akihiro's procedural placeholder with a bundled transparent 4-direction sprite sheet (down, up, left, right), including idle and walking poses. The sprite is larger than the collision body but its feet remain anchored to the existing ground position; movement speed, collision rectangles, camera, combat, and top-down perspective are unchanged.
+
+**Licensed asset pass:** The game UI now bundles DotGothic16, a Japanese-capable pixel font under the SIL Open Font License. Kenney's CC0 RPG Audio pack supplies footsteps, interface sounds, and battle effects. The pack's generic medieval tiles were reviewed but not used because they conflict with the Japanese village's visual style.
+
+## Perspective correction
+
+The project is intentionally a traditional 2D top-down RPG. Player WASD/arrow movement follows the screen axes directly, diagonal movement is normalized, mouse attacks use direct screen-space aim, target assistance compares screen-space directions, and Shadow Step movement follows the same top-down direction vectors. Existing rectangular world coordinates, camera, collision rectangles, and Y-based foreground occlusion are retained. The unused isometric projection module and isometric-only tests were removed in Pass 8; no production code imported them.
+
+## What works
+
+- The existing main menu is preserved. New Game enters the village; Settings, Exit, and F11 fullscreen remain available.
+- Akihiro uses a bundled 4-direction transparent sprite sheet with cached idle and two-step walking frames; the sprite's feet remain aligned to the existing collision ground point.
+- The player can walk in four directions, sprint, and collide with village scenery.
+- Movement, inventory/journal panels, and successful battle actions have sound effects.
+- A camera follows the player through a tile-based village with houses, roads, trees, a shrine, lanterns, mist, and a notice sign.
+- Village terrain uses deterministic, cached grass and road tiles; buildings and cedar trees have layered pixel details, shadows, and depth-aware occlusion.
+- Lanterns cast cached warm light, ambient fireflies drift through the village, and the mist overlay is reused instead of allocated every frame.
+- Nearby targets show contextual action prompts, including `[E] TALK`, `[E] READ`, `[E] PRAY`, `[E] PICK UP`, `[E] TRAVEL`, and `[C] ENGAGE`; prompt display and interaction execution share the same target resolver.
+- Press **E** near the sign to read it. Talk to Hana to hear dialogue and accept or decline her shrine request.
+- Complete “A Prayer for the Village” by interacting with the shrine. Press **J** to open the quest journal.
+- Press **I** to see the travel pack.
+- A wraith encounter can be started by facing it and pressing **E** or **C**, or by attacking it with the mouse while nearby.
+- **Left mouse** performs a directional light attack with a three-hit combo; **right mouse** performs a stamina-costing heavy strike. Both aim directly in screen-space top-down directions and include startup, active, and recovery timing.
+- Combat updates in the village loop. Light attacks allow movement; heavy attacks lock movement during their active strike. Hits use per-attack hitboxes, enemy hurtboxes, knockback, hit reactions, and brief hit-stop.
+- Victory grants experience. Defeat returns the player to the village with some health restored.
+- The five canonical mask definitions now match the story document's regions, guardians, and named abilities.
+- Inferno Slash uses the charged heavy-attack system; Spirit Veil grants temporary protection; Shadow Step performs a collision-aware dash; Heavenly Judgment performs a timed counter; Phantom Double creates a temporary decoy target for enemy attacks.
+- New masks are awarded only through the matching guardian progression API. All five regional guardian chapters are implemented; the starting village shrine and Wraith milestones do not award regional masks.
+
+## Run the game
+
+In the VS Code terminal, run:
+
+```powershell
+& 'C:\Users\olmoj\AppData\Local\Python\pythoncore-3.13-64\python.exe' 'C:\Users\olmoj\OneDrive\Desktop\Onikage\main.py'
+```
+
+## Code layout
+
+- `main.py` starts the game.
+- `onikage/game.py` runs the main loop, handles input, and draws screens.
+- `onikage/game_state.py` manages screen transitions.
+- `onikage/main_menu.py` contains the existing main menu; it has not been redesigned.
+- `onikage/player.py` defines the player and movement.
+- `onikage/directions.py` provides normalized top-down movement, eight-way facing, and interaction directions.
+- `onikage/village.py` defines the starting village and its interactable objects.
+- `onikage/art/characters/player_sprite.py` loads and caches Akihiro's directional frames from `onikage/art/characters/akihiro_sheet.png`.
+- `onikage/art/enemies/wraith_sprite.py` builds the animated wraith frames.
+- `onikage/art/environments/battlefield.py` draws the layered combat backdrop.
+- `onikage/art/environments/village.py` draws houses and cedar trees.
+- `onikage/art/objects/village.py` draws village props and cached lantern lighting.
+- `onikage/art/effects/village_atmosphere.py` draws reusable mist and firefly effects.
+- `onikage/art/tiles/village.py` builds the cached village ground tiles.
+- `onikage/art/ui/panels.py` contains reusable interface frames, portraits, and item icons.
+- `onikage/art/fonts/ui.py` loads the bundled DotGothic16 font for the game interface.
+- `onikage/art/audio/sfx.py` loads and plays the bundled sound effects.
+- `onikage/assets/fonts/` contains DotGothic16 and its SIL Open Font License.
+- `onikage/assets/audio/` contains selected Kenney RPG Audio effects and its CC0 license.
+- `onikage/npc.py` defines village characters.
+- `onikage/dialogue.py` presents NPC conversations.
+- `onikage/quests.py` tracks quest status.
+- `onikage/enemy.py` defines the village wraith.
+- `onikage/combat.py` contains health, damage, hitbox/hurtbox, attack timing, combo, target assist, and real-time encounter components.
+- `onikage/weapons.py` defines the weapon catalog and player weapon inventory.
+- `onikage/save_data.py` persists versioned player progress, weapon state, quest progress, wraith health, and mask ownership/upgrades to the local JSON save; it validates data, retains a previous-save backup, and can recover from a corrupted primary save.
+- `onikage/masks.py` defines the five story masks, guardian-gated acquisition, abilities, energy, switching, upgrades, and legacy save migration.
+
+## Pass 8 — Save reliability and top-down project cleanup
+
+- New journeys write an initial save immediately.
+- Active exploration autosaves every 30 seconds when no encounter is active.
+- The game saves before pausing to the menu, before menu exit, and on the window-close event.
+- Saves remain JSON and use atomic temporary-file replacement.
+- A valid previous save is retained as `save.json.bak`; a corrupt or invalid primary save can recover from that backup.
+- Save data uses schema version 2 and continues to load existing version 1 saves.
+- Player position, direction, statistics, and progression values are validated before a save is accepted.
+- Save failures are reported in-game rather than terminating the game loop.
+- Removed `onikage/isometric.py` and `tests/test_isometric.py`; the production source had no imports of the isometric module.
+- Added `tests/test_save_data.py` and `tests/test_game_saving.py` for save validation, migration, backup recovery, autosave timing, and snapshot persistence.
+
+## Verification
+
+The project source is syntax-compiled after Pass 8. All 16 new Pass 8 unit tests passed in isolated runners using a lightweight Pygame import stub (the tests exercise save logic and autosave integration without rendering). Pygame 2.6.1 is not installed in the patch-generation environment and package installation is unavailable, so the game-integration tests, full existing test suite, and actual game launch could not be executed here. Run the full test suite in the user's Python 3.13.17/Pygame 2.6.1 environment before treating runtime verification as complete.
+
+Existing automated tests cover damage, duplicate hit prevention, attack frame timing, combo windows, top-down mouse attack direction, movement during light/heavy attacks, weapon profiles/switching/persistence, and mask progression, switching, energy, cooldowns, effects, upgrades, and persistence. Pass 8 adds save validation, version migration, backup recovery, autosave timing, and snapshot persistence coverage. Pass 9 adds story identity, guardian gating, legacy mask-ID migration, and combat ability tests for the five canonical masks.
+
+## Asset sources and licenses
+
+- [DotGothic16](https://fonts.google.com/specimen/DotGothic16) by the DotGothic16 Project Authors, bundled under SIL Open Font License 1.1. The license is in `onikage/assets/fonts/OFL.txt`.
+- [RPG Audio](https://kenney.nl/assets/rpg-audio) by Kenney, selected sound effects bundled under CC0. The license is in `onikage/assets/audio/LICENSE.txt`.
+- `onikage/art/characters/akihiro_sheet.png` is a custom-generated sprite sheet created for this project; no third-party character sprite pack was imported.
+
+## Remaining work
+
+- Complete a manual first-playthrough audit of every region, guardian phase, transition, save/load path, and ending on the target Windows/Pygame setup, including confirmation of the main-plus-side playtime target.
+- Continue combat and reward tuning based on observed pacing rather than inflating enemy health or adding mandatory backtracking.
+- A deeper equipment/inventory system and additional UI icon art.
+- More environment variations, background music, and ambient sound variations.
+- Optional integration of the packaged prop-reference atlas; the current scenery uses procedural drawing and fallback behavior.
+
+
+## Pass 9 — Five Mask Story Alignment
+
+- Canonical mask identities are Wrath, Grief, Fear, Pride, and Deception. Each definition includes its story region, guardian, and ability name.
+- Active abilities: Inferno Slash (charged flame-infused heavy strike), Spirit Veil (temporary protection), Shadow Step (collision-aware directional dash), Heavenly Judgment (timed counter), and Phantom Double (temporary combat decoy that attracts enemy attacks and can be destroyed or expire).
+- Mask acquisition now requires the matching `guardian_defeated:<mask-id>` progression flag. Village shrine and Wraith milestones no longer award regional masks, and the starting village no longer contains mask pickups.
+- Legacy identifiers (`shadows`, `tengu`, `suffering`, and `onikage`) migrate to `grief`, `fear`, `pride`, and `deception`. Existing ownership, equipped mask, upgrade levels, energy, and upgrade tokens are retained. Previously owned masks are grandfathered so migration does not remove progress; new acquisitions remain guardian-gated.
+- The regional maps and five guardian encounters are not part of Pass 9. This pass provides the canonical definitions and guardian-award API for those future chapters.
+
+**Pass 9 verification:** All project Python files pass syntax compilation. Four Pygame-independent story/migration tests pass. Pygame 2.6.1 is unavailable in the patch-generation environment, so Pygame-dependent combat tests, the full suite, and a game launch could not be executed here. Run `python -m unittest discover -s tests -v` in the local Python 3.13.17/Pygame 2.6.1 environment.
+
+
+## Pass 11 — Village visual refinement (focused polish)
+
+- Corrected the broad lantern ground-glow placement so its center aligns with the lantern's lower plinth/contact row. The small flame halo remains unchanged.
+- Increased the number and slight depth variation of deterministic grass/road boundary flecks. The road tile footprint, road collision assumptions, map layout, and tile coordinates are unchanged.
+- Added restrained timber pegs and grain marks to the notice board without changing its position, collision rectangle, or ground anchor.
+- Preserved the existing shrine, barrel, cedar-tree, and accepted ground-shadow treatments. No scenery positions or gameplay interactions were changed.
+
+**Pass 11 verification:** Updated source files pass Python syntax compilation. Pygame is not installed in the patch-generation environment, so visual rendering and the Pygame-dependent unit suite could not be run here. Run the full local test suite and inspect the village in-game before accepting the visual changes.
+
+
+## Pass 11.1 — Village Visual Polish Fixes
+
+- Replaced the Wraith's hard, oversized oval with a compact feathered ground shadow.
+- Added a restrained two-pixel hover motion while keeping the shadow fixed to the ground anchor.
+- Increased lantern flame and ground illumination slightly, with a smaller ground-light footprint aligned to the lantern base.
+- Tightened the signboard contact shadow and added separate support-foot contact marks.
+- Increased deterministic road-edge fleck depth by a few pixels without changing road dimensions or collision.
+- Updated visual tests for the revised lantern ground-glow footprint.
+
+Validation: Python source compilation passed. Pygame is not installed in the build environment, so runtime rendering and Pygame-dependent unit tests require local verification.
+
+
+## Pass 13 — Burning Village Guardian Progression (2026-11-27)
+
+- Fixed the Burning Village boss reward path: defeating the Ashen Oni now records the correct guardian victory and awards the Mask of Wrath / Inferno Slash rather than incorrectly granting the ordinary Wraith rewards.
+- The campaign progression record unlocks the Drowned Temple after the Ashen Oni victory.
+- A save loaded in the Burning Village preserves the Ashen Oni's defeated state.
+- Ordinary Kagehama Wraith rewards remain unchanged.
+
+**Validation:** All source files pass `compileall`. Pygame-dependent tests and live rendering could not be run in this environment because Pygame is unavailable and package installation is blocked. **Important:** the Drowned Temple and remaining guardian chapters are not yet playable; this is a progression fix, not completion of the five-mask campaign.
+
+## Pass 14 — Ashen Oni boss encounter
+
+- Replaced the ordinary Wraith attack with guardian-specific **Cinder Cleave**, with wider reach and heavier knockback.
+- Added an announced enraged phase at 50% health using **Infernal Sweep**, with faster startup, a wider hit area, higher damage, stronger knockback, and a shorter cooldown.
+- Increased the guardian's engagement range while leaving ordinary Wraith combat unchanged.
+- Added regression tests for the first-phase attack and half-health phase transition.
+
+## Pass 15 — Drowned Temple playable chapter foundation (2026-11-28)
+
+- Added `onikage/drowned_temple.py` with a distinct flooded temple palette, animated water channels, drifting mist, and the Weeping Bride guardian encounter.
+- Added travel from the Burning Village to the Drowned Temple after the Ashen Oni victory; the return route leads back to the Burning Village.
+- Added save/continue world restoration for the Drowned Temple and persistent guardian defeat handling.
+- Added Weeping Bride victory progression: Grief Mask / Spirit Veil reward and Cedar Forest unlock.
+- Preserved the existing top-down camera, tile size, player collision pipeline, and realtime combat implementation.
+- Validation: Python syntax compilation passed. Full Pygame runtime and test suite could not be run in this build environment because Pygame is not installed. Run `py -3.13 -m unittest discover -s tests -v` on the Windows development machine.
+
+**Pass 15 historical scope:** Cedar Forest, Kurogane Castle, Realm Between Worlds, the final guardian/ending sequence, and full playtesting were still outstanding at this pass.
+
+## Passes 16–19 — Remaining regions and campaign integration
+
+- Added the Whispering Cedar Forest with thicket collision, fog/motes, the Hollow Stalker guardian, Fear Mask progression, and gated travel.
+- Added the Fallen Kurogane Castle with bailey/keep routes, rubble collision, the Fallen Shogun guardian, Pride Mask progression, and return travel.
+- Added the Realm Between Worlds with a distinct void palette, floating fragments, the Nameless One guardian, Deception Mask progression, and the final route.
+- Integrated persistent guardian-defeat restoration, region unlock order, campaign chronicle progression, and the Humanity, Curse, and Exile ending choices.
+- Added standalone campaign tests for the five-guardian chain, ending eligibility, and idempotent victory recording. Full runtime playtesting was still outstanding at this stage.
+- Shrine completion opens Kagehama's eastern scorched-pass gate; the Burning Village return route remains available, and a defeated Ashen Oni no longer blocks departure.
+
+## Passes 20–24 — Map redesign and regional presentation
+
+- Replaced the shared road grid with distinct village lanes, a Burning Village evacuation route, temple causeways/bridges, a forest trail, a castle bailey/keep approach, and a realm altar ring.
+- Added regional terrain atlases and spatial-hash terrain handling, and removed generic village buildings from later regions.
+- Added 14 biome-specific decorative regional props while preserving the existing visual-only collision scope.
+- Expanded every world to 84×60 tiles (2688×1920), updated save bounds and woodland handling, and added radar colors, markers, destinations, and quest HUD integration.
+
+## Terrain, atlas, and lantern corrections
+
+- Integrated Kagehama's original 14 grass and 14 road/cobblestone ground variants at the existing 32px tile scale.
+- Kept the packaged prop-reference atlas unwired; sprites load with `convert_alpha()` after display initialization and retain procedural fallback behavior.
+- Removed pale atlas borders and extruded opaque interior edges to prevent terrain seams, with perimeter regression tests.
+- Moved eight village lanterns to road verges and rebuilt village/Burning Village terrain around the corrected contacts.
+
+## Pass 32 — Guardian visuals and Kagehama side quests
+
+- Added cached 64×80 RGBA guardian sprites for Ashen Oni, Weeping Bride, Hollow Stalker, Fallen Shogun, and Nameless One while preserving ordinary Wraith animation, hit reactions, and death presentation.
+- Added Hana's post-shrine quest chain: first the eastern memorial tablet for “The Names on the Stone,” then the southern market cart for “The Merchant's Lost Ledger.”
+- Added gold destination markers, saved quest completion, and active-quest focus in the journal.
+
+## Latest reliability and map-placement repairs (2026-11-29)
+
+- Made regional road predicates static to remove render-time crashes in Cedar Forest, Kurogane Castle, and the Realm Between Worlds.
+- Removed an incorrect global enemy-health maximum that rejected valid later-region guardian saves; added guardian-health save round-trip coverage.
+- Corrected scenery grounding, transparent-sprite anchors, ground-Y depth sorting, culling, fence placement, shrine interaction, and visible-object colliders.
+- Rerouted roads around buildings, moved trees/fences/lanterns/shrines off walking lanes, removed inherited village-only content from later regions, and restored terrain colliders after scenery refreshes.
+- Fixed blocked regional approaches, water/bridge placement, sanctuary/keep wall collision, and guardian animation updates.
+- Extended each starting-village house's full-width foundation across its transparent sprite gap before the baked contact shadow, removing visible grass strips for all three variants.
+- Added contextual interaction prompts driven by one shared resolver for drawing and execution, centralized chapter travel descriptors, combat-time prompt suppression, off-screen hiding, and screen-edge clamping. Removed the gate's duplicate static `[E]` hint.
+- Added map-placement, navigation, and contextual-interaction regression tests. `compileall`, all 135 unit tests, and headless render/runtime checks for all six worlds and eight representative prompt targets pass.
+
+## Dedicated Final Choice screen (2026-11-30)
+
+- Replaced the hidden H/C/X ending hotkeys with a dedicated Final Choice state and screen after the Nameless One's first defeat. **C** remains reserved for nearby-combat engagement in exploration and is ignored on the choice screen.
+- Added framed Humanity, Curse, and Exile cards with summaries and epilogue previews. Keyboard and mouse selection are separate from confirmation, preventing accidental ending commits.
+- Saves the final victory before opening the screen. Continue restores post-victory/pre-ending saves to the screen; Escape returns to exploration, where the altar offers `[E] CHOOSE` to reopen it.
+- Confirmation unlocks and saves the selected ending and lore. The result screen shows the epilogue, reports save success or failure, and returns to the menu.
+- Moved the quest-journal hint into the gameplay HUD, fixing a wrapped-text helper bug that leaked HUD text onto ending screens.
+- Added 26 focused Final Choice tests covering eligibility, transitions, input, altar recovery, continue behavior, all ending save round-trips, save failure, rendering, and the HUD regression. No dependencies were added.
+
+**Final Choice verification:** `compileall` passed; all 161 unit tests passed. Seven headless runtime renders—three card selections, three ending results, and the save-failure state—were generated and visually inspected.
+
+## Campaign expansion and supplied-asset integration (2026-11-30)
+
+### Authored content
+
+- Expanded the quest registry from 24 to **90 quests**: six main-story quests and 84 side stories, with **489 stages** and **852 objectives**.
+- Added **30 regional investigations**, five in each of the six worlds. Each investigation has its own clue/recovery objectives, three dedicated defeat objectives, and an NPC turn-in; 18 also include an optional multi-phase miniboss.
+- Added a second arc of **36 regional casefiles**, six per world. Each casefile has twelve dedicated standard enemies, two local evidence sites, six two-enemy combat stages, and an NPC turn-in; no repeat-grind or cross-map fetch objectives were added.
+- Expanded quest sites from 12 to **176**: 60 first-arc investigation sites and 72 second-arc casefile sites distributed across the full 2688×1920 worlds rather than the original central spawn line.
+- Expanded fixed encounters from 87 to **609**: 574 standard enemies, 30 minibosses, and five guardians.
+- Added **30 enemy archetypes**: 12 elite standard enemies and 18 optional minibosses. The first arc adds 72 standard placements and 18 boss placements; the second arc adds 432 dedicated standard placements, for **53 total archetypes**.
+- Preserved all existing quest IDs, giver names, main-story order, enemy statistics, weapon rewards, mask rewards, endings, and save schema. Old saves retain their progress while new content begins in its normal unclaimed state.
+- Kept combat strictly one-versus-one, kept rewards one-time, and avoided mandatory backtracking, enemy-health inflation, and repeat-grind objectives.
+
+### Supplied visuals
+
+- Extracted and integrated transparent directional sheets for Hana, Jin, Masanori, and Yurei, plus 64×64 dialogue portraits for those characters and Akihiro.
+- Integrated the five supplied common-enemy sprites: Cursed Samurai, Bandit, Oni Brute, Forest Spirit, and Temple Shade. Their transparent borders, native 72×80 dimensions, distinct silhouettes, and directional flips are regression-tested.
+- Existing Hana art remains in use; supplied sheets preserve three walk frames per direction. Loaders are cached and retain procedural fallbacks.
+- New archetypes reuse the approved sprite families with scale variations rather than introducing external art dependencies. All 30 new archetype renders were inspected in a headless gallery.
+- Retained the traditional top-down camera, screen-space movement/attacks, ground-Y sorting, rectangular collision, full-width house foundations, and foreground occlusion. No isometric graphics were introduced.
+
+### Progression and UI repairs
+
+- Fixed boss phase-speed selection so phase one uses base attack speed and legacy enemies without phase data cannot raise an index error.
+- Added retroactive quest-defeat credit. Encounters killed before accepting a quest or before reaching their stage now count when that objective becomes active, including after loading a save.
+- Shared enemy-target matching across combat events, saved-defeat synchronization, and objective guidance.
+- Expanded journal objective space to three lines. All 90 quests' current objectives fit that limit at the actual UI font and panel width; quest-offer objectives, journal/offer titles, descriptions, giver lines, and reward lines also pass explicit width and wrapping regressions.
+- Casefile investigation objectives use concise world labels while the full clue prose remains available at the quest site, preventing journal overflow without removing lore.
+- Corrected singular ration labels in quest offers and journal rewards.
+
+### Verification
+
+- `python -m compileall -q onikage tests`: passed.
+- Full `unittest` suite: **221 tests passed**.
+- All 29 phase transitions across the 18 multi-phase optional minibosses were exercised in live combat simulation, including each phase's attack-speed selection.
+- All 90 quests were accepted and completed in prerequisite order in a deterministic reward simulation. The run reached level 20 with 290 maximum health, 194 rations including the three starting rations, 167 upgrade seals, and all four weapons. Rewards remain one-time; surplus healing/upgrade currency is not required to finish content and does not extend the playtime estimate.
+- Grid-based breadth-first reachability audit covered all **785 quest-site/enemy targets**. Every target was reachable. A separate collider audit found no enemy spawn inside terrain, a quest-site point, an NPC interaction area, or another enemy spawn.
+
+| Region | Targets | Unreachable | Thorough route pixels | Walking minutes at 170 px/s |
+|---|---:|---:|---:|---:|
+| Kagehama Village | 125 | 0 | 192,656 | 18.9 |
+| Burning Village | 129 | 0 | 188,864 | 18.5 |
+| Drowned Temple | 132 | 0 | 246,800 | 24.2 |
+| Cedar Forest | 134 | 0 | 199,968 | 19.6 |
+| Kurogane Castle | 135 | 0 | 225,888 | 22.1 |
+| Realm Between Worlds | 130 | 0 | 186,720 | 18.3 |
+| **Total** | **785** | **0** | **1,240,896** | **121.7** |
+
+- Headless runtime captures were generated and visually inspected for all six expanded regions, all 30 new enemy archetypes, four supplied NPC portraits/dialogue panels, a second-arc quest offer, second-arc combat and investigation journal stages, and the first and final pages of the 90-entry journal.
+- A real legacy version-1 save was loaded through Continue with the expanded registries: old active/completed quest state and 1,250 seconds of play time were retained, all 90 quests loaded, new investigations remained available, new village enemies spawned, and the subsequent version-4 resave reloaded successfully.
+- A new elite enemy defeat and its active quest counter were serialized together, validated, and restored with the enemy still dead and the objective credit intact.
+- No dependencies were added. Pillow and NumPy were not required.
+
+**Pacing audit:** The thorough main-plus-side route was measured on the same 16-pixel collision grid used by the reachability audit. It totals **1,240,896 pixels** of collider-aware travel in quest/prerequisite order. Ideal automated combat across all 609 encounters takes **46.3 minutes** with the thorough regional loadouts; this excludes travel, dialogue, reading, menus, retries, and human reaction delay. The model also counts 176 evidence-site interactions and 180 NPC dialogue/offer sequences for 90 acceptances and 90 turn-ins.
+
+| Pacing scenario | Average travel speed | Combat multiplier | Site reading | Dialogue/offer | Menus/recovery | Modeled total |
+|---|---:|---:|---:|---:|---:|---:|
+| Efficient | 210 px/s | 1.15× | 5 sec/site | 8 sec/conversation | 8 min | **3 h 18 min** |
+| Typical | 190 px/s | 1.50× | 8 sec/site | 12 sec/conversation | 15 min | **4 h 13 min** |
+| Cautious | 170 px/s | 1.80× | 12 sec/site | 16 sec/conversation | 25 min | **5 h 14 min** |
+
+These are transparent planning estimates, not a claimed completed human playthrough. Even the efficient scenario exceeds the three-hour main-plus-side target without health inflation, repeat-grind objectives, or mandatory cross-map backtracking; NPC turn-ins remain the only required returns. A manual first-playthrough is still required to validate real-world pacing.
+
+**Commit/push status:** Committed as `1696bb919394e3566508c19bc09cfb2acf9d89db` and pushed to `onikage/main`; GitHub `main` was verified at the same hash.
