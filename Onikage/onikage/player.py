@@ -27,6 +27,7 @@ class Player:
         self.weapon_inventory = WeaponInventory()
         self.stamina = 100.0
         self.max_stamina = 100.0
+        self.sprinting = False
         self.level = 1
         self.experience = 0
         self.rations = 3
@@ -111,6 +112,7 @@ class Player:
         sprinting = (
             keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]
         ) and self.stamina > 0 and movement.length_squared() > 0
+        self.sprinting = sprinting
         if sprinting:
             speed = self.SPRINT_SPEED
             self.stamina = max(0.0, self.stamina - 32.0 * dt)

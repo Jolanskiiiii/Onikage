@@ -3,13 +3,17 @@ from dataclasses import dataclass
 
 import pygame
 
-from onikage.art.audio.sfx import GameAudio
+from onikage.art.audio.manager import AudioManager
+from onikage.art.audio.settings import AudioSettings
+from onikage.art.audio.settings import AudioSettingsStore
 from onikage.art.fonts.ui import create_ui_fonts
 from onikage.art.ui.panels import draw_frame, item_icon
 from onikage.game_state import GameManager, GameState
 from onikage.combat import RealtimeCombat
 from onikage.campaign import CampaignProgress, LORE_FRAGMENTS
 from onikage.dialogue import DialogueSystem
+from onikage.enemy import Enemy
+from onikage.enemy_ai import ALERT_SOUND_AWAKENING, ALERT_SOUND_WARNING, PerceptionContext
 from onikage.main_menu import MainMenu
 from onikage.masks import (
     SHRINE_PROGRESS,
@@ -132,6 +136,7 @@ class Game:
     SCREEN_SIZE = (1280, 720)
     TARGET_FPS = 60
     AUTOSAVE_INTERVAL_SECONDS = 30.0
+    ALERT_AUDIBLE_RANGE = 460.0
     FINAL_CHOICE_CARDS = (
         pygame.Rect(76, 200, 362, 220),
         pygame.Rect(458, 200, 362, 220),
@@ -142,7 +147,7 @@ class Game:
 
     def __init__(self) -> None:
         pygame.init()
-        pygame.display.set_caption("ONIKAGE: The Curse of the Fallen Samurai")
+        pygame.display.set_caption("ONIKAGE: The Curse of the Five Masks")
         self.screen = pygame.display.set_mode(self.SCREEN_SIZE)
         self.overlay_surface = pygame.Surface(self.SCREEN_SIZE, pygame.SRCALPHA)
         self.clock = pygame.time.Clock()
@@ -155,7 +160,8 @@ class Game:
         self.camera = pygame.Vector2()
         self.dialogue = DialogueSystem()
         self.combat: RealtimeCombat | None = None
-        self.audio = GameAudio()
+        self.audio = AudioManager(store=AudioSettingsStore())
+        self._dragging_slider: str | None = None
         self.quest_log = QuestLog()
         self.quest_log.register_all(QUEST_DEFINITIONS)
         self.region_states: dict[str, dict] = {}
@@ -190,17 +196,50 @@ class Game:
         )
 
         self.title_font, self.body_font, self.small_font = create_ui_fonts()
+        self.state_manager.on_change = self._refresh_audio_scene
+        self._refresh_audio_scene()
 
     def run(self) -> None:
         while self.running:
             dt = self.clock.tick(self.TARGET_FPS) / 1000.0
             self._handle_events()
             self.menu.update(dt)
+            self.audio.update(dt)
             self._update(dt)
             self._draw()
             pygame.display.flip()
 
+        self.audio.shutdown()
         pygame.quit()
+
+    def _refresh_audio_scene(self) -> None:
+        """Match music and ambience to the screen, region, and boss fights."""
+        state = self.state_manager.current_state
+        if state in (GameState.MENU, GameState.SETTINGS, GameState.EXTRAS):
+            self.audio.play_music("menu")
+            self.audio.set_ambience(None)
+            return
+        region = self.campaign.current_region
+        boss_fight = self.combat is not None and getattr(self.combat.enemy, "is_boss", False)
+        self.audio.play_music("boss" if boss_fight else region)
+        self.audio.set_ambience(None if boss_fight else region)
+
+    def _set_audio_level(self, key: str, pos: tuple[int, int]) -> None:
+        value = self.menu.settings_slider_value(key, pos)
+        self.audio.apply_settings(self.audio.settings.normalized(**{key: value}))
+
+    def _step_audio_setting(self, key: str, direction: int) -> None:
+        if key == "muted":
+            muted = not self.audio.settings.muted
+            self.audio.apply_settings(self.audio.settings.normalized(muted=muted))
+            return
+        if key == "restore":
+            if direction > 0:
+                self.audio.reset_settings()
+            return
+        current = getattr(self.audio.settings, key)
+        stepped = round(max(0.0, min(1.0, current + direction * 0.1)), 2)
+        self.audio.apply_settings(self.audio.settings.normalized(**{key: stepped}))
 
     def _handle_events(self) -> None:
         for event in pygame.event.get():
@@ -234,12 +273,35 @@ class Game:
             elif state == GameState.SETTINGS:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.state_manager.transition_to(GameState.MENU)
+                elif event.type == pygame.KEYDOWN and event.key in (
+                    pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT,
+                ):
+                    if event.key in (pygame.K_UP, pygame.K_DOWN):
+                        self.menu.move_settings_selection(-1 if event.key == pygame.K_UP else 1)
+                    else:
+                        self._step_audio_setting(
+                            self.menu.settings_selection_key(),
+                            1 if event.key == pygame.K_RIGHT else -1,
+                        )
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    key = self.menu.settings_slider_at(event.pos)
+                    if key is not None:
+                        self._dragging_slider = key
+                        self.menu.settings_selection = self.menu.SETTINGS_ROWS.index(key)
+                        self._set_audio_level(key, event.pos)
+                        continue
                     result = self.menu.handle_settings_click(event.pos)
                     if result == "back":
                         self.state_manager.transition_to(GameState.MENU)
                     elif result == "fullscreen":
                         self._toggle_fullscreen()
+                    elif result in self.menu.SETTINGS_ROWS:
+                        self.menu.settings_selection = self.menu.SETTINGS_ROWS.index(result)
+                        self._step_audio_setting(result, 1)
+                elif event.type == pygame.MOUSEMOTION and self._dragging_slider is not None:
+                    self._set_audio_level(self._dragging_slider, event.pos)
+                elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+                    self._dragging_slider = None
             elif state == GameState.EXTRAS:
                 if event.type == pygame.KEYDOWN and (
                     event.key in (pygame.K_ESCAPE, pygame.K_RETURN)
@@ -428,6 +490,8 @@ class Game:
             return
         if self.combat is not None and not self.combat.finished:
             return
+        if getattr(enemy, "is_guardian", False):
+            enemy.activate()
         if getattr(self, "_combat_checkpoint", None) is None:
             self.world.safe_position = tuple(self.player.position)
             director = getattr(self, "encounter_director", None)
@@ -446,6 +510,7 @@ class Game:
             }
         self.player.combat_locked = True
         self.combat = RealtimeCombat(self.player, enemy)
+        self._refresh_audio_scene()
         self.notice = f"A {enemy.name} blocks the way."
         self.notice_time = 2.5
 
@@ -540,6 +605,7 @@ class Game:
                     if self.player.mask_manager.defeat_guardian(mask_type):
                         mask = create_mask(mask_type)
                         self.notice += f" {mask.display_name} acquired."
+                        self.audio.play_mask_equip()
                     self.player.rations = min(999, self.player.rations + 3)
                     self.player.mask_manager.upgrade_tokens += 2
                     if first_victory:
@@ -577,6 +643,7 @@ class Game:
         self.combat = None
         self.player.combat_locked = False
         self._combat_checkpoint = None
+        self._refresh_audio_scene()
         if open_final_choice:
             self._open_final_choice()
         elif next_encounter is not None and self.world is not None:
@@ -888,11 +955,14 @@ class Game:
             selected = self.combat.cycle_mask(direction)
         else:
             selected = self.player.mask_manager.cycle(direction)
+            if selected is not None and self.world is not None:
+                # Changing a cursed mask stirs the supernatural; cursed enemies feel it.
+                self.world.emit_noise(self.player.ground_position, 260.0, cursed_only=True)
         if selected is None:
             self.notice = "No mask is ready to switch to."
             self.notice_time = 1.8
             return
-        self.audio.play_ui(opening=True)
+        self.audio.play_mask_equip()
         self.notice = f"Mask transition: {create_mask(selected).display_name}."
         self.notice_time = 2.0
         self._save_progress()
@@ -917,7 +987,6 @@ class Game:
             return
         aim_point = pygame.Vector2(pygame.mouse.get_pos()) + self.camera
         if self.combat.activate_mask_ability(aim_point, self.world.obstacles if self.world else []):
-            self.audio.play_combat_attack(heavy=mask.ability.kind == MaskAbilityKind.HEAVENLY_JUDGMENT)
             self.notice = self.combat.message
             self.notice_time = 2.0
         else:
@@ -947,6 +1016,8 @@ class Game:
 
         if self.combat is not None:
             self.combat.update(dt, self.world.obstacles)
+            for event in self.combat.drain_events():
+                self.audio.play_combat_event(event)
             attack = self.combat.player_attack
             if attack is not None and attack.state.name == "ACTIVE" and id(attack) != self._slash_seen_attack:
                 self._slash_seen_attack = id(attack)
@@ -989,13 +1060,51 @@ class Game:
         )
         self.audio.update_footsteps(dt, self.player.position != previous_position)
         self._keep_player_in_world()
-        self.world.update_ai(dt, self.player.rect, self.combat.enemy if self.combat else None)
+        self._advance_enemy_awareness(dt)
         target = self._camera_target()
         easing = 1.0 - 0.001 ** dt
         self.camera += (target - self.camera) * easing
 
         self._update_autosave(dt)
         self._refresh_quest_guidance()
+
+    def _advance_enemy_awareness(self, dt: float) -> None:
+        """Perception, guardian wake-ups, shouts, and enemy-initiated engagements."""
+        if self.player is None or self.world is None:
+            return
+        for guardian in self.world.dormant_guardians():
+            if guardian.arena.colliderect(self.player.rect.inflate(-8, -8)):
+                guardian.activate()
+        context = PerceptionContext(
+            self.player.rect,
+            sprinting=self.player.sprinting,
+            cursed_mask=self.player.mask_manager.mask() is not None,
+        )
+        events = self.world.update_ai(
+            dt, self.player.rect, self.combat.enemy if self.combat else None, context
+        )
+        for enemy, kind in events:
+            self._handle_alert(enemy, kind)
+        if self.combat is None:
+            attacker = self.world.pending_engagement()
+            if attacker is not None:
+                self._engage_enemy(attacker)
+                self.notice = f"{attacker.name} attacks!"
+                self.notice_time = 2.5
+
+    def _handle_alert(self, enemy: Enemy, kind: str) -> None:
+        if self.player is None:
+            return
+        distance = pygame.Vector2(self.player.rect.center).distance_to(enemy.center)
+        if distance > self.ALERT_AUDIBLE_RANGE:
+            return
+        self.audio.play_alert(kind)
+        if kind == ALERT_SOUND_WARNING and enemy.profile.warning:
+            self.notice = f'{enemy.name}: "{enemy.profile.warning}"'
+            self.notice_time = 3.0
+        elif kind == ALERT_SOUND_AWAKENING:
+            self.notice = f"{enemy.name} awakens!"
+            self.notice_time = 3.5
 
     def _tracked_quest(self) -> Quest | None:
         active = [
@@ -1499,6 +1608,7 @@ class Game:
         self.camera.update(self._camera_target())
         self.notice = option.notice
         self.notice_time = option.notice_time
+        self._refresh_audio_scene()
         self._save_progress()
 
     def _toggle_fullscreen(self) -> None:
@@ -1687,7 +1797,7 @@ class Game:
         self.screen.blit(controls, controls.get_rect(center=(640, 642)))
 
     def _draw_settings(self) -> None:
-        self.menu.draw_settings_panel(self.screen, self.fullscreen)
+        self.menu.draw_settings_panel(self.screen, self.fullscreen, self.audio.settings)
 
     def _draw_extras(self) -> None:
         self.menu.draw_extras_panel(self.screen)
@@ -1729,12 +1839,23 @@ class Game:
         self._draw_mask_hud()
         self._draw_realtime_combat()
         self._draw_mask_feedback()
-        self._draw_interaction_prompt()
+        prompt = self._resolve_interaction_target()
+        self._draw_enemy_indicators(prompt)
+        self._draw_interaction_prompt(prompt)
 
-    def _draw_interaction_prompt(self) -> None:
+    def _draw_enemy_indicators(self, prompt: InteractionTarget | None) -> None:
+        if self.world is None or (self.combat is not None and not self.combat.finished):
+            return
+        prompt_enemy = prompt.payload if prompt is not None and prompt.kind == "enemy" else None
+        for enemy in self.world.visible_enemies:
+            if enemy is not prompt_enemy:
+                enemy.draw_indicator(self.screen, self.camera)
+
+    def _draw_interaction_prompt(self, target: InteractionTarget | None = None) -> None:
         if self.state_manager.current_state != GameState.EXPLORATION:
             return
-        target = self._resolve_interaction_target()
+        if target is None:
+            target = self._resolve_interaction_target()
         if target is None:
             return
         anchor = (

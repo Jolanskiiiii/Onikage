@@ -7,6 +7,7 @@ drawn each frame.
 
 import math
 import random
+from pathlib import Path
 
 import pygame
 
@@ -65,11 +66,14 @@ class MainMenu:
     _TORII = (1038, 500)
     _TITLE_X = 108
     _TITLE_Y = 84
-    _BUTTON_X = 118
+    _BUTTON_X = 155
     _BUTTON_SIZE = (320, 50)
     _BUTTON_PITCH = 58
-    _BUTTON_BOTTOM = 612
-    _SETTINGS_PANEL = pygame.Rect(240, 120, 800, 480)
+    _BUTTON_BOTTOM = 570
+    _BUTTON_TOP_MIN = 288
+    _SETTINGS_PANEL = pygame.Rect(240, 80, 800, 560)
+    SETTINGS_ROWS = ("music", "ambience", "sfx", "muted", "restore")
+    _AUDIO_LABELS = {"music": "MUSIC", "ambience": "AMBIENT", "sfx": "SFX"}
     _EXTRAS_PANEL = pygame.Rect(240, 100, 800, 520)
 
     _ENTRIES = {
@@ -93,7 +97,10 @@ class MainMenu:
         "by the Onikage project.",
         "",
         "Fonts: DotGothic16 (SIL Open Font License)",
-        "Audio: Kenney RPG Audio (CC0)",
+        "Effects: Kenney RPG Audio (CC0)",
+        "Music: Free Music : MOMIZizm MUSiC",
+        "music.storyinvention.com/en/",
+        "Night sounds: J-Horror Night Sounds FREE by yosa lab",
     )
     _CONTROLS = (
         (
@@ -120,6 +127,11 @@ class MainMenu:
         self.save_available = False
         self.save_summary: str | None = None
         self.back_button = pygame.Rect(540, 530, 200, 52)
+        self.settings_back_button = pygame.Rect(540, 580, 200, 44)
+        self.settings_selection = 0
+        self._slider_track = pygame.Rect(0, 0, 300, 10)
+        self._mute_rect = pygame.Rect(0, 0, 72, 32)
+        self._restore_rect = pygame.Rect(0, 0, 210, 30)
         self.buttons: list[MenuButton] = []
         self._rebuild_buttons()
         self._bar_y = float(self.buttons[0].rect.y)
@@ -167,9 +179,17 @@ class MainMenu:
         self.hint_font = load_pixel_font(16)
         self.note_font = load_pixel_font(16)
         self._text_cache: dict[tuple, pygame.Surface] = {}
+        self._ink_cache: dict[int, pygame.Rect] = {}
         self._ember_cache: dict[tuple[int, int], pygame.Surface] = {}
 
         self._sky = self._build_sky()
+        self._menu_background = self._load_menu_background()
+        self._menu_left_scrim = self._build_left_scrim()
+        self._menu_lantern_glows = (
+            (self._build_glow(25, (255, 135, 58)), 982, 462, 0.4),
+            (self._build_glow(19, (255, 135, 58)), 1174, 426, 1.8),
+            (self._build_glow(16, (255, 135, 58)), 590, 585, 2.6),
+        )
         self._moon = self._build_moon()
         self._glow = self._build_glow(70, (255, 170, 90))
         self._glow_pink = self._build_glow(40, (255, 160, 190))
@@ -223,6 +243,8 @@ class MainMenu:
         self._fade.fill((0, 0, 0))
         self._flash = pygame.Surface((self.WIDTH, self.HEIGHT))
         self._flash.fill((255, 244, 230))
+        self._footer_strip = pygame.Surface((self.WIDTH - 72, 30), pygame.SRCALPHA)
+        self._footer_strip.fill((7, 7, 13, 120))
 
         self._title = self.title_font.render("ONIKAGE", False, _CREAM)
         self._title_shadow = self.title_font.render("ONIKAGE", False, (81, 37, 42))
@@ -233,7 +255,9 @@ class MainMenu:
         self._red_mark = self._build_red_mark(self.title_font.size("ONIKAGE"))
         self._line_y = self._TITLE_Y + self._title.get_height() + 4
         panel = self._SETTINGS_PANEL
-        self._toggle_rect = pygame.Rect(panel.right - 44 - 72, panel.y + 102, 72, 32)
+        self._toggle_rect = pygame.Rect(panel.right - 44 - 72, panel.y + 284, 72, 32)
+        self._mute_rect = pygame.Rect(panel.right - 44 - 72, panel.y + 214 - 4, 72, 32)
+        self._restore_rect = pygame.Rect(panel.x + 44 + 260, panel.y + 214 + 2, 210, 30)
 
     # ------------------------------------------------------------------ state
 
@@ -260,6 +284,7 @@ class MainMenu:
         width, height = self._BUTTON_SIZE
         gap = self._BUTTON_PITCH - height
         top = self._BUTTON_BOTTOM - (len(actions) * self._BUTTON_PITCH - gap)
+        top = max(top, self._BUTTON_TOP_MIN)
         self.buttons = []
         for index, action in enumerate(actions):
             label, kanji = self._ENTRIES[action]
@@ -337,13 +362,54 @@ class MainMenu:
                     return button.action
         return None
 
+    # ------------------------------------------------------------- settings
+
+    def settings_slider_rect(self, key: str) -> pygame.Rect:
+        panel = self._SETTINGS_PANEL
+        row = self.SETTINGS_ROWS.index(key)
+        track = self._slider_track.copy()
+        track.right = panel.right - 44 - 80
+        track.centery = panel.y + 114 + row * 32 + 13
+        return track
+
+    def settings_slider_at(self, pos: tuple[int, int]) -> str | None:
+        for key in self._AUDIO_LABELS:
+            if self.settings_slider_rect(key).inflate(14, 18).collidepoint(pos):
+                return key
+        return None
+
+    def settings_slider_value(self, key: str, pos: tuple[int, int]) -> float:
+        track = self.settings_slider_rect(key)
+        ratio = (pos[0] - track.x) / max(1, track.width)
+        return round(max(0.0, min(1.0, ratio)), 2)
+
+    def settings_selection_key(self) -> str:
+        return self.SETTINGS_ROWS[self.settings_selection]
+
+    def move_settings_selection(self, direction: int) -> None:
+        self.settings_selection = (self.settings_selection + direction) % len(self.SETTINGS_ROWS)
+
     def handle_settings_click(self, pos: tuple[int, int]) -> str | None:
-        """Return ``back`` or ``fullscreen`` for a click on the settings panel."""
-        if self.back_button.collidepoint(pos):
+        """Return ``back``, ``fullscreen``, ``muted`` or ``restore`` for a click."""
+        if self.settings_back_button.collidepoint(pos):
             return "back"
         if self._toggle_rect.collidepoint(pos):
             return "fullscreen"
+        if self._mute_rect.collidepoint(pos):
+            return "muted"
+        if self._restore_rect.collidepoint(pos):
+            return "restore"
         return None
+
+    def _draw_slider(self, surface: pygame.Surface, rect: pygame.Rect, value: float, selected: bool) -> None:
+        pygame.draw.rect(surface, (9, 12, 15), rect)
+        pygame.draw.rect(surface, (255, 220, 150) if selected else _GOLD, rect, 1)
+        pygame.draw.rect(surface, (177, 139, 86), (rect.x + 2, rect.y + 2, round((rect.width - 4) * value), rect.height - 4))
+        knob = pygame.Rect(round(rect.x + (rect.width - 14) * value), rect.y - 4, 14, rect.height + 8)
+        pygame.draw.rect(surface, (9, 12, 15), knob)
+        pygame.draw.rect(surface, (255, 220, 150) if selected else _GOLD, knob, 2)
+        percent = self._text(self.hint_font, f"{round(value * 100)}%", _CREAM)
+        surface.blit(percent, (rect.right + 14, rect.centery - percent.get_height() // 2))
 
     def _move_selection(self, direction: int) -> None:
         index = self.selected_index
@@ -356,79 +422,152 @@ class MainMenu:
     # ------------------------------------------------------------------- draw
 
     def draw(self, surface: pygame.Surface) -> None:
+        """Draw the cinematic title screen with live, keyboard/mouse UI."""
         t = self.elapsed
-        surface.blit(self._sky, (0, 0))
-        self._draw_stars(surface)
-        self._draw_moon(surface)
-        self._draw_crow(surface)
-        surface.blit(
-            self._far_layer,
-            (-self._LAYER_PAD + int(math.sin(t * 0.12) * 8), self._FAR_TOP),
-        )
-        self._draw_castle(surface)
-        self._draw_mist(surface, self._mist_far, 9.0, 345)
-        surface.blit(
-            self._near_layer,
-            (-self._LAYER_PAD + int(math.sin(t * 0.12 + 1.0) * 16), self._NEAR_TOP),
-        )
-        self._draw_waterfall(surface)
-        self._draw_mist(surface, self._mist_near, 18.0, 465)
-        surface.blit(self._ground, (0, self._GROUND_TOP))
-        self._draw_torii(surface)
-        self._draw_samurai(surface)
-        self._draw_lanterns(surface)
-        self._draw_flagpoles(surface)
-        self._draw_cherry_branches(surface)
-        self._draw_kanji(surface)
-        self._draw_embers(surface)
-        self._draw_petals(surface)
-        for strip, position in self._vignette_strips:
-            surface.blit(strip, position)
+        if self._menu_background is not None:
+            surface.blit(self._menu_background, (0, 0))
+            surface.blit(self._menu_left_scrim, (0, 0))
+            # Keep the illustration alive without baking the UI into the artwork.
+            self._draw_embers(surface)
+            self._draw_petals(surface)
+            self._draw_cinematic_lantern_glow(surface)
+        else:
+            # Safe fallback if the optional menu illustration is missing.
+            surface.blit(self._sky, (0, 0))
+            self._draw_stars(surface)
+            self._draw_moon(surface)
+            self._draw_crow(surface)
+            surface.blit(
+                self._far_layer,
+                (-self._LAYER_PAD + int(math.sin(t * 0.12) * 8), self._FAR_TOP),
+            )
+            self._draw_castle(surface)
+            self._draw_mist(surface, self._mist_far, 9.0, 345)
+            surface.blit(
+                self._near_layer,
+                (-self._LAYER_PAD + int(math.sin(t * 0.12 + 1.0) * 16), self._NEAR_TOP),
+            )
+            self._draw_waterfall(surface)
+            self._draw_mist(surface, self._mist_near, 18.0, 465)
+            surface.blit(self._ground, (0, self._GROUND_TOP))
+            self._draw_torii(surface)
+            self._draw_samurai(surface)
+            self._draw_lanterns(surface)
+            self._draw_flagpoles(surface)
+            self._draw_cherry_branches(surface)
+            self._draw_kanji(surface)
+            self._draw_embers(surface)
+            self._draw_petals(surface)
+
         self._draw_title(surface)
         self._draw_buttons(surface)
         self._draw_footer(surface)
         self._draw_intro_overlays(surface)
 
-    def draw_back_button(self, surface: pygame.Surface, font: pygame.font.Font) -> None:
-        hovered = self.back_button.collidepoint(pygame.mouse.get_pos())
-        fill = (50, 37, 32) if hovered else (28, 27, 31)
-        pygame.draw.rect(surface, fill, self.back_button)
-        pygame.draw.rect(surface, _GOLD, self.back_button, 2)
-        label = self._text(font, "BACK  [ESC]", (235, 220, 189))
-        surface.blit(label, label.get_rect(center=self.back_button.center))
+    def _load_menu_background(self) -> pygame.Surface | None:
+        """Load the standalone title illustration; menu text remains live UI."""
+        path = Path(__file__).resolve().parent / "art" / "ui" / "main_menu_background.png"
+        try:
+            image = pygame.image.load(str(path)).convert()
+            return pygame.transform.scale(image, (self.WIDTH, self.HEIGHT))
+        except (pygame.error, OSError):
+            return None
 
-    def draw_settings_panel(self, surface: pygame.Surface, fullscreen: bool) -> None:
+    def _build_left_scrim(self) -> pygame.Surface:
+        """A subtle left-side gradient keeps title/menu text readable."""
+        overlay = pygame.Surface((760, self.HEIGHT), pygame.SRCALPHA)
+        for x in range(overlay.get_width()):
+            strength = int(132 * (1.0 - x / overlay.get_width()) ** 1.35)
+            pygame.draw.line(overlay, (7, 7, 13, strength), (x, 0), (x, self.HEIGHT))
+        return overlay
+
+    def _draw_cinematic_lantern_glow(self, surface: pygame.Surface) -> None:
+        """Small flicker accents over the already-painted lanterns."""
+        for glow, x, y, phase in self._menu_lantern_glows:
+            pulse = 0.72 + 0.18 * math.sin(self.elapsed * 5.2 + phase)
+            glow.set_alpha(int(34 * pulse))
+            surface.blit(glow, (x - glow.get_width() // 2, y - glow.get_height() // 2))
+
+    def draw_back_button(
+        self, surface: pygame.Surface, font: pygame.font.Font, rect: pygame.Rect | None = None
+    ) -> None:
+        rect = rect or self.back_button
+        hovered = rect.collidepoint(pygame.mouse.get_pos())
+        fill = (50, 37, 32) if hovered else (28, 27, 31)
+        pygame.draw.rect(surface, fill, rect)
+        pygame.draw.rect(surface, _GOLD, rect, 2)
+        label = self._text(font, "BACK  [ESC]", (235, 220, 189))
+        surface.blit(label, label.get_rect(center=rect.center))
+
+    def draw_settings_panel(self, surface: pygame.Surface, fullscreen: bool, settings=None) -> None:
+        from onikage.art.audio.settings import DEFAULT_AUDIO_SETTINGS
+
+        settings = settings or DEFAULT_AUDIO_SETTINGS
         surface.blit(self._scrim, (0, 0))
         panel = self._SETTINGS_PANEL
         draw_frame(surface, panel, (15, 17, 21), (177, 139, 86))
         left = panel.x + 44
+        selected = self.settings_selection_key()
 
         title = self._text(self.heading_font, "SETTINGS", _CREAM)
-        surface.blit(title, (left, panel.y + 30))
+        surface.blit(title, (left, panel.y + 28))
         kanji = self._text(self.subtitle_font, "設定", _GOLD)
-        surface.blit(kanji, (left + title.get_width() + 16, panel.y + 40))
-        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 82, panel.width - 88, 1))
+        surface.blit(kanji, (left + title.get_width() + 16, panel.y + 38))
+        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 78, panel.width - 88, 1))
 
-        row_y = panel.y + 104
+        heading = self._text(self.hint_font, "AUDIO", _GOLD)
+        surface.blit(heading, (left, panel.y + 90))
+        pygame.draw.rect(
+            surface, (98, 79, 58), (left + heading.get_width() + 14, panel.y + 99, 300, 1)
+        )
+        for row, key in enumerate(self._AUDIO_LABELS):
+            y = panel.y + 114 + row * 32
+            is_selected = key == selected
+            surface.blit(
+                self._text(self.button_font, self._AUDIO_LABELS[key], (255, 220, 150) if is_selected else _CREAM),
+                (left, y),
+            )
+            self._draw_slider(surface, self.settings_slider_rect(key), getattr(settings, key), is_selected)
+        surface.blit(
+            self._text(self.button_font, "MUTE ALL", (255, 220, 150) if selected == "muted" else _CREAM),
+            (left, panel.y + 214),
+        )
+        self._draw_toggle(surface, settings.muted, rect=self._mute_rect, on="ON", off="OFF")
+        restore = self._restore_rect
+        hovered = restore.collidepoint(pygame.mouse.get_pos())
+        pygame.draw.rect(surface, (50, 37, 32) if hovered else (28, 27, 31), restore)
+        pygame.draw.rect(
+            surface, (255, 220, 150) if selected == "restore" else _GOLD, restore, 2
+        )
+        restore_label = self._text(self.hint_font, "RESTORE DEFAULTS", (235, 220, 189))
+        surface.blit(restore_label, restore_label.get_rect(center=restore.center))
+        surface.blit(
+            self._text(self.hint_font, "UP/DOWN SELECT - LEFT/RIGHT ADJUST", (150, 140, 124)),
+            (left, panel.y + 246),
+        )
+
+        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 268, panel.width - 88, 1))
+        row_y = panel.y + 288
         label = self._text(self.button_font, "FULLSCREEN", _CREAM)
         surface.blit(label, (left, row_y))
         tip = self._text(self.hint_font, "CLICK THE SWITCH OR PRESS F11", (150, 140, 124))
         surface.blit(tip, (left + label.get_width() + 18, row_y + 8))
         self._draw_toggle(surface, fullscreen)
 
+        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 328, panel.width - 88, 1))
         heading = self._text(self.hint_font, "CONTROLS", _GOLD)
-        surface.blit(heading, (left, panel.y + 168))
+        surface.blit(heading, (left, panel.y + 340))
         pygame.draw.rect(
-            surface, (98, 79, 58), (left + heading.get_width() + 14, panel.y + 177, 300, 1)
+            surface, (98, 79, 58), (left + heading.get_width() + 14, panel.y + 349, 300, 1)
         )
         for column, rows in enumerate(self._CONTROLS):
             x = left + column * 360
             for row, (key, action) in enumerate(rows):
-                y = panel.y + 204 + row * 34
+                y = panel.y + 368 + row * 26
                 surface.blit(self._text(self.hint_font, key, _GOLD), (x, y))
                 surface.blit(self._text(self.hint_font, action, _CREAM), (x + 160, y))
 
-        self.draw_back_button(surface, self.hint_font)
+        self.draw_back_button(surface, self.hint_font, self.settings_back_button)
 
     def draw_extras_panel(self, surface: pygame.Surface) -> None:
         surface.blit(self._scrim, (0, 0))
@@ -491,15 +630,22 @@ class MainMenu:
             return "back"
         return None
 
-    def _draw_toggle(self, surface: pygame.Surface, enabled: bool) -> None:
-        rect = self._toggle_rect
+    def _draw_toggle(
+        self,
+        surface: pygame.Surface,
+        enabled: bool,
+        rect: pygame.Rect | None = None,
+        on: str = "ON",
+        off: str = "OFF",
+    ) -> None:
+        rect = rect or self._toggle_rect
         hovered = rect.collidepoint(pygame.mouse.get_pos())
         pygame.draw.rect(surface, (9, 12, 15), rect)
         pygame.draw.rect(surface, (255, 220, 150) if hovered else _GOLD, rect, 2)
         knob_x = rect.right - 32 if enabled else rect.x + 6
         knob_color = _GOLD if enabled else (110, 104, 96)
         pygame.draw.rect(surface, knob_color, (knob_x, rect.y + 5, 26, rect.height - 10))
-        state = self._text(self.hint_font, "ON" if enabled else "OFF", _CREAM)
+        state = self._text(self.hint_font, on if enabled else off, _CREAM)
         surface.blit(state, (rect.x - state.get_width() - 14, rect.y + 8))
 
     # --------------------------------------------------------- scene drawing
@@ -719,95 +865,105 @@ class MainMenu:
         t = self.elapsed
         appear = [_ease((t - 1.2 - index * 0.09) / 0.45) for index in range(len(self.buttons))]
 
-        for button, amount in zip(self.buttons, appear):
+        for index, (button, amount) in enumerate(zip(self.buttons, appear)):
             if amount <= 0.0:
                 continue
             rect = button.rect.move(int((1.0 - amount) * -26), 0)
-            if button.enabled:
-                plate = tuple(int(v * amount) for v in (19, 21, 28))
-                edge = tuple(int(v * amount) for v in (173, 139, 84))
-                if button.hovered:
-                    edge = tuple(int(v * amount) for v in (228, 194, 126))
+            selected = index == self.selected_index and button.enabled
+            hovered = button.hovered and button.enabled
+            if selected:
+                pulse = 0.5 + 0.5 * math.sin(t * 3.2)
+                glow = (190, 42, 43, int(34 + 24 * pulse))
+                glow_surface = pygame.Surface((rect.width + 22, rect.height + 22), pygame.SRCALPHA)
+                pygame.draw.rect(glow_surface, glow, glow_surface.get_rect(), border_radius=7)
+                surface.blit(glow_surface, (rect.x - 11, rect.y - 11))
+                fill = (48, 20, 25)
+                edge = (244, 91 + int(18 * pulse), 67)
+                text_color = (255, 238, 214)
+            elif not button.enabled:
+                fill = (12, 13, 19)
+                edge = (72, 65, 64)
+                text_color = (112, 104, 101)
             else:
-                plate = tuple(int(v * amount) for v in (15, 16, 20))
-                edge = tuple(int(v * amount) for v in (52, 51, 54))
-            pygame.draw.rect(surface, plate, rect)
-            pygame.draw.rect(surface, edge, rect, 1)
+                fill = (13, 14, 21)
+                edge = (157, 119, 76) if hovered else (111, 83, 61)
+                text_color = (224, 207, 179) if hovered else (190, 174, 151)
 
-        selected = self.buttons[self.selected_index]
-        amount = appear[self.selected_index]
-        if selected.enabled and amount > 0.0:
-            bar = pygame.Rect(
-                selected.rect.x + int((1.0 - amount) * -26),
-                int(round(self._bar_y)),
-                selected.rect.width,
-                selected.rect.height,
-            )
-            pulse = 0.5 + 0.5 * math.sin(t * 3.0)
-            pygame.draw.rect(
-                surface, (int(96 * pulse) + 66, 30, 34), bar.inflate(8, 8), 1
-            )
-            pygame.draw.rect(surface, (52, 24, 28), bar)
-            pygame.draw.rect(surface, (int(28 * pulse) + 202, 96, 66), bar, 2)
-            pygame.draw.rect(surface, _GOLD, (bar.left, bar.top, 3, bar.height))
-            pygame.draw.polygon(
-                surface,
-                (206, 82, 60),
-                [(bar.left - 22, bar.centery - 8), (bar.left - 22, bar.centery + 8), (bar.left - 12, bar.centery)],
-            )
+            pygame.draw.rect(surface, fill, rect, border_radius=4)
+            pygame.draw.rect(surface, (38, 29, 31), rect.inflate(-6, -6), 1, border_radius=3)
+            pygame.draw.rect(surface, edge, rect, 2 if selected else 1, border_radius=4)
+            # Small corner accents give the panels a restrained Japanese lacquer look.
+            accent = (225, 163, 104) if selected else (127, 94, 65)
+            for cx, cy, sx, sy in (
+                (rect.left + 7, rect.top + 7, 1, 1),
+                (rect.right - 7, rect.top + 7, -1, 1),
+                (rect.left + 7, rect.bottom - 7, 1, -1),
+                (rect.right - 7, rect.bottom - 7, -1, -1),
+            ):
+                pygame.draw.line(surface, accent, (cx, cy), (cx + 5 * sx, cy), 1)
+                pygame.draw.line(surface, accent, (cx, cy), (cx, cy + 5 * sy), 1)
 
-        icon_actions = {
-            "resume": "torii", "new_game": "torii", "continue": "scroll",
-            "settings": "gear", "extras": "book", "exit": "power",
-        }
-        for button, amount in zip(self.buttons, appear):
-            if amount <= 0.0:
-                continue
-            rect = button.rect.move(int((1.0 - amount) * -26), 0)
-            active = button.enabled and abs(button.rect.y - self._bar_y) < 25
-            if not button.enabled:
-                label_color = (96, 94, 96)
-            elif active:
-                label_color = (243, 232, 208)
-            else:
-                label_color = (162, 150, 132)
+            icon_actions = {
+                "resume": "torii", "new_game": "torii", "continue": "scroll",
+                "settings": "gear", "extras": "book", "exit": "power",
+            }
             icon = self._icons.get(icon_actions.get(button.action, "torii"))
             icon.set_alpha(int(255 * amount))
-            surface.blit(icon, (rect.x + 16, rect.centery - 12))
-            label = self._text(self.button_font, button.label, label_color)
+            surface.blit(icon, (rect.x + 20, rect.centery - 12))
+            label = self._text(self.button_font, button.label, text_color)
             label.set_alpha(int(255 * amount))
-            surface.blit(label, (rect.x + 50, rect.centery - label.get_height() // 2))
+            surface.blit(label, (rect.x + 64, rect.centery - label.get_height() // 2))
+            if button.kanji:
+                kanji = self._text(self.note_font, button.kanji, (205, 157, 99) if selected else (139, 111, 79))
+                kanji.set_alpha(int(255 * amount))
+                surface.blit(kanji, (rect.right - kanji.get_width() - 18, rect.centery - kanji.get_height() // 2))
+            if selected:
+                pygame.draw.polygon(
+                    surface, (246, 91, 69),
+                    [(rect.left - 17, rect.centery), (rect.left - 7, rect.centery - 8), (rect.left - 7, rect.centery + 8)],
+                )
 
     def _draw_footer(self, surface: pygame.Surface) -> None:
         alpha = int(255 * _ease((self.elapsed - 1.8) / 0.4))
         if alpha <= 0:
             return
-        x, y = 118, 686
+        x, y = 48, 686
+        center_y = y + 9
+        strip = self._footer_strip
+        strip.set_alpha(alpha)
+        surface.blit(strip, (36, center_y - 15))
         controls = ((None, "\u2191\u2193", "SELECT"), ("ENTER", None, "CONFIRM"), ("ESC", None, "BACK"))
         for key_label, arrows, action in controls:
-            key_rect = pygame.Rect(x, y - 3, 40, 24)
+            key = None if arrows else self._text(self.note_font, key_label or "", (232, 224, 204))
+            key_rect = pygame.Rect(x, center_y - 12, max(40, (key.get_width() if key else 0) + 14), 24)
             pygame.draw.rect(surface, (26, 26, 30), key_rect)
             pygame.draw.rect(surface, (99, 92, 84), key_rect, 1)
             if arrows:
+                cx = key_rect.centerx
                 pygame.draw.polygon(
                     surface, (232, 224, 204),
-                    [(key_rect.centerx - 6, key_rect.y + 5), (key_rect.centerx + 6, key_rect.y + 5), (key_rect.centerx, key_rect.y + 11)],
+                    [(cx - 6, center_y - 8), (cx + 6, center_y - 8), (cx, center_y - 2)],
                 )
                 pygame.draw.polygon(
                     surface, (232, 224, 204),
-                    [(key_rect.centerx - 6, key_rect.y + 19), (key_rect.centerx + 6, key_rect.y + 19), (key_rect.centerx, key_rect.y + 13)],
+                    [(cx - 6, center_y + 8), (cx + 6, center_y + 8), (cx, center_y + 2)],
                 )
             else:
-                key = self._text(self.note_font, key_label or "", (232, 224, 204))
                 key.set_alpha(alpha)
-                surface.blit(key, (key_rect.x + 7, key_rect.y + 5))
+                self._blit_vcentered(surface, key, key_rect.x + 7, center_y)
             label = self._text(self.note_font, action, (133, 129, 128))
             label.set_alpha(alpha)
-            surface.blit(label, (key_rect.right + 10, y + 2))
+            self._blit_vcentered(surface, label, key_rect.right + 10, center_y)
             x = key_rect.right + 10 + label.get_width() + 30
-        version = self._text(self.note_font, self.VERSION, (108, 104, 104))
+        version = self._text(self.note_font, self.VERSION, (150, 145, 140))
         version.set_alpha(alpha)
-        surface.blit(version, (self.WIDTH - 118 - version.get_width(), y + 2))
+        self._blit_vcentered(surface, version, self.WIDTH - 48 - version.get_width(), center_y)
+
+    def _blit_vcentered(self, surface: pygame.Surface, text: pygame.Surface, left: int, center_y: int) -> None:
+        ink = self._ink_cache.get(id(text))
+        if ink is None:
+            ink = self._ink_cache[id(text)] = pygame.mask.from_surface(text).get_rect()
+        surface.blit(text, (left, center_y - ink.centery))
 
     def _draw_intro_overlays(self, surface: pygame.Surface) -> None:
         t = self.elapsed

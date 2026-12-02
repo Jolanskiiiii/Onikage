@@ -313,12 +313,12 @@ class SuppliedAssetsTests(unittest.TestCase):
 
 class PackEnemyAssetsTests(unittest.TestCase):
     PACK_SPRITE_SIZES = {
-        "wraith_pack": (39, 59),
-        "cursed_villager": (42, 59),
-        "ronin_spirit": (41, 59),
-        "oni_minion": (41, 59),
-        "bandit_pack": (41, 59),
-        "shadow_assassin": (43, 59),
+        "wraith_pack": (41, 61),
+        "cursed_villager": (44, 61),
+        "ronin_spirit": (43, 61),
+        "oni_minion": (43, 61),
+        "bandit_pack": (43, 61),
+        "shadow_assassin": (45, 61),
     }
 
     @classmethod
@@ -349,6 +349,25 @@ class PackEnemyAssetsTests(unittest.TestCase):
                         if x in (0, width - 1) or y in (0, height - 1):
                             alpha = pixels[(y * width + x) * 4 + 3]
                             self.assertEqual(alpha, 0, f"{kind} border pixel at ({x}, {y})")
+
+    def test_pack_enemy_sprites_have_no_ink_halo(self) -> None:
+        # The pack panel painted enemies on a dark ink splash; left in place it
+        # renders as a black plaque on the map. Body colours are all bright, so
+        # dim opaque pixels should only be outlines and interior shading.
+        for kind in PACK_ENEMY_IDS:
+            with self.subTest(kind=kind):
+                sprite = pygame.image.load(str(ENEMIES / f"{kind}.png")).convert_alpha()
+                width, height = sprite.get_size()
+                opaque = dim = 0
+                for y in range(height):
+                    for x in range(width):
+                        r, g, b, a = sprite.get_at((x, y))
+                        if a:
+                            opaque += 1
+                            if max(r, g, b) <= 30:
+                                dim += 1
+                self.assertGreater(opaque, 900)
+                self.assertLess(dim / opaque, 0.45)
 
     def test_pack_enemy_loader_contract(self) -> None:
         for kind in PACK_ENEMY_IDS:

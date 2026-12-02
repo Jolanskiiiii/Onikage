@@ -12,6 +12,13 @@ from onikage.art.objects.region_props import draw_region_prop, region_depth_entr
 from onikage.art.tiles.village import make_village_tiles
 from onikage.art.ui.panels import item_icon
 from onikage.enemy import Enemy
+from onikage.enemy_ai import (
+    ALERT_SOUND_SUSPICION,
+    EnemyState,
+    PerceptionContext,
+    line_of_sight,
+    sight_blockers,
+)
 from onikage.encounters import VILLAGE_SPAWN_RELOCATIONS, spawns_for_region
 from onikage.masks import MaskManager, MaskType
 from onikage.npc import NPC
@@ -228,13 +235,79 @@ class VillageWorld:
         self.obstacles = [obstacle for obstacle in self.obstacles if id(obstacle) not in enemy_rects]
         self.obstacles.extend(enemy.rect for enemy in self.visible_enemies if enemy.health > 0)
 
-    def update_ai(self, dt: float, player_rect: pygame.Rect, active_enemy: Enemy | None = None) -> None:
+    def update_ai(
+        self,
+        dt: float,
+        player_rect: pygame.Rect,
+        active_enemy: Enemy | None = None,
+        context: PerceptionContext | None = None,
+    ) -> list[tuple[Enemy, str]]:
+        """Advance awareness for every visible enemy; return (enemy, sound) events."""
+        if context is not None:
+            context.blockers = sight_blockers(self.obstacles)
         for enemy in self.visible_enemies:
             if enemy is not active_enemy and enemy.health > 0:
-                enemy.update(dt, player_rect, self.obstacles)
+                enemy.update(dt, player_rect, self.obstacles, context)
         for npc in self.npcs:
             npc.update(dt, player_rect)
+        events: list[tuple[Enemy, str]] = []
+        for enemy in self.visible_enemies:
+            if enemy.alert_sound is not None:
+                events.append((enemy, enemy.alert_sound))
+                enemy.alert_sound = None
+            if enemy.shout_pending:
+                enemy.shout_pending = False
+                events.extend(self._propagate_shout(enemy, context))
         self.sync_enemy_obstacles()
+        return events
+
+    def _propagate_shout(
+        self, shouter: Enemy, context: PerceptionContext | None
+    ) -> list[tuple[Enemy, str]]:
+        """Explicit alert mechanic: only profiles with an alert radius call out."""
+        events: list[tuple[Enemy, str]] = []
+        radius = shouter.profile.alert_radius
+        position = shouter.last_known_position
+        if radius <= 0 or position is None:
+            return events
+        blockers = context.blockers if context is not None else []
+        for enemy in self.visible_enemies:
+            if enemy is shouter or enemy.health <= 0:
+                continue
+            if enemy.state in (EnemyState.HOSTILE, EnemyState.ALERT, EnemyState.DEFEATED):
+                continue
+            if enemy.center.distance_to(shouter.center) > radius:
+                continue
+            if not line_of_sight(shouter.center, enemy.center, blockers):
+                continue
+            enemy.receive_alert(position)
+            events.append((enemy, ALERT_SOUND_SUSPICION))
+        return events
+
+    def emit_noise(self, position: pygame.Vector2, radius: float, cursed_only: bool = False) -> int:
+        """Let nearby enemies hear a disturbance at ``position``."""
+        heard = 0
+        for enemy in self.visible_enemies:
+            if enemy.hear(position, radius, cursed_only):
+                heard += 1
+        return heard
+
+    def pending_engagement(self) -> Enemy | None:
+        """A hostile enemy that has held Akihiro in reach long enough to strike."""
+        for enemy in self.visible_enemies:
+            if (
+                enemy.state is EnemyState.HOSTILE
+                and enemy.awakening <= 0
+                and enemy.engage_time >= enemy.profile.engage_delay
+            ):
+                return enemy
+        return None
+
+    def dormant_guardians(self) -> list[Enemy]:
+        return [
+            enemy for enemy in self.visible_enemies
+            if enemy.is_guardian and not enemy.awakened and enemy.health > 0
+        ]
 
     def enemy_by_id(self, encounter_id: str) -> Enemy | None:
         return next((enemy for enemy in self.enemies if enemy.spawn_id == encounter_id), None)

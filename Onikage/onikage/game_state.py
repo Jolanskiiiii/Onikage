@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from enum import Enum, auto
 
 
@@ -41,6 +42,7 @@ class GameManager:
 
     def __init__(self) -> None:
         self.current_state = GameState.MENU
+        self.on_change: Callable[[], None] | None = None
 
     def transition_to(self, next_state: GameState) -> None:
         if next_state not in self._TRANSITIONS[self.current_state]:
@@ -48,3 +50,5 @@ class GameManager:
                 f"Cannot transition from {self.current_state.name} to {next_state.name}."
             )
         self.current_state = next_state
+        if self.on_change is not None:
+            self.on_change()

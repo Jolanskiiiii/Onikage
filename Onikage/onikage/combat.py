@@ -380,6 +380,7 @@ class RealtimeCombat:
         self.finished = False
         self.result: str | None = None
         self.experience_awarded = False
+        self.events: list[str] = []
 
     @property
     def movement_locked(self) -> bool:
@@ -660,6 +661,7 @@ class RealtimeCombat:
             self.phantom_decoy_state = CombatantState()
             self.mask_effect_remaining = primary
             self.message = "Phantom Double! The illusion draws hostile attention."
+        self.events.append("mask_ability")
         return True
 
     def update(self, dt: float, obstacles: list[pygame.Rect] | None = None) -> None:
@@ -696,6 +698,7 @@ class RealtimeCombat:
                 self.enemy_phase = phase_index
                 phase = phases[phase_index - 2]
                 self.message = phase.message
+                self.events.append("boss_phase")
                 self.enemy_attack = None
                 self.enemy_cooldown = 18
                 if phase.blink_distance:
@@ -708,6 +711,7 @@ class RealtimeCombat:
                     "The Ashen Oni erupts in cursed flame! Its attacks grow faster and wider."
                     if phase == 2 else "The Ashen Oni gathers its cinders."
                 )
+                self.events.append("boss_phase")
         self.player_cooldown = max(0.0, self.player_cooldown - dt)
         self.enemy_cooldown = max(0.0, self.enemy_cooldown - dt * self.FRAMES_PER_SECOND)
         self._update_combatant_state(self.player_state, dt)
@@ -719,6 +723,11 @@ class RealtimeCombat:
         if not self.finished:
             self._advance_enemy_attack(dt)
         self._check_result()
+
+    def drain_events(self) -> list[str]:
+        """Return and clear sound cues raised by combat logic since the last call."""
+        events, self.events = self.events, []
+        return events
 
     @staticmethod
     def _update_combatant_state(state: CombatantState, dt: float) -> None:
@@ -831,6 +840,7 @@ class RealtimeCombat:
             direction = top_down_attack_direction(self.enemy.rect.center, target.rect.center)
             self.enemy_attack = AttackInstance(attack_definition, direction, speed_multiplier=speed_multiplier)
             attack = self.enemy_attack
+            self.events.append("enemy_attack")
 
         attack.advance(dt, self.FRAMES_PER_SECOND)
         self.enemy_state.state = attack.state
@@ -882,6 +892,7 @@ class RealtimeCombat:
         self.hit_stop_remaining = self.HIT_STOP_SECONDS
         self.mask_effect_remaining = 0.35
         self.message = f"Heavenly Judgment! {damage} damage returned."
+        self.events.append("counter")
         return True
 
     def _try_attack_hit(
@@ -927,6 +938,10 @@ class RealtimeCombat:
                 self.player_attack = None
         self.hit_stop_remaining = self.HIT_STOP_SECONDS
         self.message = f"{attack.definition.name} hits for {applied} damage."
+        if attacker is self.player:
+            self.events.append("player_hit")
+        elif target is self.player:
+            self.events.append("player_hurt")
         if attacker is self.player:
             mask = self.mask_manager.mask()
             if mask is not None:

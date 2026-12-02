@@ -1,0 +1,221 @@
+{
+  "schema": 1,
+  "root": "onikage/art/audio",
+  "notes": [
+    "Every file is copied byte-for-byte from its source; nothing was re-encoded.",
+    "Only files that the game actually plays are bundled.",
+    "The five masks share one real equip sound; the free packs contain no per-mask recordings.",
+    "Only one region ambience loop and one regional accent exist in the free packs; other regions have no ambience."
+  ],
+  "files": [
+    {
+      "path": "music/menu_dream_sakura_loop.ogg",
+      "category": "music",
+      "use": "menu music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Dream Sakura_Loop.ogg",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 3423852,
+      "seconds": 171.3,
+      "sha256": "78d82a3f79f7bd245dba14854649d949f039d09c1ae038f74af1622ef5f14ee9"
+    },
+    {
+      "path": "music/village_honobono_teahouse_loop.ogg",
+      "category": "music",
+      "use": "kagehama_village music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Honobono Teahouse_Loop.ogg",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 2343677,
+      "seconds": 116.719,
+      "sha256": "e871e0f376581e427428eaae77b1766151130c4a922c20888040cdda0c42cc08"
+    },
+    {
+      "path": "music/burning_village_mysterious_kyoto.mp3",
+      "category": "music",
+      "use": "burning_village music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Mysterious Kyoto.mp3",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 7429847,
+      "seconds": 185.365,
+      "sha256": "44d3a4dc5c8f05aebfe420fe8f95fc6ac5b604e42f779d65cc1bb64403f90801"
+    },
+    {
+      "path": "music/drowned_temple_moonlight_harp.mp3",
+      "category": "music",
+      "use": "drowned_temple music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Moonlight Japanese Harp.mp3",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 5605513,
+      "seconds": 232.451,
+      "sha256": "3aa3f70308c47525ae43ae2bf5fff43baa504c2027390f2b07df6fafe4db4d38"
+    },
+    {
+      "path": "music/cedar_forest_voice_of_evening_calm.mp3",
+      "category": "music",
+      "use": "cedar_forest music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Voice of Evening Calm.mp3",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 3283060,
+      "seconds": 135.808,
+      "sha256": "0be00d0769c7e532d0c32f6f665e85188c84f5e9b764b3370a9d5916ae447783"
+    },
+    {
+      "path": "music/castle_dream_sakura_remix.mp3",
+      "category": "music",
+      "use": "kurogane_castle music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Dream Sakura-remix.mp3",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 3448491,
+      "seconds": 171.598,
+      "sha256": "746930c7072edf130ad21d2eaa2e8769033f46c78c4112fbee2e2ec7d716a35a"
+    },
+    {
+      "path": "music/spirit_realm_mountain_gods_shrine_loop.ogg",
+      "category": "music",
+      "use": "realm_between_worlds music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Mountain God's Shrine_Loop.ogg",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 2999467,
+      "seconds": 148.247,
+      "sha256": "932c721b56f191e35c6786d06bec417306c17cc028b58aa44240416e5a59d5b1"
+    },
+    {
+      "path": "music/boss_shamisen_samurai_rock_loop.ogg",
+      "category": "music",
+      "use": "guardian (boss) fight music",
+      "source": "Japanese Music Pack - Free Japanese Fantasy Music Pack by Momiziba (MOMIZizm MUSiC)",
+      "original": "Shamisen Samurai Rock_Loop.ogg",
+      "license": "Commercial use allowed; credit required: Free Music : MOMIZizm MUSiC",
+      "bytes": 2223700,
+      "seconds": 111.356,
+      "sha256": "798c99f4fd7066e95757527aede0d097bfe4af372518e91f7b9dd0b9c64c6abf"
+    },
+    {
+      "path": "ambience/spirit_realm/railroad_crossing_distant_loop.wav",
+      "category": "ambience",
+      "use": "realm_between_worlds ambience loop",
+      "source": "J-Horror Night Sounds FREE v1.0.2 by yosa lab",
+      "original": "loops/loop_railroad_crossing.wav",
+      "license": "Use in free and commercial games; no redistribution as a sound pack; credit optional",
+      "bytes": 2304044,
+      "seconds": 12.0,
+      "sha256": "e0bb3f0aa66c1c586156c34a5101d200951ad1faaa455c404ae5d1d8ee030241"
+    },
+    {
+      "path": "ambience/village/shishi_odoshi.wav",
+      "category": "ambience",
+      "use": "kagehama_village ambience accent (random 9-22 s)",
+      "source": "J-Horror Night Sounds FREE v1.0.2 by yosa lab",
+      "original": "sfx/sfx_shishi_odoshi.wav",
+      "license": "Use in free and commercial games; no redistribution as a sound pack; credit optional",
+      "bytes": 672044,
+      "seconds": 3.5,
+      "sha256": "b7392d5c4ff720979e49431f36c1c16873c6c06615b32b92a101a66f57f816cb"
+    },
+    {
+      "path": "masks/mask_equip_wind_chime.wav",
+      "category": "masks",
+      "use": "mask equip/switch/acquire (shared by all five masks)",
+      "source": "J-Horror Night Sounds FREE v1.0.2 by yosa lab",
+      "original": "sfx/sfx_wind_chime_single.wav",
+      "license": "Use in free and commercial games; no redistribution as a sound pack; credit optional",
+      "bytes": 576044,
+      "seconds": 3.0,
+      "sha256": "48f614518950d557f064f2420ccbc394680e7e9072ede5cc83f5c05d7286e55f"
+    },
+    {
+      "path": "ui/bookClose.ogg",
+      "category": "ui",
+      "use": "UI close/back",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "bookClose.ogg",
+      "license": "CC0",
+      "bytes": 9292,
+      "seconds": 0.23,
+      "sha256": "81e976532565f4372abd14e83d2684195fa548d0a28d345de221e56052454f32"
+    },
+    {
+      "path": "ui/bookOpen.ogg",
+      "category": "ui",
+      "use": "UI open/confirm, guardian awakening",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "bookOpen.ogg",
+      "license": "CC0",
+      "bytes": 8273,
+      "seconds": 0.154,
+      "sha256": "953390534377222bee89ac8cd9e60a58fdc037c71a4d7c18c43cd647c7f34ba8"
+    },
+    {
+      "path": "footsteps/footstep00.ogg",
+      "category": "footsteps",
+      "use": "footsteps",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "footstep00.ogg",
+      "license": "CC0",
+      "bytes": 9475,
+      "seconds": 0.249,
+      "sha256": "6fe61ef1fc3bcf0e253bf2eb64759db6cb69e2fe452f4d88cc597ecf78a3d601"
+    },
+    {
+      "path": "footsteps/footstep05.ogg",
+      "category": "footsteps",
+      "use": "footsteps",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "footstep05.ogg",
+      "license": "CC0",
+      "bytes": 10288,
+      "seconds": 0.275,
+      "sha256": "817957e1f95d97fd36870064c41673895575cde17bccb245f50364c86ed10198"
+    },
+    {
+      "path": "combat/knifeSlice.ogg",
+      "category": "combat",
+      "use": "light attack swing, enemy attack wind-up",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "knifeSlice.ogg",
+      "license": "CC0",
+      "bytes": 15532,
+      "seconds": 0.599,
+      "sha256": "4cd96dc630bed9840c15f1dd2306da2cc56a4da26a5d3f1a03c5a7265ac5e54f"
+    },
+    {
+      "path": "combat/knifeSlice2.ogg",
+      "category": "combat",
+      "use": "heavy attack swing, counter, boss phase",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "knifeSlice2.ogg",
+      "license": "CC0",
+      "bytes": 15099,
+      "seconds": 0.568,
+      "sha256": "6c2064d0ef988d1ec3d56868e823ea8823a5cac00f2742560052633529407def"
+    },
+    {
+      "path": "combat/handleSmallLeather.ogg",
+      "category": "combat",
+      "use": "hit landed, hostile alert",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "handleSmallLeather.ogg",
+      "license": "CC0",
+      "bytes": 10492,
+      "seconds": 0.338,
+      "sha256": "ae3cbf695aa0a8b98b5a80a835be5a3ccbd5446a24db2235cd4c3cd6fc92ed96"
+    },
+    {
+      "path": "enemies/cloth1.ogg",
+      "category": "enemies",
+      "use": "suspicion/warning alert, player hurt",
+      "source": "Kenney RPG Audio (previously bundled in onikage/assets/audio)",
+      "original": "cloth1.ogg",
+      "license": "CC0",
+      "bytes": 16508,
+      "seconds": 0.66,
+      "sha256": "ddb93a3671233f95da0e0b10367f082f7eb42fa6caaddcf776410aa8833c747d"
+    }
+  ]
+}

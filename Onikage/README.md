@@ -48,15 +48,28 @@ py -3.13 -m compileall -q onikage tests
 py -3.13 -m unittest discover -s tests -q
 ```
 
-The expanded campaign currently passes compilation and all 247 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, all 785 quest-site/enemy targets, spawn clearance, optional-boss phase transitions, pack-style main menu rendering (five reference entries plus an Extras panel), NPC directional animation with corrected sheet row order, and six pack-style enemy sprite sets with per-archetype remaps verified across all six regions.
+The expanded campaign currently passes compilation and all 311 regression tests. Headless checks also cover regional rendering, supplied sprites, quest UI, save migration, a clear full village settlement after legacy-save relocation, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, all 785 quest-site/enemy targets, spawn clearance, optional-boss phase transitions, pack-style main menu rendering (five reference entries plus an Extras panel, on either the illustrated or procedural background, with title/subtitle clearance verified), NPC directional animation with corrected sheet row order, six pack-style enemy sprite sets with halo-free transparency and per-archetype remaps verified across all six regions, and the enemy awareness system (sight cones, line of sight, hearing, detection delays, investigation, shouts, dormant guardians, and enemy-initiated engagements), and the audio system (music per scene, region, and boss; ambience; event-driven effects; the settings menu; and persisted volumes).
+
+## Enemy awareness
+
+Enemies are no longer drawn to Akihiro by raw distance. Each one follows one of seven behaviour profiles (bandit, cursed samurai, forest spirit, oni brute, temple shade, wraith, guardian) through the states IDLE → PATROL → ALERT → HOSTILE, then INVESTIGATE and RETURN after losing sight. Sight uses a facing cone (full circle for wraiths and guardians), a line-of-sight check against walls, and a detection delay shown as a filling `?` plaque; `!` marks a hostile enemy. Sprinting, cursed-mask pulses, and bandit shouts are heard or propagated only through the same rules, so a hostile neighbour never drags others in unless it actually calls out. Guardians stay dormant until Akihiro steps into their arena or engages them, wake with an expanding ring, and never leave the arena. Hostile enemies that reach Akihiro start the one-versus-one fight themselves.
+
+## Audio
+
+Music, ambience, and effects are played by `onikage/art/audio/manager.py` from the files under `onikage/art/audio/`. The menu, each of the six regions, and boss fights each have their own music track, crossfaded rather than cut. The Spirit Realm has a looping ambience bed on its own reserved mixer channel, and Kagehama Village plays a shishi-odoshi accent at random intervals. Effects are triggered only by gameplay events (menu open/close, footsteps while moving, light and heavy attacks, hits, player injury, counters, boss phase changes, mask switching, and enemy alerts); nothing is played from the render or update loops directly. Missing files are skipped with a logged warning, so the game still runs if a clip is deleted.
+
+**Settings** (main menu → Settings) has Music, Ambient, and SFX sliders, a master MUTE toggle, RESTORE DEFAULTS, and the fullscreen toggle. Arrow keys move between rows and adjust values; the sliders can also be dragged with the mouse. Settings save to `%USERPROFILE%\.onikage\audio.json` and load again on the next start.
+
+Only real recordings from the supplied packs are used, and the packs are small: there is one shared mask-equip sound (not one per mask), one regional ambience loop, and no enemy or boss voice recordings. `onikage/art/audio/manifest.json` lists every bundled file, its use, its original name, its license, and its SHA-256 hash.
 
 ## Asset licenses
 
 The bundled DotGothic16 font is licensed under the SIL Open Font License; see
 [`onikage/assets/fonts/OFL.txt`](onikage/assets/fonts/OFL.txt).
-The selected Kenney RPG Audio effects are CC0; see
-[`onikage/assets/audio/LICENSE.txt`](onikage/assets/audio/LICENSE.txt).
-
+Music, ambience, and effect licenses are summarised in
+[`onikage/art/audio/LICENSES.md`](onikage/art/audio/LICENSES.md), with the original license
+documents kept in [`onikage/art/audio/licenses/`](onikage/art/audio/licenses).
+The music requires the credit "Free Music : MOMIZizm MUSiC", which appears on the Extras screen.
 
 ## Visual direction
 

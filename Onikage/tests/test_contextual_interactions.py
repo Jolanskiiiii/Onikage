@@ -37,6 +37,7 @@ class ContextualInteractionTests(unittest.TestCase):
         game.world = VillageWorld()
         game.campaign = CampaignProgress()
         game.combat = None
+        game.audio = Mock()
         game.state_manager = GameManager()
         game.state_manager.transition_to(GameState.EXPLORATION)
         game.dialogue = Mock()

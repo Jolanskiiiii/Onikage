@@ -40,6 +40,18 @@ class MainMenuStructureTests(unittest.TestCase):
         finally:
             menu.set_resume_available(False)
 
+    def test_title_and_subtitle_are_never_covered_by_buttons(self) -> None:
+        menu = MainMenu()
+        subtitle_bottom = menu._line_y + 14 + menu.subtitle_font.get_height()
+        self.assertLessEqual(subtitle_bottom, menu.buttons[0].rect.top)
+        menu.set_resume_available(True)
+        try:
+            first = menu.buttons[0].rect
+            self.assertLessEqual(subtitle_bottom, first.top)
+            self.assertLessEqual(menu._line_y + 2, first.top)
+        finally:
+            menu.set_resume_available(False)
+
     def test_menu_and_extras_panels_render_without_error(self) -> None:
         menu = MainMenu()
         menu.elapsed = 3.0
