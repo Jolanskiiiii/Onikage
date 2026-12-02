@@ -20,6 +20,21 @@ class BurningVillageWorld(VillageWorld):
     REGION_ID = "burning_village"
     ENTRY_POINT = (150, 580)
     RETURN_GATE = pygame.Rect(58, 548, 54, 80)
+    # The chapter's west arch is the pack's burning torii, so arriving and leaving
+    # read as the same scorched settlement rather than as menu furniture.
+    RETURN_GATE_PROP = "burning_village_torii_v2.png"
+    # The merchant-quarter road is this chapter's eastern leave, short of the map edge.
+    TRAVEL_GATE = pygame.Rect(1600, 505, 192, 240)
+    PASS_GATE_ANCHOR = (1696, 700)
+    # The chapter's eight settlement lots are the Kagehama plan, but a ruined
+    # village cannot be roofed with intact homes: each lot takes a scorched
+    # reference shell, cycling so no two neighbours share a silhouette.
+    HOUSE_SPRITES = (
+        "burning_village_house_v2c.png",
+        "burning_village_house_v2.png",
+        "burning_village_house_v2d.png",
+        "burning_village_house_v2b.png",
+    )
 
     def __init__(self) -> None:
         super().__init__()
@@ -50,11 +65,11 @@ class BurningVillageWorld(VillageWorld):
         # with debris props; the fire pits provide the chapter's warm light.
         self.decorations = [
             (790, 710, "shrine"),
-            (490, 540, "barrel"),
-            (990, 760, "barrel"),
-            (1370, 735, "barrel"),
+            (522, 508, "barrel"),
+            (1090, 760, "barrel"),
+            (1346, 735, "barrel"),
             (720, 490, "barrel"),
-            (1210, 500, "barrel"),
+            (1210, 476, "barrel"),
         ]
         # Charred trees are supplied by the regional prop set; healthy village
         # trees would clash with the scorched chapter palette.
@@ -79,29 +94,9 @@ class BurningVillageWorld(VillageWorld):
         surface.fill((25, 23, 22))
         super().draw(surface, camera, player_y)
         self._draw_fire_atmosphere(surface, camera)
-        self._draw_charred_building_marks(surface, camera)
         title_font = pygame.font.Font(None, 25)
         label = title_font.render("CHAPTER II  ·  THE BURNING VILLAGE", True, (242, 174, 112))
         surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
-
-    def _draw_charred_building_marks(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
-        """Overlay broken roof beams and soot scars on inherited building shells."""
-        for index, building in enumerate(self.buildings):
-            sx, sy = building.x - round(camera.x), building.y - round(camera.y)
-            if not (-260 <= sx <= surface.get_width() + 80 and -220 <= sy <= surface.get_height() + 80):
-                continue
-            pygame.draw.polygon(surface, (25, 23, 23), [
-                (sx + 8, sy + 46), (sx + building.width // 2, sy + 5),
-                (sx + building.width - 8, sy + 46),
-                (sx + building.width - 25, sy + 39), (sx + 20, sy + 58),
-            ])
-            pygame.draw.line(surface, (76, 48, 39), (sx + 20, sy + 43),
-                             (sx + building.width - 24, sy + 34), 3)
-            pygame.draw.line(surface, (35, 29, 28), (sx + 34, sy + 50),
-                             (sx + building.width - 40, sy + 18), 2)
-            if index % 2 == 0:
-                pygame.draw.line(surface, (177, 72, 37), (sx + building.width // 2, sy + 48),
-                                 (sx + building.width // 2 + 5, sy + 24), 2)
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(
@@ -139,7 +134,21 @@ class BurningVillageWorld(VillageWorld):
         east = 29 <= column <= 55 and 16 <= row <= 21
         north_escape = 11 <= column <= 15 and 7 <= row <= 19
         south_ally = 43 <= column <= 48 and 19 <= row <= 31
-        return west or bend or east or north_escape or south_ally
+        # The eastern gate did not stop at the wall: the bazaar street carries the
+        # same evacuation route on through the merchant quarter.
+        bazaar = 56 <= column <= 79 and 17 <= row <= 21
+        # Two ash ladders drop from the street to the canal road, one beside the
+        # shrine steps and one past the eastern gate.
+        ladder_west = 28 <= column <= 32 and 19 <= row <= 52
+        ladder_east = 51 <= column <= 55 and 21 <= row <= 52
+        # The firebreak avenue and the canal road are how the south quarter kept
+        # its ovens fed while the settlement above it burned.
+        avenue = 66 <= column <= 70 and 21 <= row <= 52
+        canal = 12 <= column <= 79 and 52 <= row <= 55
+        # A dead-end kiln lane reaches the salvage camp below the western lots.
+        kiln_lane = 12 <= column <= 16 and 43 <= row <= 55
+        return (west or bend or east or north_escape or south_ally
+                or bazaar or ladder_west or ladder_east or avenue or canal or kiln_lane)
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
         return self.RETURN_GATE.collidepoint(point)

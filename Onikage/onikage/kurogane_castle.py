@@ -12,6 +12,10 @@ class KuroganeCastleWorld(VillageWorld):
     REGION_ID = "kurogane_castle"
     ENTRY_POINT = (150, 580)
     RETURN_GATE = pygame.Rect(58, 548, 54, 80)
+    RETURN_GATE_PROP = "kurogane_castle_bell_torii_v2.png"
+    # The castle approach road ends mid-map; its arch marks that leave.
+    TRAVEL_GATE = pygame.Rect(1600, 505, 192, 240)
+    PASS_GATE_ANCHOR = (1696, 640)
 
     def __init__(self) -> None:
         super().__init__()
@@ -39,7 +43,7 @@ class KuroganeCastleWorld(VillageWorld):
             pygame.Rect(1290, 835, 250, 100),
         ]
         self.decorations = [
-            (410, 500, "barrel"), (760, 680, "shrine"), (930, 470, "barrel"),
+            (410, 500, "barrel"), (760, 680, "shrine"), (802, 446, "barrel"),
             (1430, 700, "shrine"), (1510, 490, "barrel"), (560, 890, "shrine"),
         ]
         self.trees = []

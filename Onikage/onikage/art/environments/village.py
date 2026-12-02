@@ -2,7 +2,26 @@
 
 import pygame
 from functools import lru_cache
-from onikage.art.objects.region_props import sprite
+from onikage.art.objects.region_props import V2_DIR, prop_surface, sprite
+
+# Reference-pack homes and trees, cut from the 32px pack sheets (v2/manifest.json).
+VILLAGE_HOUSE = "kagehama_house_v2.png"
+VILLAGE_TREES = (
+    "kagehama_tree_v2.png",
+    "kagehama_tree_v2b.png",
+    "kagehama_sakura_v2.png",
+    "kagehama_tree_v2.png",
+    "kagehama_maple_v2.png",
+)
+
+
+def village_tree_name(x: int, y: int) -> str:
+    return VILLAGE_TREES[(x * 3 + y * 7) % len(VILLAGE_TREES)]
+
+
+LEGACY_HOUSES = ("kagehama_house.png", "kagehama_house_b.png", "kagehama_house_c.png")
+LEGACY_TREES = ("kagehama_tree.png", "kagehama_tree_b.png", "kagehama_maple.png",
+                "kagehama_tree.png", "kagehama_maple.png")
 
 
 @lru_cache(maxsize=3)
@@ -28,23 +47,53 @@ def _scaled_house(name: str, size: tuple[int, int]) -> pygame.Surface:
     return pygame.transform.scale(_connected_house_sprite(name), size)
 
 
+@lru_cache(maxsize=8)
+def _v2_house(name: str, flip: bool) -> pygame.Surface:
+    image = prop_surface(name)
+    return pygame.transform.flip(image, True, False) if flip else image
+
+
+def house_bounds(rect: pygame.Rect, dx: int = 0,
+                 name: str = VILLAGE_HOUSE) -> pygame.Rect:
+    """World-space rect the reference home painted on ``rect`` actually covers."""
+    image = _v2_house(name, False)
+    return pygame.Rect(
+        rect.x + rect.width // 2 - image.get_width() // 2 + dx,
+        rect.bottom + 3 - image.get_bounding_rect().bottom,
+        image.get_width(), image.get_height(),
+    )
+
+
+def house_band(rect: pygame.Rect, dx: int = 0,
+               name: str = VILLAGE_HOUSE) -> pygame.Rect:
+    """The eight-pixel ground strip a reference home paints over its lot."""
+    bounds = house_bounds(rect, dx, name)
+    return pygame.Rect(bounds.x, bounds.bottom - 8, bounds.width, 8)
+
+
 def draw_village_building(
     surface: pygame.Surface,
     rect: pygame.Rect,
     camera: pygame.Vector2,
+    dx: int = 0,
+    name: str = VILLAGE_HOUSE,
 ) -> None:
     x, y = rect.x - round(camera.x), rect.y - round(camera.y)
-    # Smaller footprint and three genuinely different building silhouettes.
+    if (V2_DIR / name).exists():
+        # Reference homes are drawn at native pixels, bottom-centre on the footprint,
+        # mirrored on alternate lots so two neighbours never read as one building.
+        image = _v2_house(name, ((rect.x // 160) + (rect.y // 120)) % 2 == 1)
+        surface.blit(image, (x + rect.width // 2 - image.get_width() // 2 + dx,
+                             y + rect.height + 3 - image.get_bounding_rect().bottom))
+        return
     variant = ((rect.x // 160) + (rect.y // 120)) % 3
-    names = ("kagehama_house.png", "kagehama_house_b.png", "kagehama_house_c.png")
-    # Keep the original ground-contact point so collision and depth sorting remain stable.
     target_w = int((rect.width + 34) * 0.78)
     target_h = int((rect.height + 42) * 0.78)
-    rendered = _scaled_house(names[variant], (target_w, target_h))
+    rendered = _scaled_house(LEGACY_HOUSES[variant], (target_w, target_h))
     surface.blit(rendered, (x + (rect.width-target_w)//2, y + rect.height-target_h+3))
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=24)
 def _scaled_tree(name: str, size: tuple[int, int]) -> pygame.Surface:
     return pygame.transform.scale(sprite(name), size)
 
@@ -54,6 +103,32 @@ def cedar_tree_size(height: int) -> tuple[int, int]:
     return int(88 * factor), int(112 * factor)
 
 
+@lru_cache(maxsize=256)
+def _tree_image(x: int, y: int, height: int) -> pygame.Surface:
+    name = village_tree_name(x, y)
+    if (V2_DIR / name).exists():
+        return prop_surface(name)
+    return _scaled_tree(LEGACY_TREES[(x * 3 + y * 7) % 5], cedar_tree_size(height))
+
+
+def tree_bounds(x: int, y: int, height: int) -> pygame.Rect:
+    """World-space rect covering the tree that stands at x, y."""
+    image = _tree_image(x, y, height)
+    return pygame.Rect(x - image.get_width() // 2,
+                       y + 8 - image.get_bounding_rect().bottom,
+                       image.get_width(), image.get_height())
+
+
+def tree_base(x: int, y: int) -> pygame.Rect:
+    """The eight-pixel ground band a tree's shadow actually covers.
+
+    Reference trees are drawn at native pixels, so the band no longer follows
+    ``height``; the legacy sheet is measured at its largest scale instead.
+    """
+    bounds = tree_bounds(x, y, 48)
+    return pygame.Rect(bounds.x, bounds.bottom - 8, bounds.width, 8)
+
+
 def draw_cedar_tree(
     surface: pygame.Surface,
     x: int,
@@ -61,15 +136,6 @@ def draw_cedar_tree(
     height: int,
     camera: pygame.Vector2,
 ) -> None:
-    sx, sy = x - round(camera.x), y - round(camera.y)
-    # Alternate tiered cedar and broad maple silhouettes. Scaling is cached so
-    # the richer trees do not reintroduce the frame-time spikes from Pass 25.
-    variant = (x * 3 + y * 7) % 5
-    names = (
-        "kagehama_tree.png", "kagehama_tree_b.png", "kagehama_maple.png",
-        "kagehama_tree.png", "kagehama_maple.png",
-    )
-    name = names[variant]
-    w, h = cedar_tree_size(height)
-    tree = _scaled_tree(name, (w, h))
-    surface.blit(tree, (sx - w // 2, sy - h + 8))
+    image = _tree_image(x, y, height)
+    surface.blit(image, (x - round(camera.x) - image.get_width() // 2,
+                         y - round(camera.y) + 8 - image.get_bounding_rect().bottom))

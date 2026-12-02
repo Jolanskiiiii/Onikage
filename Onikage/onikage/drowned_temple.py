@@ -12,6 +12,10 @@ class DrownedTempleWorld(VillageWorld):
     REGION_ID = "drowned_temple"
     ENTRY_POINT = (150, 580)
     RETURN_GATE = pygame.Rect(58, 548, 54, 80)
+    RETURN_GATE_PROP = "drowned_temple_arch_v2.png"
+    # This chapter's causeway ends at the map's middle, so its arch stays there.
+    TRAVEL_GATE = pygame.Rect(1600, 505, 192, 240)
+    PASS_GATE_ANCHOR = (1696, 640)
 
     def __init__(self) -> None:
         super().__init__()

@@ -6,10 +6,17 @@ import pygame
 
 from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.art.effects.village_atmosphere import VillageAtmosphere
-from onikage.art.environments.village import cedar_tree_size, draw_cedar_tree, draw_village_building
+from onikage.art.environments.village import (
+    VILLAGE_HOUSE, draw_cedar_tree, draw_village_building,
+    house_bounds, tree_base, tree_bounds,
+)
 from onikage.art.objects.village import draw_lantern_lighting, draw_village_object
-from onikage.art.objects.region_props import draw_region_prop, region_depth_entries, sprite
-from onikage.art.tiles.village import make_village_tiles
+from onikage.art.objects.region_props import (
+    blit_grounded, draw_region_prop, grounded_origin, prop_metrics, region_depth_entries, sprite,
+)
+from onikage.art.tiles.edges import (EDGE_VARIANTS, NEIGHBOURS, neighbour_mask,
+                                     road_edge_overlay, tile_variant)
+from onikage.art.tiles.village import MAIN_STREET_ROWS, make_village_terrain
 from onikage.art.ui.panels import item_icon
 from onikage.enemy import Enemy
 from onikage.enemy_ai import (
@@ -45,9 +52,11 @@ VILLAGE_FENCE_LAYOUT = (
 
 
 # Sprite origins place each lantern's visible base on the current road verge.
+# The reference lantern paints a 33px-wide plinth, so the base strip rather than
+# its centre point has to clear the road.
 VILLAGE_LANTERN_LAYOUT = (
     (260, 507), (500, 507), (1110, 507), (1370, 539),
-    (260, 703), (500, 639), (1110, 607), (1370, 639),
+    (260, 715), (500, 655), (1110, 620), (1370, 690),
 )
 
 
@@ -58,9 +67,24 @@ class VillageWorld:
     COLUMNS = 84
     ROWS = 60
     WORLD_SIZE = (COLUMNS * TILE_SIZE, ROWS * TILE_SIZE)
+    # Each chapter paints its own lots with its own homes; the settlement plan is
+    # shared, the architecture is not.
+    HOUSE_SPRITES = (VILLAGE_HOUSE,)
+    # Chapter exits are cut from the same reference pack as the scenery, so the travel
+    # torii and each region's return arch read as built gates rather than interface.
+    PASS_GATE_PROP = "kagehama_torii_v2.png"
+    # Kagehama's road runs east to the map edge, so its travel arch stands at that
+    # eastern exit rather than mid-settlement; chapters whose road ends sooner keep
+    # the arch where their own route actually leaves the map.
+    TRAVEL_GATE = pygame.Rect(2432, 544, 192, 160)
+    PASS_GATE_ANCHOR = (2528, 640)
+    RETURN_GATE_PROP: str | None = None
     # Keep enemy visuals out of the playable settlement and its southern approaches.
     SETTLEMENT_AREA = pygame.Rect(0, 238, 1792, 1234)
     ENEMY_LAYOUT_VERSION = 2
+
+    def house_sprite(self, index: int) -> str:
+        return self.HOUSE_SPRITES[index % len(self.HOUSE_SPRITES)]
 
     def __init__(self) -> None:
         self.atmosphere = VillageAtmosphere(self.WORLD_SIZE)
@@ -68,18 +92,33 @@ class VillageWorld:
         self.show_village_sign = True
         self.show_villager = True
         self.show_village_quests = True
-        self.grass_tiles, self.road_tiles = make_village_tiles(self.TILE_SIZE)
+        self.terrain = make_village_terrain(self.TILE_SIZE)
+        # Straight road edges are built during loading so walking in never pays for them per frame.
+        for mask in range(1, 16):
+            for paved in (False, True):
+                for variant in range(EDGE_VARIANTS):
+                    self._road_edge_surface(mask, paved, variant)
         self.buildings = [
             pygame.Rect(160, 170, 190, 132),
             pygame.Rect(530, 130, 205, 145),
             pygame.Rect(1080, 180, 190, 135),
             pygame.Rect(1430, 280, 190, 145),
-            pygame.Rect(210, 840, 220, 150),
+            pygame.Rect(300, 840, 220, 150),
             pygame.Rect(1130, 880, 230, 160),
             # Additional homes define the southern residential quarter.
             pygame.Rect(620, 1260, 190, 138),
             pygame.Rect(1390, 1430, 210, 150),
         ]
+        self.house_shift = [
+            self._house_dx(rect, self.house_sprite(index))
+            for index, rect in enumerate(self.buildings)
+        ]
+        # Optional quest destinations: memorial tablet and market ledger. The
+        # belt below is planted around them, so they are declared first.
+        self.quest_sites = {
+            "names_on_stone": ((890, 875), "The memorial names are clear again. A quiet bell answers from the shrine."),
+            "merchants_lost_ledger": ((650, 930), "You recover the merchant's ledger. The missing supply names are written inside."),
+        }
         self.trees = self._make_trees()
         # Keep the sign at its original map position, but collide only with
         # its two physical supports and ground footprint (not the board face).
@@ -96,11 +135,6 @@ class VillageWorld:
             ),
         )
         self.shrine_rect = pygame.Rect(786, 710, 50, 39)
-        # Optional quest destinations: memorial tablet and market ledger.
-        self.quest_sites = {
-            "names_on_stone": ((890, 875), "The memorial names are clear again. A quiet bell answers from the shrine."),
-            "merchants_lost_ledger": ((650, 930), "You recover the merchant's ledger. The missing supply names are written inside."),
-        }
         self.enemies = self._create_enemies()
         self.active_enemy_ids: set[str] | None = None
         self.wraith = self.enemies[0]
@@ -176,15 +210,18 @@ class VillageWorld:
         self.decorations = [
             *((x, y, "lantern") for x, y in VILLAGE_LANTERN_LAYOUT),
             (790, 710, "shrine"),
-            (490, 540, "barrel"),
+            (490, 505, "barrel"),
             (990, 760, "barrel"),
-            # Hand-placed village landmarks fill the expanded districts.
+            # Hand-placed village landmarks fill the expanded districts. Each
+            # one stands on a grass verge: the sprites are wider than the turf
+            # they touch, so the painted footprint is checked against the road
+            # network rather than the anchor point alone.
             (390, 485, "market"),
             (1190, 485, "market"),
             (890, 875, "well"),
             (650, 930, "cart"),
             (1430, 1120, "tea_stall"),
-            (1080, 1370, "market"),
+            (976, 1500, "market"),
             (430, 1390, "garden"),
         ]
         self._load_quest_sites()
@@ -350,8 +387,8 @@ class VillageWorld:
         ]
         self.shrine_rect = shrines[0].copy() if shrines else pygame.Rect(0, 0, 0, 0)
         self.obstacles = [
-            *[pygame.Rect(rect.x - 12, rect.y + 48, rect.width + 24, rect.height - 42)
-              for rect in self.buildings],
+            *[pygame.Rect(rect.x - 12 + dx, rect.y + 48, rect.width + 24, rect.height - 42)
+              for rect, dx in zip(self.buildings, self.house_shift)],
             *[pygame.Rect(x - 10, y + TREE_GROUND_OFFSET - 12, 20, 12)
               for x, y, _height in self.trees],
             *shrines,
@@ -364,7 +401,35 @@ class VillageWorld:
         self.obstacles.extend(npc.rect.copy() for npc in self.npcs if npc is not self.villager)
 
     @staticmethod
-    def _make_trees() -> list[tuple[int, int, int]]:
+    def _tiles_under(rect: pygame.Rect):
+        for row in range(max(0, rect.top) // VillageWorld.TILE_SIZE,
+                         (max(0, rect.bottom) - 1) // VillageWorld.TILE_SIZE + 1):
+            for column in range(max(0, rect.left) // VillageWorld.TILE_SIZE,
+                                (max(0, rect.right) - 1) // VillageWorld.TILE_SIZE + 1):
+                yield column, row
+
+    @classmethod
+    def _house_dx(cls, rect: pygame.Rect, name: str = VILLAGE_HOUSE) -> int:
+        """Smallest horizontal nudge that keeps a home's walls and collider off the road.
+
+        The reference houses are wider than the lots they stand on, so the
+        footprint alone no longer proves the painted ground strip is clear. A
+        home's roof may legitimately overhang a path, but its walls and the
+        collider that blocks the player may not. Each chapter owns its own
+        route network, so the test runs against the class being built.
+        """
+        bounds = house_bounds(rect, 0, name)
+        walls = pygame.Rect(bounds.x, rect.top, bounds.width, bounds.bottom - rect.top)
+        collider = pygame.Rect(rect.x - 12, rect.y + 48, rect.width + 24, rect.height - 42)
+        for step in range(65):
+            for dx in ((0,) if step == 0 else (step, -step)):
+                if not any(cls._is_road(*tile)
+                           for region in (walls, collider)
+                           for tile in cls._tiles_under(region.move(dx, 0))):
+                    return dx
+        return 0
+
+    def _make_trees(self) -> list[tuple[int, int, int]]:
         randomizer = random.Random(37)
         trees: list[tuple[int, int, int]] = []
         house_areas = [
@@ -376,6 +441,18 @@ class VillageWorld:
             pygame.Rect(1080, 820, 340, 280),
         ]
         road_area = pygame.Rect(0, 515, 1792, 230)
+        from onikage.quest_content import QUEST_SITES
+
+        # A trunk in front of a quest marker reads as a wall to the player, so
+        # the belt is planted around the story sites as well as around roads.
+        site_bodies = [
+            pygame.Rect(site[0] - 12, site[1] - 18, 24, 36)
+            for (region, _target), site in QUEST_SITES.items()
+            if region == "kagehama_village"
+        ] + [
+            pygame.Rect(position[0] - 12, position[1] - 18, 24, 36)
+            for position, _text in self.quest_sites.values()
+        ]
         # Populate the expanded outskirts as intentional woodland belts rather
         # than leaving the added world area as empty grass. Keep paths open.
         for _ in range(112):
@@ -384,13 +461,12 @@ class VillageWorld:
             spot = pygame.Rect(x - 22, y - 22, 44, 44)
             if any(spot.colliderect(area) for area in house_areas) or spot.colliderect(road_area):
                 continue
-            if any(
-                VillageWorld._is_road(tile_x, tile_y)
-                for tile_y in range(spot.top // VillageWorld.TILE_SIZE,
-                                    (spot.bottom - 1) // VillageWorld.TILE_SIZE + 1)
-                for tile_x in range(spot.left // VillageWorld.TILE_SIZE,
-                                    (spot.right - 1) // VillageWorld.TILE_SIZE + 1)
-            ):
+            if any(spot.colliderect(body) for body in site_bodies):
+                continue
+            # Reference canopies are far wider than the old 88px sheets, so the
+            # ground band under the tree is kept clear of roads as well as the trunk.
+            if any(VillageWorld._is_road(*tile) for tile in
+                   VillageWorld._tiles_under(spot.union(tree_base(x, y)))):
                 continue
             trees.append((x, y, randomizer.randrange(30, 48)))
         return trees
@@ -418,36 +494,54 @@ class VillageWorld:
         self.atmosphere.draw(surface, camera)
         if self.show_scorched_pass_gate:
             self._draw_scorched_pass_gate(surface, camera)
+        self._draw_return_gate(surface, camera)
 
 
-    @staticmethod
-    def _draw_scorched_pass_gate(surface: pygame.Surface, camera: pygame.Vector2) -> None:
-        """Draw a readable torii-style gate marking the eastbound chapter exit."""
-        x, y = 1640 - round(camera.x), 532 - round(camera.y)
-        if x < -100 or x > surface.get_width() + 100 or y < -100 or y > surface.get_height() + 100:
+    def _draw_scorched_pass_gate(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
+        """Draw the pack's travel torii marking the eastbound chapter exit."""
+        name = self.PASS_GATE_PROP
+        anchor_x, anchor_y = self.PASS_GATE_ANCHOR
+        origin = grounded_origin(name, anchor_x, anchor_y, camera)
+        if origin[0] < -260 or origin[0] > surface.get_width() + 60:
             return
-        # Ground shadow and stone approach marker.
-        draw_ground_shadow(surface, (x + 4, y + 83, 94, 13), opacity=105)
-        pygame.draw.rect(surface, (63, 53, 46), (x + 16, y + 72, 64, 9))
-        pygame.draw.rect(surface, (111, 83, 62), (x + 20, y + 73, 56, 3))
-        # Weathered vermilion uprights.
-        for px in (x + 22, x + 70):
-            pygame.draw.rect(surface, (65, 35, 31), (px - 3, y + 13, 12, 68))
-            pygame.draw.rect(surface, (128, 54, 43), (px, y + 16, 6, 63))
-            pygame.draw.line(surface, (190, 104, 70), (px + 1, y + 19), (px + 1, y + 70), 1)
-            pygame.draw.rect(surface, (49, 39, 34), (px - 3, y + 76, 12, 5))
-        # Double crossbeam and blackened end caps.
-        pygame.draw.rect(surface, (54, 34, 31), (x + 8, y + 7, 90, 12))
-        pygame.draw.rect(surface, (151, 65, 48), (x + 5, y + 5, 96, 7))
-        pygame.draw.rect(surface, (81, 43, 36), (x + 12, y + 18, 82, 5))
-        pygame.draw.rect(surface, (42, 35, 32), (x + 2, y + 4, 12, 10))
-        pygame.draw.rect(surface, (42, 35, 32), (x + 92, y + 4, 12, 10))
+        if origin[1] < -260 or origin[1] > surface.get_height() + 60:
+            return
+        width, ground, _height = prop_metrics(name)
+        draw_ground_shadow(
+            surface,
+            (origin[0] + 8, origin[1] + ground - 12, width - 16, 14),
+            opacity=105,
+        )
+        blit_grounded(surface, name, anchor_x, anchor_y, camera)
         font = pygame.font.Font(None, 18)
         label = font.render("SCORCHED PASS", True, (247, 205, 151))
-        panel = pygame.Rect(x - 4, y - 19, label.get_width() + 12, 17)
+        panel = pygame.Rect(origin[0] + (width - label.get_width()) // 2,
+                            origin[1] - 20, label.get_width() + 12, 17)
         pygame.draw.rect(surface, (24, 20, 19), panel)
         pygame.draw.rect(surface, (157, 111, 72), panel, 1)
         surface.blit(label, (panel.x + 6, panel.y + 1))
+
+    def return_gate_anchor(self) -> tuple[int, int] | None:
+        """World anchor for the chapter's return arch, or None when it has no art."""
+        name = self.RETURN_GATE_PROP
+        gate = getattr(self, "RETURN_GATE", None)
+        if not name or gate is None:
+            return None
+        width = prop_metrics(name)[0]
+        return max(gate.centerx, width // 2 + 10), gate.bottom + 26
+
+    def _draw_return_gate(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
+        """Give each chapter an arch that is visible as well as walkable."""
+        anchor = self.return_gate_anchor()
+        if anchor is None:
+            return
+        anchor_x, anchor_y = anchor
+        origin = grounded_origin(self.RETURN_GATE_PROP, anchor_x, anchor_y, camera)
+        if origin[0] < -280 or origin[0] > surface.get_width() + 60:
+            return
+        if origin[1] < -280 or origin[1] > surface.get_height() + 60:
+            return
+        blit_grounded(surface, self.RETURN_GATE_PROP, anchor_x, anchor_y, camera)
 
     def _draw_quest_sites(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         """Subtle gold discovery markers for optional Kagehama errands."""
@@ -518,15 +612,13 @@ class VillageWorld:
         if region_id:
             entries.extend(region_depth_entries(region_id, view))
 
-        for building in self.buildings:
+        for index, (building, dx) in enumerate(zip(self.buildings, self.house_shift)):
             if building.inflate(60, 70).colliderect(view):
-                entries.append((building.bottom, building.centerx, "building", building))
+                entries.append((building.bottom, building.centerx, "building",
+                                (building, dx, self.house_sprite(index))))
 
         for x, y, height in self.trees:
-            tree_width, tree_height = cedar_tree_size(height)
-            tree_bounds = pygame.Rect(x - tree_width // 2, y - tree_height + 8,
-                                      tree_width, tree_height)
-            if tree_bounds.colliderect(view):
+            if tree_bounds(x, y, height).colliderect(view):
                 entries.append((self._tree_ground_y(y, height), x, "tree", (x, y, height)))
 
         for enemy in self.visible_enemies:
@@ -571,7 +663,8 @@ class VillageWorld:
             elif kind.startswith("region_"):
                 draw_region_prop(surface, kind, payload, camera)
             elif kind == "building":
-                draw_village_building(surface, payload, camera)
+                rect, dx, name = payload
+                draw_village_building(surface, rect, camera, dx, name)
             elif kind == "tree":
                 x, y, height = payload
                 draw_cedar_tree(surface, x, y, height, camera)
@@ -713,57 +806,47 @@ class VillageWorld:
             for column in range(left, right):
                 x = column * self.TILE_SIZE - round(camera.x)
                 y = row * self.TILE_SIZE - round(camera.y)
-                road = self._is_road(column, row)
-                tiles = self.road_tiles if road else self.grass_tiles
-                tile_index = (column * 7 + row * 11 + column * row) % len(tiles)
-                surface.blit(tiles[tile_index], (x, y))
-                self._draw_road_transition(surface, x, y, column, row, road)
-
-    def _draw_road_transition(
-        self,
-        surface: pygame.Surface,
-        screen_x: int,
-        screen_y: int,
-        column: int,
-        row: int,
-        road: bool,
-    ) -> None:
-        """Blit a cached edge-detail tile instead of setting pixels every frame."""
-        overlay = self._road_transition_surface(column, row, road)
-        if overlay is not None:
-            surface.blit(overlay, (screen_x, screen_y))
+                variant = VillageWorld._tile_variant(column, row)
+                if self._is_road(column, row):
+                    tiles = self.terrain.road_tiles(row in MAIN_STREET_ROWS)
+                    surface.blit(tiles[variant % len(tiles)], (x, y))
+                    continue
+                surface.blit(self.terrain.grass[variant % len(self.terrain.grass)], (x, y))
+                accents = self.terrain.accents
+                if accents and variant % 29 == 0:
+                    surface.blit(accents[(variant // 29) % len(accents)], (x, y))
+                mask, paved = self._road_neighbours(column, row)
+                if mask:
+                    edge = self._road_edge_surface(mask, paved, variant % EDGE_VARIANTS)
+                    surface.blit(edge, (x, y))
 
     @staticmethod
-    @lru_cache(maxsize=8192)
-    def _road_transition_surface(column: int, row: int, road: bool) -> pygame.Surface | None:
-        """Build deterministic road/grass edge pixels once per tile."""
-        tile_size = VillageWorld.TILE_SIZE
-        neighbors = ((0, -1), (1, 0), (0, 1), (-1, 0))
-        overlay = pygame.Surface((tile_size, tile_size), pygame.SRCALPHA)
-        has_detail = False
-        for dx, dy in neighbors:
-            if VillageWorld._is_road(column + dx, row + dy) == road:
-                continue
-            seed = (column * 73856093) ^ (row * 19349663) ^ (dx * 83492791) ^ (dy * 297121507)
-            for index in range(10):
-                seed = (seed * 1103515245 + 12345 + index * 97) & 0x7FFFFFFF
-                along = 2 + (seed % (tile_size - 4))
-                depth = 1 + ((seed >> 8) % (5 if index % 3 == 0 else 3))
-                if dy == -1:
-                    px, py = along, depth - 1
-                elif dy == 1:
-                    px, py = along, tile_size - depth
-                elif dx == -1:
-                    px, py = depth - 1, along
-                else:
-                    px, py = tile_size - depth, along
-                if road:
-                    color = ((43, 59, 43), (54, 72, 48), (35, 54, 43))[index % 3]
-                else:
-                    color = ((82, 67, 55), (96, 79, 63), (69, 56, 49))[index % 3]
-                overlay.set_at((px, py), color + (255,))
-                has_detail = True
-        return overlay if has_detail else None
+    def _tile_variant(column: int, row: int) -> int:
+        """Evenly scattered variant index so no tile pattern repeats in rows or diagonals."""
+        return tile_variant(column, row)
+
+    @staticmethod
+    def _road_neighbours(column: int, row: int) -> tuple[int, bool]:
+        """Bitmask of road neighbours (N,E,S,W then NE,SE,SW,NW) and whether they are paved."""
+        mask = VillageWorld._road_edge_mask(column, row)
+        paved = any(
+            VillageWorld._is_road(column + dx, row + dy) and (row + dy) in MAIN_STREET_ROWS
+            for dx, dy in NEIGHBOURS
+        )
+        return mask, paved
+
+    @staticmethod
+    def _road_edge_mask(column: int, row: int) -> int:
+        return neighbour_mask(VillageWorld._is_road, column, row)
+
+    @staticmethod
+    @lru_cache(maxsize=None)
+    def _road_edge_surface(mask: int, paved: bool, variant: int) -> pygame.Surface:
+        """Road texture clipped to the sides that touch a road tile, with a jagged edge."""
+        size = VillageWorld.TILE_SIZE
+        tiles = make_village_terrain(size).road_tiles(paved)
+        return road_edge_overlay(tiles[variant % len(tiles)], mask, variant, size,
+                                 seed=mask * 31 + variant * 7 + int(paved) * 13)
 
     @staticmethod
     @lru_cache(maxsize=16384)

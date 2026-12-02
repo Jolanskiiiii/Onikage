@@ -41,6 +41,21 @@ class AudioSettings:
             muted=bool(muted),
         )
 
+    def replaced(self, **changes: float | bool) -> "AudioSettings":
+        """Return a copy with only the named fields changed.
+
+        The settings menu edits one row at a time, so an update to one channel
+        must not quietly restore the others to their class defaults.
+        """
+        merged: dict[str, float | bool] = {
+            "music": self.music,
+            "ambience": self.ambience,
+            "sfx": self.sfx,
+            "muted": self.muted,
+        }
+        merged.update(changes)
+        return AudioSettings.normalized(**merged)
+
     @classmethod
     def from_dict(cls, data: object) -> "AudioSettings":
         if not isinstance(data, dict):

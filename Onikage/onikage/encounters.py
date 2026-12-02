@@ -722,6 +722,9 @@ VILLAGE_SPAWN_RELOCATIONS = {
     "kagehama_mossbound_warden": (2192, 1792),
     "kagehama_hollow_bell_keeper": (2336, 1792),
     "bell_warden": (2480, 1792),
+    # The northern Burning Village home slides east to keep its walls off the
+    # north escape, so this opponent steps clear of the rebuilt footprint.
+    "burning_village_ash_burner_12": (832, 164),
 }
 
 # Keep the full settlement clear without removing encounters.

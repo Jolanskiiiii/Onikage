@@ -1,0 +1,1983 @@
+{
+  "atlas": "kagehama_ground_atlas_v2.png",
+  "size": [
+    480,
+    64
+  ],
+  "grid": {
+    "columns": 15,
+    "rows": 2,
+    "cell": [
+      32,
+      32
+    ]
+  },
+  "native_tile_size": 32,
+  "alpha": "none (all ground cells are fully opaque)",
+  "anchor": "top-left; ground tiles fill their whole cell",
+  "scaling": "pygame.transform.scale (nearest neighbour) when TILE_SIZE differs from 32",
+  "source": {
+    "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/kagehama_reference_atlas.png",
+    "size": [
+      1536,
+      1024
+    ],
+    "background_colour": [
+      12,
+      16,
+      19
+    ],
+    "bands_used": {
+      "0": "grass cells",
+      "1": "packed earth and paving cells"
+    },
+    "bands_rejected": {
+      "2 and 3": "one continuous road illustration, not sliceable into edge tiles; edges are composed at runtime from the grass and road cells",
+      "4": "props and buildings, handled separately"
+    },
+    "crop": "each cell trimmed to its content box, then inset 10px to drop the painted frame and vignette, then scaled to 32x32",
+    "license": "see the starter pack README.txt / IMPLEMENTATION_PROMPT.txt supplied with the pack"
+  },
+  "road_transitions": {
+    "built_by": "onikage.village.VillageWorld._road_edge_surface",
+    "inputs": "4-bit neighbour mask (N,E,S,W), 4 diagonal bits (NE,SE,SW,NW), road kind (earth/paving), variant",
+    "edge": "3-5px jagged strip of the road cell along each flagged side, plus a 7px wedge for diagonal-only contact",
+    "paving_zones": "rows 17-23 (the main street) use paving, other roads use packed earth"
+  },
+  "tiles": [
+    {
+      "cell": [
+        0,
+        0
+      ],
+      "frame_rect": [
+        0,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        11,
+        9,
+        99,
+        94
+      ],
+      "role": "grass",
+      "use": "plain_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        1,
+        0
+      ],
+      "frame_rect": [
+        32,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        108,
+        9,
+        198,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        2,
+        0
+      ],
+      "frame_rect": [
+        64,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        206,
+        9,
+        298,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        3,
+        0
+      ],
+      "frame_rect": [
+        96,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        305,
+        9,
+        397,
+        94
+      ],
+      "role": "grass",
+      "use": "plain_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        4,
+        0
+      ],
+      "frame_rect": [
+        128,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        403,
+        9,
+        499,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        5,
+        0
+      ],
+      "frame_rect": [
+        160,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        506,
+        9,
+        597,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        6,
+        0
+      ],
+      "frame_rect": [
+        192,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        605,
+        9,
+        698,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        7,
+        0
+      ],
+      "frame_rect": [
+        224,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        703,
+        9,
+        798,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        8,
+        0
+      ],
+      "frame_rect": [
+        256,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        807,
+        9,
+        900,
+        94
+      ],
+      "role": "grass",
+      "use": "plain_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        9,
+        0
+      ],
+      "frame_rect": [
+        288,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        907,
+        9,
+        1006,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        10,
+        0
+      ],
+      "frame_rect": [
+        320,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        1011,
+        9,
+        1104,
+        94
+      ],
+      "role": "grass",
+      "use": "plain_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        11,
+        0
+      ],
+      "frame_rect": [
+        352,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        1112,
+        9,
+        1209,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        12,
+        0
+      ],
+      "frame_rect": [
+        384,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        1217,
+        9,
+        1313,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        13,
+        0
+      ],
+      "frame_rect": [
+        416,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        1320,
+        9,
+        1420,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        14,
+        0
+      ],
+      "frame_rect": [
+        448,
+        0,
+        32,
+        32
+      ],
+      "source_box": [
+        1427,
+        9,
+        1525,
+        94
+      ],
+      "role": "grass",
+      "use": "accent_grass",
+      "used": true
+    },
+    {
+      "cell": [
+        0,
+        1
+      ],
+      "frame_rect": [
+        0,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        10,
+        100,
+        100,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        1,
+        1
+      ],
+      "frame_rect": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        108,
+        100,
+        198,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        2,
+        1
+      ],
+      "frame_rect": [
+        64,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        207,
+        100,
+        298,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        3,
+        1
+      ],
+      "frame_rect": [
+        96,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        306,
+        100,
+        397,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        4,
+        1
+      ],
+      "frame_rect": [
+        128,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        405,
+        100,
+        499,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        5,
+        1
+      ],
+      "frame_rect": [
+        160,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        506,
+        100,
+        598,
+        188
+      ],
+      "role": "road",
+      "use": "earth",
+      "used": true
+    },
+    {
+      "cell": [
+        6,
+        1
+      ],
+      "frame_rect": [
+        192,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        606,
+        100,
+        697,
+        188
+      ],
+      "role": "road",
+      "use": "paving_unused",
+      "used": false
+    },
+    {
+      "cell": [
+        7,
+        1
+      ],
+      "frame_rect": [
+        224,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        707,
+        100,
+        799,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        8,
+        1
+      ],
+      "frame_rect": [
+        256,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        808,
+        100,
+        900,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        9,
+        1
+      ],
+      "frame_rect": [
+        288,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        910,
+        100,
+        1003,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        10,
+        1
+      ],
+      "frame_rect": [
+        320,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        1011,
+        100,
+        1104,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        11,
+        1
+      ],
+      "frame_rect": [
+        352,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        1112,
+        100,
+        1209,
+        188
+      ],
+      "role": "road",
+      "use": "paving_unused",
+      "used": false
+    },
+    {
+      "cell": [
+        12,
+        1
+      ],
+      "frame_rect": [
+        384,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        1214,
+        100,
+        1314,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        13,
+        1
+      ],
+      "frame_rect": [
+        416,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        1322,
+        100,
+        1420,
+        188
+      ],
+      "role": "road",
+      "use": "paving",
+      "used": true
+    },
+    {
+      "cell": [
+        14,
+        1
+      ],
+      "frame_rect": [
+        448,
+        32,
+        32,
+        32
+      ],
+      "source_box": [
+        1428,
+        100,
+        1525,
+        188
+      ],
+      "role": "road",
+      "use": "paving_unused",
+      "used": false
+    }
+  ],
+  "weights": {
+    "plain_grass": {
+      "0": 3,
+      "8": 1,
+      "10": 1,
+      "3": 1
+    },
+    "accent_grass": "1 cell in 29 grass tiles",
+    "earth": "equal",
+    "paving": "equal"
+  },
+  "region_atlases": {
+    "note": "the top-level keys above describe kagehama_ground_atlas_v2.png only; this block documents the other five chapter atlases",
+    "renderer_contract": "8 tiles per region at 32px: 0-3 ground, 4-7 path (onikage/art/tiles/region_tiles.py)",
+    "selection": "cells were scored on wrap seam plus a heavy penalty for a painted edge frame, then rejected by eye when they were stairs, arches, waterfalls, medallions, lily pads or open flame rather than flat ground",
+    "measured_worst": {
+      "seam": 16.2,
+      "frame_ratio_low": 0.923,
+      "frame_ratio_high": 1.176
+    },
+    "realm_between_worlds_exception": "every other dark void cell keeps a painted vignette, so ground 1 and 3 are horizontally mirrored copies of ground 0 and 2; no pixels were invented",
+    "atlases": {
+      "cedar_forest": {
+        "atlas": "regions/cedar_forest_tiles_v2.png",
+        "size": [
+          256,
+          32
+        ],
+        "grid": {
+          "columns": 8,
+          "rows": 1,
+          "cell": [
+            32,
+            32
+          ]
+        },
+        "layout": "indices 0-3 ground, indices 4-7 path",
+        "alpha": "none (all cells are fully opaque)",
+        "fallback": "regions/cedar_forest_tiles.png (older procedural sheet)",
+        "source": {
+          "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/cedar_forest_reference_atlas.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "bands_used": {
+            "0": "ground cells",
+            "1": "path cells"
+          },
+          "crop": "measured content box, inset to drop the painted frame, area-averaged to 32x32"
+        },
+        "tiles": [
+          {
+            "index": 0,
+            "kind": "ground",
+            "frame_rect": [
+              0,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 1,
+            "source_box": [
+              172,
+              39,
+              259,
+              125
+            ],
+            "inset": 20,
+            "flipped_x": false,
+            "seam": 2.3,
+            "luminance": 37.9,
+            "frame_ratio": 0.964,
+            "mean_rgb": [
+              27.6,
+              44.9,
+              29.0
+            ]
+          },
+          {
+            "index": 1,
+            "kind": "ground",
+            "frame_rect": [
+              32,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 3,
+            "source_box": [
+              445,
+              43,
+              527,
+              121
+            ],
+            "inset": 24,
+            "flipped_x": false,
+            "seam": 8.7,
+            "luminance": 38.7,
+            "frame_ratio": 1.04,
+            "mean_rgb": [
+              27.9,
+              46.5,
+              26.6
+            ]
+          },
+          {
+            "index": 2,
+            "kind": "ground",
+            "frame_rect": [
+              64,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 4,
+            "source_box": [
+              570,
+              31,
+              680,
+              133
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 5.9,
+            "luminance": 38.7,
+            "frame_ratio": 0.954,
+            "mean_rgb": [
+              25.7,
+              47.5,
+              27.8
+            ]
+          },
+          {
+            "index": 3,
+            "kind": "ground",
+            "frame_rect": [
+              96,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 0,
+            "source_box": [
+              18,
+              19,
+              141,
+              144
+            ],
+            "inset": 0,
+            "flipped_x": false,
+            "seam": 4.5,
+            "luminance": 27.1,
+            "frame_ratio": 0.923,
+            "mean_rgb": [
+              19.4,
+              31.5,
+              24.7
+            ]
+          },
+          {
+            "index": 4,
+            "kind": "path",
+            "frame_rect": [
+              128,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 13,
+            "source_box": [
+              298,
+              170,
+              402,
+              264
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 8.3,
+            "luminance": 62.4,
+            "frame_ratio": 0.932,
+            "mean_rgb": [
+              58.2,
+              66.0,
+              55.2
+            ]
+          },
+          {
+            "index": 5,
+            "kind": "path",
+            "frame_rect": [
+              160,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 14,
+            "source_box": [
+              430,
+              166,
+              542,
+              268
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 5.5,
+            "luminance": 69.6,
+            "frame_ratio": 1.034,
+            "mean_rgb": [
+              68.2,
+              70.6,
+              67.9
+            ]
+          },
+          {
+            "index": 6,
+            "kind": "path",
+            "frame_rect": [
+              192,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 6,
+            "source_box": [
+              855,
+              47,
+              934,
+              117
+            ],
+            "inset": 28,
+            "flipped_x": false,
+            "seam": 3.9,
+            "luminance": 61.7,
+            "frame_ratio": 0.983,
+            "mean_rgb": [
+              70.0,
+              60.0,
+              48.7
+            ]
+          },
+          {
+            "index": 7,
+            "kind": "path",
+            "frame_rect": [
+              224,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/cedar_forest_reference_atlas.png",
+            "source_cell": 5,
+            "source_box": [
+              712,
+              39,
+              807,
+              125
+            ],
+            "inset": 20,
+            "flipped_x": false,
+            "seam": 4.7,
+            "luminance": 47.2,
+            "frame_ratio": 0.957,
+            "mean_rgb": [
+              42.5,
+              51.3,
+              38.1
+            ]
+          }
+        ]
+      },
+      "burning_village": {
+        "atlas": "regions/burning_village_tiles_v2.png",
+        "size": [
+          256,
+          32
+        ],
+        "grid": {
+          "columns": 8,
+          "rows": 1,
+          "cell": [
+            32,
+            32
+          ]
+        },
+        "layout": "indices 0-3 ground, indices 4-7 path",
+        "alpha": "none (all cells are fully opaque)",
+        "fallback": "regions/burning_village_tiles.png (older procedural sheet)",
+        "source": {
+          "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/burning_village_reference_atlas.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "bands_used": {
+            "0": "ground cells",
+            "1": "path cells"
+          },
+          "crop": "measured content box, inset to drop the painted frame, area-averaged to 32x32"
+        },
+        "tiles": [
+          {
+            "index": 0,
+            "kind": "ground",
+            "frame_rect": [
+              0,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 0,
+            "source_box": [
+              28,
+              33,
+              133,
+              167
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 1.0,
+            "luminance": 28.3,
+            "frame_ratio": 1.024,
+            "mean_rgb": [
+              36.1,
+              25.2,
+              23.9
+            ]
+          },
+          {
+            "index": 1,
+            "kind": "ground",
+            "frame_rect": [
+              32,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 3,
+            "source_box": [
+              428,
+              17,
+              558,
+              179
+            ],
+            "inset": 4,
+            "flipped_x": false,
+            "seam": 0.4,
+            "luminance": 31.1,
+            "frame_ratio": 1.023,
+            "mean_rgb": [
+              41.2,
+              27.2,
+              24.8
+            ]
+          },
+          {
+            "index": 2,
+            "kind": "ground",
+            "frame_rect": [
+              64,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 15,
+            "source_box": [
+              566,
+              204,
+              688,
+              309
+            ],
+            "inset": 8,
+            "flipped_x": false,
+            "seam": 0.4,
+            "luminance": 34.9,
+            "frame_ratio": 1.038,
+            "mean_rgb": [
+              45.1,
+              30.9,
+              28.5
+            ]
+          },
+          {
+            "index": 3,
+            "kind": "ground",
+            "frame_rect": [
+              96,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 21,
+            "source_box": [
+              1400,
+              201,
+              1523,
+              317
+            ],
+            "inset": 0,
+            "flipped_x": false,
+            "seam": 0.2,
+            "luminance": 28.4,
+            "frame_ratio": 0.955,
+            "mean_rgb": [
+              32.6,
+              26.5,
+              27.1
+            ]
+          },
+          {
+            "index": 4,
+            "kind": "path",
+            "frame_rect": [
+              128,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 4,
+            "source_box": [
+              570,
+              21,
+              691,
+              175
+            ],
+            "inset": 8,
+            "flipped_x": false,
+            "seam": 16.2,
+            "luminance": 46.0,
+            "frame_ratio": 0.956,
+            "mean_rgb": [
+              57.0,
+              41.5,
+              40.1
+            ]
+          },
+          {
+            "index": 5,
+            "kind": "path",
+            "frame_rect": [
+              160,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 17,
+            "source_box": [
+              838,
+              200,
+              968,
+              313
+            ],
+            "inset": 4,
+            "flipped_x": false,
+            "seam": 2.2,
+            "luminance": 43.6,
+            "frame_ratio": 1.027,
+            "mean_rgb": [
+              53.1,
+              39.8,
+              38.5
+            ]
+          },
+          {
+            "index": 6,
+            "kind": "path",
+            "frame_rect": [
+              192,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 5,
+            "source_box": [
+              715,
+              29,
+              821,
+              167
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 5.5,
+            "luminance": 53.0,
+            "frame_ratio": 0.999,
+            "mean_rgb": [
+              67.6,
+              47.4,
+              43.6
+            ]
+          },
+          {
+            "index": 7,
+            "kind": "path",
+            "frame_rect": [
+              224,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/burning_village_reference_atlas.png",
+            "source_cell": 6,
+            "source_box": [
+              845,
+              21,
+              966,
+              175
+            ],
+            "inset": 8,
+            "flipped_x": false,
+            "seam": 8.7,
+            "luminance": 59.0,
+            "frame_ratio": 1.003,
+            "mean_rgb": [
+              77.4,
+              52.3,
+              45.5
+            ]
+          }
+        ]
+      },
+      "drowned_temple": {
+        "atlas": "regions/drowned_temple_tiles_v2.png",
+        "size": [
+          256,
+          32
+        ],
+        "grid": {
+          "columns": 8,
+          "rows": 1,
+          "cell": [
+            32,
+            32
+          ]
+        },
+        "layout": "indices 0-3 ground, indices 4-7 path",
+        "alpha": "none (all cells are fully opaque)",
+        "fallback": "regions/drowned_temple_tiles.png (older procedural sheet)",
+        "source": {
+          "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/drowned_temple_reference_atlas.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "bands_used": {
+            "0": "ground cells",
+            "1": "path cells"
+          },
+          "crop": "measured content box, inset to drop the painted frame, area-averaged to 32x32"
+        },
+        "tiles": [
+          {
+            "index": 0,
+            "kind": "ground",
+            "frame_rect": [
+              0,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 11,
+            "source_box": [
+              32,
+              174,
+              119,
+              259
+            ],
+            "inset": 20,
+            "flipped_x": false,
+            "seam": 3.9,
+            "luminance": 31.3,
+            "frame_ratio": 1.0,
+            "mean_rgb": [
+              0.5,
+              43.0,
+              51.9
+            ]
+          },
+          {
+            "index": 1,
+            "kind": "ground",
+            "frame_rect": [
+              32,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 12,
+            "source_box": [
+              166,
+              174,
+              262,
+              259
+            ],
+            "inset": 20,
+            "flipped_x": false,
+            "seam": 4.2,
+            "luminance": 52.9,
+            "frame_ratio": 0.952,
+            "mean_rgb": [
+              5.0,
+              71.9,
+              80.3
+            ]
+          },
+          {
+            "index": 2,
+            "kind": "ground",
+            "frame_rect": [
+              64,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 19,
+            "source_box": [
+              1129,
+              166,
+              1239,
+              267
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 3.3,
+            "luminance": 44.8,
+            "frame_ratio": 0.958,
+            "mean_rgb": [
+              9.5,
+              58.8,
+              65.1
+            ]
+          },
+          {
+            "index": 3,
+            "kind": "ground",
+            "frame_rect": [
+              96,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 20,
+            "source_box": [
+              1282,
+              182,
+              1360,
+              251
+            ],
+            "inset": 28,
+            "flipped_x": false,
+            "seam": 4.4,
+            "luminance": 23.7,
+            "frame_ratio": 1.176,
+            "mean_rgb": [
+              2.1,
+              32.0,
+              38.0
+            ]
+          },
+          {
+            "index": 4,
+            "kind": "path",
+            "frame_rect": [
+              128,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 2,
+            "source_box": [
+              307,
+              34,
+              405,
+              124
+            ],
+            "inset": 20,
+            "flipped_x": false,
+            "seam": 5.4,
+            "luminance": 63.6,
+            "frame_ratio": 0.933,
+            "mean_rgb": [
+              35.6,
+              76.1,
+              72.5
+            ]
+          },
+          {
+            "index": 5,
+            "kind": "path",
+            "frame_rect": [
+              160,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 4,
+            "source_box": [
+              587,
+              38,
+              677,
+              120
+            ],
+            "inset": 24,
+            "flipped_x": false,
+            "seam": 11.7,
+            "luminance": 72.2,
+            "frame_ratio": 0.982,
+            "mean_rgb": [
+              43.6,
+              84.8,
+              82.4
+            ]
+          },
+          {
+            "index": 6,
+            "kind": "path",
+            "frame_rect": [
+              192,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 6,
+            "source_box": [
+              863,
+              38,
+              953,
+              120
+            ],
+            "inset": 24,
+            "flipped_x": false,
+            "seam": 2.2,
+            "luminance": 49.7,
+            "frame_ratio": 0.974,
+            "mean_rgb": [
+              25.8,
+              58.8,
+              65.3
+            ]
+          },
+          {
+            "index": 7,
+            "kind": "path",
+            "frame_rect": [
+              224,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/drowned_temple_reference_atlas.png",
+            "source_cell": 9,
+            "source_box": [
+              1258,
+              14,
+              1388,
+              144
+            ],
+            "inset": 0,
+            "flipped_x": false,
+            "seam": 0.9,
+            "luminance": 38.0,
+            "frame_ratio": 0.947,
+            "mean_rgb": [
+              19.5,
+              44.6,
+              52.2
+            ]
+          }
+        ]
+      },
+      "kurogane_castle": {
+        "atlas": "regions/kurogane_castle_tiles_v2.png",
+        "size": [
+          256,
+          32
+        ],
+        "grid": {
+          "columns": 8,
+          "rows": 1,
+          "cell": [
+            32,
+            32
+          ]
+        },
+        "layout": "indices 0-3 ground, indices 4-7 path",
+        "alpha": "none (all cells are fully opaque)",
+        "fallback": "regions/kurogane_castle_tiles.png (older procedural sheet)",
+        "source": {
+          "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/kurogane_castle_reference_atlas.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "bands_used": {
+            "0": "ground cells",
+            "1": "path cells"
+          },
+          "crop": "measured content box, inset to drop the painted frame, area-averaged to 32x32"
+        },
+        "tiles": [
+          {
+            "index": 0,
+            "kind": "ground",
+            "frame_rect": [
+              0,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 0,
+            "source_box": [
+              29,
+              27,
+              123,
+              121
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 2.3,
+            "luminance": 30.4,
+            "frame_ratio": 0.993,
+            "mean_rgb": [
+              31.9,
+              28.3,
+              37.2
+            ]
+          },
+          {
+            "index": 1,
+            "kind": "ground",
+            "frame_rect": [
+              32,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 1,
+            "source_box": [
+              163,
+              23,
+              264,
+              125
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 3.4,
+            "luminance": 39.2,
+            "frame_ratio": 0.986,
+            "mean_rgb": [
+              45.9,
+              35.2,
+              42.4
+            ]
+          },
+          {
+            "index": 2,
+            "kind": "ground",
+            "frame_rect": [
+              64,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 2,
+            "source_box": [
+              291,
+              15,
+              407,
+              132
+            ],
+            "inset": 4,
+            "flipped_x": false,
+            "seam": 1.5,
+            "luminance": 24.0,
+            "frame_ratio": 0.973,
+            "mean_rgb": [
+              25.3,
+              22.5,
+              28.5
+            ]
+          },
+          {
+            "index": 3,
+            "kind": "ground",
+            "frame_rect": [
+              96,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 9,
+            "source_box": [
+              1285,
+              38,
+              1354,
+              109
+            ],
+            "inset": 28,
+            "flipped_x": false,
+            "seam": 1.3,
+            "luminance": 33.7,
+            "frame_ratio": 1.04,
+            "mean_rgb": [
+              32.9,
+              32.5,
+              41.7
+            ]
+          },
+          {
+            "index": 4,
+            "kind": "path",
+            "frame_rect": [
+              128,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 6,
+            "source_box": [
+              860,
+              34,
+              943,
+              114
+            ],
+            "inset": 24,
+            "flipped_x": false,
+            "seam": 10.7,
+            "luminance": 56.1,
+            "frame_ratio": 1.045,
+            "mean_rgb": [
+              57.9,
+              54.1,
+              61.5
+            ]
+          },
+          {
+            "index": 5,
+            "kind": "path",
+            "frame_rect": [
+              160,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 10,
+            "source_box": [
+              1422,
+              38,
+              1494,
+              109
+            ],
+            "inset": 28,
+            "flipped_x": false,
+            "seam": 1.5,
+            "luminance": 58.3,
+            "frame_ratio": 1.018,
+            "mean_rgb": [
+              63.9,
+              54.8,
+              61.2
+            ]
+          },
+          {
+            "index": 6,
+            "kind": "path",
+            "frame_rect": [
+              192,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 15,
+            "source_box": [
+              573,
+              161,
+              678,
+              260
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 4.7,
+            "luminance": 54.4,
+            "frame_ratio": 0.968,
+            "mean_rgb": [
+              60.5,
+              50.2,
+              60.2
+            ]
+          },
+          {
+            "index": 7,
+            "kind": "path",
+            "frame_rect": [
+              224,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/kurogane_castle_reference_atlas.png",
+            "source_cell": 16,
+            "source_box": [
+              725,
+              177,
+              804,
+              244
+            ],
+            "inset": 28,
+            "flipped_x": false,
+            "seam": 1.2,
+            "luminance": 56.9,
+            "frame_ratio": 1.077,
+            "mean_rgb": [
+              60.7,
+              53.9,
+              62.8
+            ]
+          }
+        ]
+      },
+      "realm_between_worlds": {
+        "atlas": "regions/realm_between_worlds_tiles_v2.png",
+        "size": [
+          256,
+          32
+        ],
+        "grid": {
+          "columns": 8,
+          "rows": 1,
+          "cell": [
+            32,
+            32
+          ]
+        },
+        "layout": "indices 0-3 ground, indices 4-7 path",
+        "alpha": "none (all cells are fully opaque)",
+        "fallback": "regions/realm_between_worlds_tiles.png (older procedural sheet)",
+        "source": {
+          "file": "ONIKAGE_32px_GameReady_Starter_Assets/reference_art/realm_between_worlds_reference_atlas.png",
+          "size": [
+            1536,
+            1024
+          ],
+          "bands_used": {
+            "0": "ground cells",
+            "1": "path cells"
+          },
+          "crop": "measured content box, inset to drop the painted frame, area-averaged to 32x32"
+        },
+        "tiles": [
+          {
+            "index": 0,
+            "kind": "ground",
+            "frame_rect": [
+              0,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 0,
+            "source_box": [
+              20,
+              20,
+              131,
+              134
+            ],
+            "inset": 8,
+            "flipped_x": false,
+            "seam": 3.5,
+            "luminance": 15.0,
+            "frame_ratio": 1.022,
+            "mean_rgb": [
+              23.3,
+              3.4,
+              53.4
+            ]
+          },
+          {
+            "index": 1,
+            "kind": "ground",
+            "frame_rect": [
+              32,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 0,
+            "source_box": [
+              20,
+              20,
+              131,
+              134
+            ],
+            "inset": 8,
+            "flipped_x": true,
+            "seam": 3.5,
+            "luminance": 15.0,
+            "frame_ratio": 1.022,
+            "mean_rgb": [
+              23.3,
+              3.4,
+              53.4
+            ]
+          },
+          {
+            "index": 2,
+            "kind": "ground",
+            "frame_rect": [
+              64,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 3,
+            "source_box": [
+              439,
+              28,
+              545,
+              126
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 7.0,
+            "luminance": 28.3,
+            "frame_ratio": 1.012,
+            "mean_rgb": [
+              31.3,
+              21.4,
+              55.8
+            ]
+          },
+          {
+            "index": 3,
+            "kind": "ground",
+            "frame_rect": [
+              96,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 3,
+            "source_box": [
+              439,
+              28,
+              545,
+              126
+            ],
+            "inset": 16,
+            "flipped_x": true,
+            "seam": 7.0,
+            "luminance": 28.3,
+            "frame_ratio": 1.012,
+            "mean_rgb": [
+              31.3,
+              21.4,
+              55.8
+            ]
+          },
+          {
+            "index": 4,
+            "kind": "path",
+            "frame_rect": [
+              128,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 4,
+            "source_box": [
+              577,
+              28,
+              683,
+              126
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 4.7,
+            "luminance": 50.9,
+            "frame_ratio": 0.93,
+            "mean_rgb": [
+              56.4,
+              40.9,
+              87.6
+            ]
+          },
+          {
+            "index": 5,
+            "kind": "path",
+            "frame_rect": [
+              160,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 6,
+            "source_box": [
+              852,
+              24,
+              955,
+              130
+            ],
+            "inset": 12,
+            "flipped_x": false,
+            "seam": 1.7,
+            "luminance": 46.8,
+            "frame_ratio": 0.966,
+            "mean_rgb": [
+              54.1,
+              36.3,
+              81.4
+            ]
+          },
+          {
+            "index": 6,
+            "kind": "path",
+            "frame_rect": [
+              192,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 8,
+            "source_box": [
+              1133,
+              28,
+              1231,
+              126
+            ],
+            "inset": 16,
+            "flipped_x": false,
+            "seam": 0.8,
+            "luminance": 55.5,
+            "frame_ratio": 0.936,
+            "mean_rgb": [
+              61.7,
+              46.2,
+              87.2
+            ]
+          },
+          {
+            "index": 7,
+            "kind": "path",
+            "frame_rect": [
+              224,
+              0,
+              32,
+              32
+            ],
+            "source_sheet": "reference_art/realm_between_worlds_reference_atlas.png",
+            "source_cell": 9,
+            "source_box": [
+              1266,
+              20,
+              1376,
+              134
+            ],
+            "inset": 8,
+            "flipped_x": false,
+            "seam": 1.2,
+            "luminance": 40.3,
+            "frame_ratio": 1.111,
+            "mean_rgb": [
+              42.5,
+              32.3,
+              75.6
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

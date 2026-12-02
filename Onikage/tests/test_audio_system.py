@@ -409,6 +409,13 @@ class VolumeAndSettingsTests(AudioTestCase):
         self.assertEqual(AudioSettings.from_dict({"music": 7, "ambience": -3, "sfx": "loud", "muted": 1}),
                          AudioSettings(1.0, 0.0, DEFAULT_AUDIO_SETTINGS.sfx, True))
 
+    def test_replaced_changes_only_the_named_fields(self):
+        base = AudioSettings(music=0.2, ambience=0.3, sfx=0.4, muted=False)
+        self.assertEqual(base.replaced(), base)
+        self.assertEqual(base.replaced(sfx=0.9), AudioSettings(0.2, 0.3, 0.9, False))
+        self.assertEqual(base.replaced(muted=True), AudioSettings(0.2, 0.3, 0.4, True))
+        self.assertEqual(base.replaced(music=2.0), AudioSettings(1.0, 0.3, 0.4, False))
+
     def test_restore_defaults(self):
         self.audio.apply_settings(AudioSettings(0.1, 0.1, 0.1, True))
         self.assertEqual(self.audio.reset_settings(), DEFAULT_AUDIO_SETTINGS)
@@ -480,6 +487,28 @@ class SettingsMenuTests(AudioTestCase):
         self.assertEqual(game.audio.settings, DEFAULT_AUDIO_SETTINGS)
         send(pygame.MOUSEBUTTONDOWN, game.menu.settings_back_button.center, button=1)
         self.assertEqual(game.state_manager.current_state, GameState.MENU)
+
+    def test_each_audio_row_keeps_the_other_channels(self):
+        """Lowering one slider must not snap the untouched channels back to defaults."""
+        game = self.make_game()
+        game.state_manager.transition_to(GameState.SETTINGS)
+        game.audio.apply_settings(AudioSettings(music=0.24, ambience=0.4, sfx=0.1, muted=False))
+
+        track = game.menu.settings_slider_rect("sfx")
+        game._dragging_slider = "sfx"
+        game._set_audio_level("sfx", (track.centerx, track.centery))
+        self.assertEqual(game.audio.settings, AudioSettings(0.24, 0.4, 0.5, False))
+
+        game.menu.settings_selection = game.menu.SETTINGS_ROWS.index("music")
+        game._step_audio_setting("music", 1)
+        self.assertEqual(game.audio.settings, AudioSettings(0.34, 0.4, 0.5, False))
+
+        game._step_audio_setting("muted", 1)
+        self.assertEqual(game.audio.settings, AudioSettings(0.34, 0.4, 0.5, True))
+        self.assertEqual(self.store.load(), game.audio.settings)
+
+        game._step_audio_setting("restore", 1)
+        self.assertEqual(game.audio.settings, DEFAULT_AUDIO_SETTINGS)
 
     def test_settings_panel_renders_for_extreme_values(self):
         menu = MainMenu()

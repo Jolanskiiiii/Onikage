@@ -12,6 +12,10 @@ class CedarForestWorld(VillageWorld):
     REGION_ID = "cedar_forest"
     ENTRY_POINT = (150, 580)
     RETURN_GATE = pygame.Rect(58, 548, 54, 80)
+    RETURN_GATE_PROP = "cedar_forest_torii_v2.png"
+    # The cedar trail leaves from the map's middle band, not its far edge.
+    TRAVEL_GATE = pygame.Rect(1600, 505, 192, 240)
+    PASS_GATE_ANCHOR = (1696, 700)
 
     def __init__(self) -> None:
         super().__init__()

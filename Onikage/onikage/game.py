@@ -14,6 +14,7 @@ from onikage.campaign import CampaignProgress, LORE_FRAGMENTS
 from onikage.dialogue import DialogueSystem
 from onikage.enemy import Enemy
 from onikage.enemy_ai import ALERT_SOUND_AWAKENING, ALERT_SOUND_WARNING, PerceptionContext
+from onikage.npc_dialogue import conversation_for
 from onikage.main_menu import MainMenu
 from onikage.masks import (
     SHRINE_PROGRESS,
@@ -226,12 +227,12 @@ class Game:
 
     def _set_audio_level(self, key: str, pos: tuple[int, int]) -> None:
         value = self.menu.settings_slider_value(key, pos)
-        self.audio.apply_settings(self.audio.settings.normalized(**{key: value}))
+        self.audio.apply_settings(self.audio.settings.replaced(**{key: value}))
 
     def _step_audio_setting(self, key: str, direction: int) -> None:
         if key == "muted":
             muted = not self.audio.settings.muted
-            self.audio.apply_settings(self.audio.settings.normalized(muted=muted))
+            self.audio.apply_settings(self.audio.settings.replaced(muted=muted))
             return
         if key == "restore":
             if direction > 0:
@@ -239,7 +240,7 @@ class Game:
             return
         current = getattr(self.audio.settings, key)
         stepped = round(max(0.0, min(1.0, current + direction * 0.1)), 2)
-        self.audio.apply_settings(self.audio.settings.normalized(**{key: stepped}))
+        self.audio.apply_settings(self.audio.settings.replaced(**{key: stepped}))
 
     def _handle_events(self) -> None:
         for event in pygame.event.get():
@@ -379,24 +380,31 @@ class Game:
             elif state == GameState.DIALOGUE:
                 if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     self.dialogue.active = False
-                    self.state_manager.transition_to(GameState.EXPLORATION)
+                    self._finish_conversation()
                 elif event.type == pygame.KEYDOWN and event.key in (
                     pygame.K_RETURN,
                     pygame.K_SPACE,
                     pygame.K_e,
                 ):
                     if not self.dialogue.advance():
-                        speaker = self.dialogue.speaker
-                        self._record_quest_event("talk", speaker)
-                        ready = self.quest_log.ready_for(speaker)
-                        available = self.quest_log.available_for(speaker)
-                        if ready or available:
-                            for quest in (*ready, *available):
-                                self.quest_log.discover(quest.quest_id)
-                            self.pending_quest_id = (ready or available)[0].quest_id
-                            self.state_manager.transition_to(GameState.QUEST_OFFER)
-                        else:
-                            self.state_manager.transition_to(GameState.EXPLORATION)
+                        self._finish_conversation()
+
+    def _finish_conversation(self) -> None:
+        """Close a talk, crediting it and offering whatever the talk just unlocked."""
+        speaker = self.dialogue.speaker
+        if not speaker:
+            self.state_manager.transition_to(GameState.EXPLORATION)
+            return
+        self._record_quest_event("talk", speaker)
+        ready = self.quest_log.ready_for(speaker)
+        available = self.quest_log.available_for(speaker)
+        if ready or available:
+            for quest in (*ready, *available):
+                self.quest_log.discover(quest.quest_id)
+            self.pending_quest_id = (ready or available)[0].quest_id
+            self.state_manager.transition_to(GameState.QUEST_OFFER)
+        else:
+            self.state_manager.transition_to(GameState.EXPLORATION)
 
     def _open_final_choice(self) -> bool:
         if (
@@ -1354,7 +1362,7 @@ class Game:
             return
         if target.kind == "villager":
             villager = target.payload
-            self.dialogue.start(villager.name, villager.lines)
+            self.dialogue.start(villager.name, conversation_for(villager, self.quest_log))
             self.state_manager.transition_to(GameState.DIALOGUE)
             return
 
@@ -1455,7 +1463,7 @@ class Game:
                     "The Five Masks await your final choice.",
                 )
 
-        gate = pygame.Rect(1600, 505, 192, 240)
+        gate = self.world.TRAVEL_GATE
         footprint = self.player.rect.inflate(42, 34)
         route = None
         if type(self.world) is VillageWorld:
@@ -1544,41 +1552,48 @@ class Game:
         return InteractionTarget(kind, "E", labels[kind], anchor, payload, message)
 
     def _return_travel_option(self) -> TravelOption | None:
+        # Each landing sits just inside the onward arch of the chapter being returned to,
+        # so walking back never drops the player in the middle of nowhere.
         routes = (
             (
                 RealmBetweenWorlds,
                 KuroganeCastleWorld,
                 "kurogane_castle",
                 "You returned to Fallen Kurogane Castle.",
+                (1640, 580),
             ),
             (
                 KuroganeCastleWorld,
                 CedarForestWorld,
                 "cedar_forest",
                 "You returned to the Whispering Cedar Forest.",
+                (1640, 580),
             ),
             (
                 CedarForestWorld,
                 DrownedTempleWorld,
                 "drowned_temple",
                 "You returned to the Drowned Temple.",
+                (1640, 580),
             ),
             (
                 DrownedTempleWorld,
                 BurningVillageWorld,
                 "burning_village",
                 "You returned to the Burning Village.",
+                (1640, 580),
             ),
             (
                 BurningVillageWorld,
                 VillageWorld,
                 "kagehama_village",
                 "You returned to Kagehama Village.",
+                (2472, 620),
             ),
         )
-        for current_type, world_type, region_id, notice in routes:
+        for current_type, world_type, region_id, notice, landing in routes:
             if isinstance(self.world, current_type):
-                return TravelOption(world_type, region_id, (1640, 580), notice, 3.0)
+                return TravelOption(world_type, region_id, landing, notice, 3.0)
         return None
 
     def _travel(self, option: TravelOption) -> None:

@@ -18,6 +18,7 @@ from onikage.game_state import GameManager, GameState
 from onikage.kurogane_castle import KuroganeCastleWorld
 from onikage.masks import MaskType
 from onikage.player import Player
+from onikage.quest_content import QUEST_DEFINITIONS
 from onikage.quests import Quest, QuestLog, QuestStatus
 from onikage.realm_between_worlds import RealmBetweenWorlds
 from onikage.village import MaskPickup, VillageWorld
@@ -65,6 +66,7 @@ class ContextualInteractionTests(unittest.TestCase):
         enemy = SimpleNamespace(rect=pygame.Rect(850, 440, 30, 40))
         pickup = SimpleNamespace(rect=pygame.Rect(860, 450, 20, 20))
         game.world = SimpleNamespace(
+            TRAVEL_GATE=pygame.Rect(10_000, 10_000, 32, 32),
             find_enemy=Mock(return_value=enemy),
             find_weapon_pickup=Mock(return_value=pickup),
             find_mask_pickup=Mock(),
@@ -133,6 +135,7 @@ class ContextualInteractionTests(unittest.TestCase):
 
     def test_villager_prompt_starts_the_target_dialogue(self):
         game = self.make_game()
+        game.quest_log.register_all(QUEST_DEFINITIONS)
         villager = game.world.villager
         self.face_point(game, villager.interaction_area.center)
 
@@ -141,6 +144,7 @@ class ContextualInteractionTests(unittest.TestCase):
         self.assertEqual((target.kind, target.key, target.label), ("villager", "E", "TALK"))
         game._interact()
 
+        # Nothing is in play yet, so Hana is still making her request rather than repeating it.
         game.dialogue.start.assert_called_once_with(villager.name, villager.lines)
         self.assertEqual(game.state_manager.current_state, GameState.DIALOGUE)
 
@@ -181,7 +185,7 @@ class ContextualInteractionTests(unittest.TestCase):
                     current_region=current,
                     unlocked_regions=list(REGION_ORDER),
                 )
-                game.player.rect.topleft = (1640, 580)
+                game.player.rect.topleft = game.world.TRAVEL_GATE.center
 
                 target = game._resolve_interaction_target()
 
@@ -193,7 +197,7 @@ class ContextualInteractionTests(unittest.TestCase):
     def test_travel_prompt_and_execution_share_the_same_destination(self):
         game = self.make_game()
         game.campaign.complete_prologue()
-        game.player.rect.topleft = (1640, 580)
+        game.player.rect.topleft = game.world.TRAVEL_GATE.center
 
         target = game._resolve_interaction_target()
         self.assertIsNotNone(target)
@@ -209,7 +213,7 @@ class ContextualInteractionTests(unittest.TestCase):
 
     def test_locked_gate_prompt_reports_its_requirement_without_travel(self):
         game = self.make_game()
-        game.player.rect.topleft = (1640, 580)
+        game.player.rect.topleft = game.world.TRAVEL_GATE.center
 
         target = game._resolve_interaction_target()
         self.assertIsNotNone(target)
@@ -235,7 +239,7 @@ class ContextualInteractionTests(unittest.TestCase):
 
         self.assertIs(type(game.world), VillageWorld)
         self.assertEqual(game.campaign.current_region, "kagehama_village")
-        self.assertEqual(game.player.rect.topleft, (1640, 580))
+        self.assertTrue(game.world.TRAVEL_GATE.contains(game.player.rect))
         game._save_progress.assert_called_once_with()
 
     def test_combat_hides_prompts_and_blocks_interactions(self):

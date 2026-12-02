@@ -12,6 +12,10 @@ class RealmBetweenWorlds(VillageWorld):
     REGION_ID = "realm_between_worlds"
     ENTRY_POINT = (150, 580)
     RETURN_GATE = pygame.Rect(58, 548, 54, 80)
+    RETURN_GATE_PROP = "realm_between_worlds_torii_v2.png"
+    # The rift road ends before the far edge; the arch sits at that leave.
+    TRAVEL_GATE = pygame.Rect(1600, 505, 192, 240)
+    PASS_GATE_ANCHOR = (1696, 700)
 
     def __init__(self) -> None:
         super().__init__()
@@ -39,7 +43,7 @@ class RealmBetweenWorlds(VillageWorld):
             pygame.Rect(1280, 820, 260, 90),
         ]
         self.decorations = [(430, 490, "shrine"), (720, 720, "shrine"),
-                            (950, 470, "barrel"), (1370, 700, "shrine"),
+                            (950, 414, "barrel"), (1370, 700, "shrine"),
                             (1510, 490, "barrel")]
         self.trees = []
         self._refresh_scenery_obstacles()

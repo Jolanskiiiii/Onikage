@@ -1,0 +1,2152 @@
+{
+  "asset_count": 126,
+  "assets": {
+    "burning_village_banner_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "singed shrine banner",
+      "role": "prop",
+      "size": [
+        73,
+        132
+      ],
+      "source_box": [
+        613,
+        486,
+        686,
+        618
+      ],
+      "source_index": 21,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_beams_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "collapsed roof beams",
+      "role": "prop",
+      "size": [
+        164,
+        98
+      ],
+      "source_box": [
+        1053,
+        350,
+        1217,
+        448
+      ],
+      "source_index": 11,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_bonfire_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "temple bonfire",
+      "role": "landmark",
+      "size": [
+        235,
+        165
+      ],
+      "source_box": [
+        586,
+        669,
+        821,
+        834
+      ],
+      "source_index": 34,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_brazier_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        68,
+        75
+      ],
+      "source_box": [
+        1035,
+        502,
+        1103,
+        577
+      ],
+      "source_index": 26,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_fence_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        171,
+        57
+      ],
+      "source_box": [
+        23,
+        519,
+        194,
+        576
+      ],
+      "source_index": 16,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_fence_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        78,
+        57
+      ],
+      "source_box": [
+        231,
+        528,
+        309,
+        585
+      ],
+      "source_index": 17,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_house_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "roof alight, frame intact",
+      "role": "house",
+      "size": [
+        295,
+        233
+      ],
+      "source_box": [
+        23,
+        616,
+        318,
+        849
+      ],
+      "source_index": 29,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_house_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "partly collapsed",
+      "role": "house",
+      "size": [
+        241,
+        197
+      ],
+      "source_box": [
+        336,
+        648,
+        577,
+        845
+      ],
+      "source_index": 30,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_house_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "burnt-out shell",
+      "role": "house",
+      "size": [
+        202,
+        207
+      ],
+      "source_box": [
+        835,
+        632,
+        1037,
+        839
+      ],
+      "source_index": 31,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_house_v2d.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "shop with shrine banner",
+      "role": "house",
+      "size": [
+        250,
+        197
+      ],
+      "source_box": [
+        1047,
+        642,
+        1297,
+        839
+      ],
+      "source_index": 32,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "lamp post",
+      "role": "lantern",
+      "size": [
+        67,
+        118
+      ],
+      "source_box": [
+        834,
+        493,
+        901,
+        611
+      ],
+      "source_index": 23,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_rocks_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "rock",
+      "size": [
+        112,
+        103
+      ],
+      "source_box": [
+        579,
+        345,
+        691,
+        448
+      ],
+      "source_index": 8,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_smoke_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "smoke column over embers",
+      "role": "prop",
+      "size": [
+        102,
+        138
+      ],
+      "source_box": [
+        1139,
+        465,
+        1241,
+        603
+      ],
+      "source_index": 15,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_stump_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        84,
+        57
+      ],
+      "source_box": [
+        455,
+        387,
+        539,
+        444
+      ],
+      "source_index": 13,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_torii_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "burning torii",
+      "role": "landmark",
+      "size": [
+        211,
+        195
+      ],
+      "source_box": [
+        1311,
+        641,
+        1522,
+        836
+      ],
+      "source_index": 33,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_tree_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "leafless, scorched",
+      "role": "tree",
+      "size": [
+        120,
+        144
+      ],
+      "source_box": [
+        23,
+        333,
+        143,
+        477
+      ],
+      "source_index": 5,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_tree_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "leafless, scorched",
+      "role": "tree",
+      "size": [
+        116,
+        142
+      ],
+      "source_box": [
+        167,
+        333,
+        283,
+        475
+      ],
+      "source_index": 6,
+      "source_sheet": "burning_village_props.png"
+    },
+    "burning_village_tree_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "still burning",
+      "role": "tree",
+      "size": [
+        128,
+        143
+      ],
+      "source_box": [
+        292,
+        339,
+        420,
+        482
+      ],
+      "source_index": 7,
+      "source_sheet": "burning_village_props.png"
+    },
+    "cedar_forest_bamboo_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "bamboo clump",
+      "role": "flora",
+      "size": [
+        118,
+        188
+      ],
+      "source_box": [
+        1404,
+        415,
+        1522,
+        603
+      ],
+      "source_index": 21,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_banner_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "shrine banner",
+      "role": "prop",
+      "size": [
+        51,
+        159
+      ],
+      "source_box": [
+        418,
+        646,
+        469,
+        805
+      ],
+      "source_index": 42,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_berry_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "berry bush",
+      "role": "flora",
+      "size": [
+        94,
+        73
+      ],
+      "source_box": [
+        1002,
+        447,
+        1096,
+        520
+      ],
+      "source_index": 27,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_bridge_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "arched plank bridge",
+      "role": "landmark",
+      "size": [
+        212,
+        129
+      ],
+      "source_box": [
+        1092,
+        723,
+        1304,
+        852
+      ],
+      "source_index": 53,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_bush_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "flora",
+      "size": [
+        101,
+        71
+      ],
+      "source_box": [
+        773,
+        454,
+        874,
+        525
+      ],
+      "source_index": 25,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_cedar_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "tiered cedar",
+      "role": "tree",
+      "size": [
+        150,
+        234
+      ],
+      "source_box": [
+        9,
+        421,
+        159,
+        655
+      ],
+      "source_index": 22,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_fence_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "bamboo rail",
+      "role": "fence",
+      "size": [
+        184,
+        72
+      ],
+      "source_box": [
+        352,
+        822,
+        536,
+        894
+      ],
+      "source_index": 56,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_fence_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "broken bamboo rail",
+      "role": "fence",
+      "size": [
+        101,
+        54
+      ],
+      "source_box": [
+        1072,
+        653,
+        1173,
+        707
+      ],
+      "source_index": 45,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_fern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "flora",
+      "size": [
+        103,
+        57
+      ],
+      "source_box": [
+        219,
+        829,
+        322,
+        886
+      ],
+      "source_index": 55,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_gravestone_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        74,
+        114
+      ],
+      "source_box": [
+        918,
+        676,
+        992,
+        790
+      ],
+      "source_index": 51,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_grove_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "four trees sharing one ground line",
+      "role": "composite",
+      "size": [
+        442,
+        214
+      ],
+      "source_box": [
+        153,
+        420,
+        595,
+        634
+      ],
+      "source_index": 23,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_jizo_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "statue",
+      "size": [
+        88,
+        123
+      ],
+      "source_box": [
+        818,
+        673,
+        906,
+        796
+      ],
+      "source_index": 50,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "mossy stone lantern",
+      "role": "lantern",
+      "size": [
+        79,
+        162
+      ],
+      "source_box": [
+        120,
+        650,
+        199,
+        812
+      ],
+      "source_index": 39,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_lantern_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "hanging lamp post",
+      "role": "lantern",
+      "size": [
+        82,
+        166
+      ],
+      "source_box": [
+        299,
+        645,
+        381,
+        811
+      ],
+      "source_index": 41,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_logs_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "cut timber pile",
+      "role": "prop",
+      "size": [
+        147,
+        68
+      ],
+      "source_box": [
+        1169,
+        539,
+        1316,
+        607
+      ],
+      "source_index": 32,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_maple_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "red maple",
+      "role": "tree",
+      "size": [
+        154,
+        146
+      ],
+      "source_box": [
+        599,
+        423,
+        753,
+        569
+      ],
+      "source_index": 24,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_rocks_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "mossy boulders",
+      "role": "rock",
+      "size": [
+        133,
+        91
+      ],
+      "source_box": [
+        899,
+        538,
+        1032,
+        629
+      ],
+      "source_index": 31,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_shrine_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "roofed forest shrine",
+      "role": "landmark",
+      "size": [
+        131,
+        151
+      ],
+      "source_box": [
+        669,
+        650,
+        800,
+        801
+      ],
+      "source_index": 44,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_stump_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        96,
+        72
+      ],
+      "source_box": [
+        1052,
+        543,
+        1148,
+        615
+      ],
+      "source_index": 37,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "cedar_forest_torii_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "mossy torii",
+      "role": "landmark",
+      "size": [
+        226,
+        202
+      ],
+      "source_box": [
+        1302,
+        624,
+        1528,
+        826
+      ],
+      "source_index": 47,
+      "source_sheet": "cedar_forest_props.png"
+    },
+    "drowned_temple_arch_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "barred arch ruin",
+      "role": "prop",
+      "size": [
+        174,
+        115
+      ],
+      "source_box": [
+        186,
+        295,
+        360,
+        410
+      ],
+      "source_index": 14,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_bell_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "bell frame",
+      "role": "landmark",
+      "size": [
+        120,
+        148
+      ],
+      "source_box": [
+        433,
+        525,
+        553,
+        673
+      ],
+      "source_index": 40,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_buddha_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "seated buddha",
+      "role": "statue",
+      "size": [
+        94,
+        148
+      ],
+      "source_box": [
+        883,
+        521,
+        977,
+        669
+      ],
+      "source_index": 44,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_coral_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "green coral",
+      "role": "flora",
+      "size": [
+        112,
+        86
+      ],
+      "source_box": [
+        22,
+        428,
+        134,
+        514
+      ],
+      "source_index": 25,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_coral_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "blue coral",
+      "role": "flora",
+      "size": [
+        82,
+        83
+      ],
+      "source_box": [
+        157,
+        423,
+        239,
+        506
+      ],
+      "source_index": 26,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_coral_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "red coral",
+      "role": "flora",
+      "size": [
+        61,
+        63
+      ],
+      "source_box": [
+        260,
+        443,
+        321,
+        506
+      ],
+      "source_index": 27,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_fox_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "guardian fox",
+      "role": "statue",
+      "size": [
+        69,
+        142
+      ],
+      "source_box": [
+        722,
+        528,
+        791,
+        670
+      ],
+      "source_index": 42,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_fox_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "guardian fox",
+      "role": "statue",
+      "size": [
+        66,
+        141
+      ],
+      "source_box": [
+        800,
+        528,
+        866,
+        669
+      ],
+      "source_index": 43,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_house_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "flooded dwelling",
+      "role": "house",
+      "size": [
+        309,
+        314
+      ],
+      "source_box": [
+        849,
+        687,
+        1158,
+        1001
+      ],
+      "source_index": 50,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "drowned lantern",
+      "role": "lantern",
+      "size": [
+        54,
+        128
+      ],
+      "source_box": [
+        351,
+        533,
+        405,
+        661
+      ],
+      "source_index": 39,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_pagoda_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone pagoda",
+      "role": "prop",
+      "size": [
+        49,
+        106
+      ],
+      "source_box": [
+        1041,
+        524,
+        1090,
+        630
+      ],
+      "source_index": 45,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_pillar_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "fluted column",
+      "role": "prop",
+      "size": [
+        43,
+        117
+      ],
+      "source_box": [
+        635,
+        293,
+        678,
+        410
+      ],
+      "source_index": 17,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_pillar_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "mossy column",
+      "role": "prop",
+      "size": [
+        47,
+        89
+      ],
+      "source_box": [
+        993,
+        424,
+        1040,
+        513
+      ],
+      "source_index": 32,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_railing_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone railing",
+      "role": "fence",
+      "size": [
+        141,
+        78
+      ],
+      "source_box": [
+        282,
+        674,
+        423,
+        752
+      ],
+      "source_index": 48,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_railing_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone railing",
+      "role": "fence",
+      "size": [
+        206,
+        72
+      ],
+      "source_box": [
+        1319,
+        694,
+        1525,
+        766
+      ],
+      "source_index": 52,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_range_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "two long ranges sharing a quay",
+      "role": "composite",
+      "size": [
+        461,
+        230
+      ],
+      "source_box": [
+        15,
+        772,
+        476,
+        1002
+      ],
+      "source_index": 53,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_shrine_gate_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "pillars, bridge and torii merged",
+      "role": "composite",
+      "size": [
+        427,
+        242
+      ],
+      "source_box": [
+        1096,
+        431,
+        1523,
+        673
+      ],
+      "source_index": 34,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_splash_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "water splash",
+      "role": "prop",
+      "size": [
+        106,
+        59
+      ],
+      "source_box": [
+        1178,
+        810,
+        1284,
+        869
+      ],
+      "source_index": 54,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_temple_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "sunken main hall",
+      "role": "landmark",
+      "size": [
+        363,
+        315
+      ],
+      "source_box": [
+        479,
+        700,
+        842,
+        1015
+      ],
+      "source_index": 49,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_well_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "temple well",
+      "role": "prop",
+      "size": [
+        129,
+        138
+      ],
+      "source_box": [
+        579,
+        535,
+        708,
+        673
+      ],
+      "source_index": 41,
+      "source_sheet": "drowned_temple_props.png"
+    },
+    "kagehama_bamboo_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "bamboo clump",
+      "role": "flora",
+      "size": [
+        90,
+        136
+      ],
+      "source_box": [
+        758,
+        446,
+        848,
+        582
+      ],
+      "source_index": 69,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_barrel_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        54,
+        66
+      ],
+      "source_box": [
+        824,
+        675,
+        878,
+        741
+      ],
+      "source_index": 102,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_crate_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        45,
+        47
+      ],
+      "source_box": [
+        870,
+        627,
+        915,
+        674
+      ],
+      "source_index": 94,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_fence_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        126,
+        54
+      ],
+      "source_box": [
+        850,
+        551,
+        976,
+        605
+      ],
+      "source_index": 78,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_fence_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "longer rail",
+      "role": "fence",
+      "size": [
+        149,
+        46
+      ],
+      "source_box": [
+        989,
+        561,
+        1138,
+        607
+      ],
+      "source_index": 79,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_flowers_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "pink flowers",
+      "role": "flora",
+      "size": [
+        66,
+        55
+      ],
+      "source_box": [
+        1029,
+        377,
+        1095,
+        432
+      ],
+      "source_index": 59,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_flowers_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "red flowers",
+      "role": "flora",
+      "size": [
+        75,
+        46
+      ],
+      "source_box": [
+        1352,
+        382,
+        1427,
+        428
+      ],
+      "source_index": 63,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_house_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "single two-storey home",
+      "role": "house",
+      "size": [
+        322,
+        205
+      ],
+      "source_box": [
+        1088,
+        770,
+        1410,
+        975
+      ],
+      "source_index": 105,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_houses_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "two homes sharing a ground shadow",
+      "role": "composite",
+      "size": [
+        434,
+        228
+      ],
+      "source_box": [
+        0,
+        748,
+        434,
+        976
+      ],
+      "source_index": 103,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_jizo_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "statue",
+      "size": [
+        57,
+        104
+      ],
+      "source_box": [
+        1098,
+        631,
+        1155,
+        735
+      ],
+      "source_index": 98,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone lantern",
+      "role": "lantern",
+      "size": [
+        77,
+        124
+      ],
+      "source_box": [
+        21,
+        611,
+        98,
+        735
+      ],
+      "source_index": 84,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_lantern_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "wooden lamp post",
+      "role": "lantern",
+      "size": [
+        59,
+        121
+      ],
+      "source_box": [
+        304,
+        613,
+        363,
+        734
+      ],
+      "source_index": 87,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_maple_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "red maple",
+      "role": "tree",
+      "size": [
+        160,
+        161
+      ],
+      "source_box": [
+        492,
+        438,
+        652,
+        599
+      ],
+      "source_index": 67,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_sakura_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "cherry in bloom",
+      "role": "tree",
+      "size": [
+        166,
+        164
+      ],
+      "source_box": [
+        322,
+        437,
+        488,
+        601
+      ],
+      "source_index": 66,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_signpost_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        74,
+        87
+      ],
+      "source_box": [
+        727,
+        658,
+        801,
+        745
+      ],
+      "source_index": 92,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_stele_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "memorial stone",
+      "role": "prop",
+      "size": [
+        65,
+        105
+      ],
+      "source_box": [
+        1165,
+        631,
+        1230,
+        736
+      ],
+      "source_index": 99,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_street_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "shop, house and shrine in one row",
+      "role": "composite",
+      "size": [
+        661,
+        219
+      ],
+      "source_box": [
+        436,
+        757,
+        1097,
+        976
+      ],
+      "source_index": 104,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_torii_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "village torii",
+      "role": "landmark",
+      "size": [
+        190,
+        134
+      ],
+      "source_box": [
+        1238,
+        611,
+        1428,
+        745
+      ],
+      "source_index": 100,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_tree_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "tree",
+      "size": [
+        160,
+        167
+      ],
+      "source_box": [
+        10,
+        437,
+        170,
+        604
+      ],
+      "source_index": 64,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_tree_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "tree",
+      "size": [
+        137,
+        159
+      ],
+      "source_box": [
+        175,
+        440,
+        312,
+        599
+      ],
+      "source_index": 65,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_watchtower_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone-based watchtower",
+      "role": "landmark",
+      "size": [
+        123,
+        232
+      ],
+      "source_box": [
+        1410,
+        743,
+        1533,
+        975
+      ],
+      "source_index": 106,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kagehama_well_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone well",
+      "role": "prop",
+      "size": [
+        87,
+        77
+      ],
+      "source_box": [
+        981,
+        659,
+        1068,
+        736
+      ],
+      "source_index": 97,
+      "source_sheet": "kagehama_props.png"
+    },
+    "kurogane_castle_banner_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "clan banner",
+      "role": "prop",
+      "size": [
+        58,
+        146
+      ],
+      "source_box": [
+        1310,
+        533,
+        1368,
+        679
+      ],
+      "source_index": 51,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_barrels_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        93,
+        63
+      ],
+      "source_box": [
+        1423,
+        456,
+        1516,
+        519
+      ],
+      "source_index": 48,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_bell_torii_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "bell torii",
+      "role": "landmark",
+      "size": [
+        142,
+        132
+      ],
+      "source_box": [
+        642,
+        547,
+        784,
+        679
+      ],
+      "source_index": 56,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_brazier_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "prop",
+      "size": [
+        56,
+        64
+      ],
+      "source_box": [
+        841,
+        444,
+        897,
+        508
+      ],
+      "source_index": 41,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_fence_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        119,
+        50
+      ],
+      "source_box": [
+        1400,
+        629,
+        1519,
+        679
+      ],
+      "source_index": 65,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_gate_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "vermillion gate",
+      "role": "landmark",
+      "size": [
+        327,
+        174
+      ],
+      "source_box": [
+        517,
+        825,
+        844,
+        999
+      ],
+      "source_index": 70,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_gatehouse_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "lit gatehouse",
+      "role": "landmark",
+      "size": [
+        337,
+        265
+      ],
+      "source_box": [
+        855,
+        734,
+        1192,
+        999
+      ],
+      "source_index": 69,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_keep_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "keep plus its wall tower",
+      "role": "composite",
+      "size": [
+        498,
+        330
+      ],
+      "source_box": [
+        13,
+        669,
+        511,
+        999
+      ],
+      "source_index": 66,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "lamp post",
+      "role": "lantern",
+      "size": [
+        65,
+        111
+      ],
+      "source_box": [
+        934,
+        421,
+        999,
+        532
+      ],
+      "source_index": 42,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_lantern_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone lantern",
+      "role": "lantern",
+      "size": [
+        63,
+        130
+      ],
+      "source_box": [
+        358,
+        535,
+        421,
+        665
+      ],
+      "source_index": 50,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_lion_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "guardian lion",
+      "role": "statue",
+      "size": [
+        75,
+        123
+      ],
+      "source_box": [
+        453,
+        548,
+        528,
+        671
+      ],
+      "source_index": 54,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_lion_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "guardian lion",
+      "role": "statue",
+      "size": [
+        74,
+        123
+      ],
+      "source_box": [
+        550,
+        548,
+        624,
+        671
+      ],
+      "source_index": 55,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_railing_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "vermillion railing",
+      "role": "fence",
+      "size": [
+        138,
+        52
+      ],
+      "source_box": [
+        971,
+        556,
+        1109,
+        608
+      ],
+      "source_index": 59,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_roofline_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "roof run with end turret",
+      "role": "composite",
+      "size": [
+        424,
+        131
+      ],
+      "source_box": [
+        469,
+        694,
+        893,
+        825
+      ],
+      "source_index": 67,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_spears_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "spear rack",
+      "role": "prop",
+      "size": [
+        52,
+        84
+      ],
+      "source_box": [
+        1168,
+        443,
+        1220,
+        527
+      ],
+      "source_index": 45,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_tree_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "leaning maple",
+      "role": "tree",
+      "size": [
+        144,
+        105
+      ],
+      "source_box": [
+        290,
+        418,
+        434,
+        523
+      ],
+      "source_index": 34,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_tree_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "red maple",
+      "role": "tree",
+      "size": [
+        155,
+        124
+      ],
+      "source_box": [
+        11,
+        420,
+        166,
+        544
+      ],
+      "source_index": 35,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_tree_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "leafless",
+      "role": "tree",
+      "size": [
+        100,
+        97
+      ],
+      "source_box": [
+        179,
+        426,
+        279,
+        523
+      ],
+      "source_index": 36,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_wall_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "storehouse front",
+      "role": "wall",
+      "size": [
+        206,
+        124
+      ],
+      "source_box": [
+        12,
+        288,
+        218,
+        412
+      ],
+      "source_index": 26,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_wall_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "corner turret",
+      "role": "wall",
+      "size": [
+        143,
+        123
+      ],
+      "source_box": [
+        382,
+        290,
+        525,
+        413
+      ],
+      "source_index": 28,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_wall_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "breached wall",
+      "role": "wall",
+      "size": [
+        147,
+        122
+      ],
+      "source_box": [
+        689,
+        290,
+        836,
+        412
+      ],
+      "source_index": 30,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_wall_v2d.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "long wall",
+      "role": "wall",
+      "size": [
+        240,
+        123
+      ],
+      "source_box": [
+        1281,
+        289,
+        1521,
+        412
+      ],
+      "source_index": 33,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_warrior_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "armoured sentinel",
+      "role": "statue",
+      "size": [
+        68,
+        141
+      ],
+      "source_box": [
+        162,
+        519,
+        230,
+        660
+      ],
+      "source_index": 49,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "kurogane_castle_watchtower_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone watchtower",
+      "role": "landmark",
+      "size": [
+        117,
+        219
+      ],
+      "source_box": [
+        13,
+        555,
+        130,
+        774
+      ],
+      "source_index": 52,
+      "source_sheet": "kurogane_castle_props.png"
+    },
+    "realm_between_worlds_arch_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "ruined arch",
+      "role": "prop",
+      "size": [
+        154,
+        95
+      ],
+      "source_box": [
+        1367,
+        319,
+        1521,
+        414
+      ],
+      "source_index": 28,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_brazier_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "spirit flame",
+      "role": "prop",
+      "size": [
+        83,
+        128
+      ],
+      "source_box": [
+        720,
+        522,
+        803,
+        650
+      ],
+      "source_index": 47,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_bridge_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "spirit bridge",
+      "role": "landmark",
+      "size": [
+        217,
+        106
+      ],
+      "source_box": [
+        824,
+        528,
+        1041,
+        634
+      ],
+      "source_index": 48,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_bush_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "wisteria shrub",
+      "role": "flora",
+      "size": [
+        146,
+        97
+      ],
+      "source_box": [
+        462,
+        417,
+        608,
+        514
+      ],
+      "source_index": 31,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_crystal_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "floating shard",
+      "role": "rock",
+      "size": [
+        83,
+        102
+      ],
+      "source_box": [
+        683,
+        306,
+        766,
+        408
+      ],
+      "source_index": 23,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_fence_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        213,
+        82
+      ],
+      "source_box": [
+        1064,
+        531,
+        1277,
+        613
+      ],
+      "source_index": 49,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_fence_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "fence",
+      "size": [
+        138,
+        60
+      ],
+      "source_box": [
+        1034,
+        637,
+        1172,
+        697
+      ],
+      "source_index": 54,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_flowers_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "flora",
+      "size": [
+        100,
+        72
+      ],
+      "source_box": [
+        620,
+        440,
+        720,
+        512
+      ],
+      "source_index": 34,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_house_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "house",
+      "size": [
+        221,
+        146
+      ],
+      "source_box": [
+        820,
+        650,
+        1041,
+        796
+      ],
+      "source_index": 53,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_house_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "small shrine house",
+      "role": "house",
+      "size": [
+        153,
+        128
+      ],
+      "source_box": [
+        643,
+        666,
+        796,
+        794
+      ],
+      "source_index": 58,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_lantern_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "lamp post",
+      "role": "lantern",
+      "size": [
+        64,
+        127
+      ],
+      "source_box": [
+        420,
+        527,
+        484,
+        654
+      ],
+      "source_index": 43,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_lantern_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "stone lantern",
+      "role": "lantern",
+      "size": [
+        59,
+        109
+      ],
+      "source_box": [
+        335,
+        548,
+        394,
+        657
+      ],
+      "source_index": 50,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_nightfall_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "moonlit backdrop scene",
+      "role": "composite",
+      "size": [
+        465,
+        298
+      ],
+      "source_box": [
+        1069,
+        707,
+        1534,
+        1005
+      ],
+      "source_index": 59,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_pillar_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "standing pillar",
+      "role": "prop",
+      "size": [
+        40,
+        118
+      ],
+      "source_box": [
+        1308,
+        296,
+        1348,
+        414
+      ],
+      "source_index": 21,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_portal_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "mask portal",
+      "role": "landmark",
+      "size": [
+        214,
+        187
+      ],
+      "source_box": [
+        1302,
+        417,
+        1516,
+        604
+      ],
+      "source_index": 33,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_rubble_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "",
+      "role": "rock",
+      "size": [
+        127,
+        114
+      ],
+      "source_box": [
+        947,
+        300,
+        1074,
+        414
+      ],
+      "source_index": 26,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_shrine_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "glowing shrine",
+      "role": "landmark",
+      "size": [
+        118,
+        157
+      ],
+      "source_box": [
+        18,
+        624,
+        136,
+        781
+      ],
+      "source_index": 51,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_temple_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "temple with both wings",
+      "role": "composite",
+      "size": [
+        615,
+        342
+      ],
+      "source_box": [
+        12,
+        660,
+        627,
+        1002
+      ],
+      "source_index": 57,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_torii_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "spirit torii",
+      "role": "landmark",
+      "size": [
+        230,
+        193
+      ],
+      "source_box": [
+        840,
+        809,
+        1070,
+        1002
+      ],
+      "source_index": 61,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_torii_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "ruined torii",
+      "role": "landmark",
+      "size": [
+        215,
+        173
+      ],
+      "source_box": [
+        622,
+        828,
+        837,
+        1001
+      ],
+      "source_index": 60,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_tree_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "wisteria",
+      "role": "tree",
+      "size": [
+        221,
+        203
+      ],
+      "source_box": [
+        12,
+        413,
+        233,
+        616
+      ],
+      "source_index": 29,
+      "source_sheet": "realm_between_worlds_props.png"
+    },
+    "realm_between_worlds_tree_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "wisteria",
+      "role": "tree",
+      "size": [
+        202,
+        122
+      ],
+      "source_box": [
+        247,
+        418,
+        449,
+        540
+      ],
+      "source_index": 30,
+      "source_sheet": "realm_between_worlds_props.png"
+    }
+  },
+  "composite_rule": "reference groups whose silhouettes overlap have no full-height transparent gap, so they are shipped whole and labelled composite instead of being faked apart into single buildings",
+  "generated": "2026-12-02",
+  "grid_note": "sizes are native reference pixels, not multiples of the 32px tile grid",
+  "method": "8-connected component labelling against the sheet corner colour, exterior flood fill so interior shadow stays opaque, tight crop, no pixels invented and no rescaling",
+  "source_pack": "ONIKAGE_32px_GameReady_Starter_Assets / reference_art"
+}
