@@ -8,7 +8,7 @@ from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.art.effects.village_atmosphere import VillageAtmosphere
 from onikage.art.environments.village import (
     VILLAGE_HOUSE, draw_cedar_tree, draw_village_building,
-    house_bounds, tree_base, tree_bounds,
+    house_blocker, house_bounds, tree_base, tree_bounds,
 )
 from onikage.art.objects.village import draw_lantern_lighting, draw_village_object
 from onikage.art.objects.region_props import (
@@ -54,6 +54,67 @@ VILLAGE_LANTERN_LAYOUT = (
     (260, 507), (500, 507), (1110, 507), (1370, 539),
     (260, 715), (500, 655), (1110, 620), (1370, 690),
 )
+
+
+@lru_cache(maxsize=8)
+def _region_house_keepouts(region: str) -> tuple[tuple[int, int, int, int], ...]:
+    """Ground a home may not swallow: quest markers and the enemies standing on them.
+
+    A spawn's authored point sits above its feet, so the box starts below it and
+    covers the footprint the enemy is drawn on.
+    """
+    try:
+        from onikage.quest_content import QUEST_SITES
+    except ImportError:
+        return ()
+    keepouts = [
+        (x - 24, y - 24, 48, 48)
+        for (site_region, _target), (x, y, _label, _description) in QUEST_SITES.items()
+        if site_region == region
+    ]
+    keepouts.extend(
+        (spawn.x - 6, spawn.y + 14, 44, 40)
+        for spawn in spawns_for_region(region)
+    )
+    return tuple(keepouts)
+
+
+@lru_cache(maxsize=64)
+def _resolve_house_shift(cls, lot: tuple[int, int, int, int], name: str,
+                         keepouts: tuple[tuple[int, int, int, int], ...]) -> tuple[int, int]:
+    """Smallest offset that parks a home's painted silhouette clear of its routes.
+
+    Candidates are stepped eight pixels at a time outward from the lot so a home
+    slides the least distance that frees the street, in any direction, instead of
+    drifting to whichever axis the search happens to try first. Targets are cleared
+    in the same pass where the lot allows it; a home whose authored neighbourhood
+    cannot hold it falls back to the routes alone and the target is the thing that
+    has to move, which the placement tests enforce.
+    """
+    x, y, width, height = lot
+    rect = pygame.Rect(x, y, width, height)
+    bounds = pygame.Rect(0, 0, *cls.WORLD_SIZE)
+    reserved = [pygame.Rect(*keep) for keep in keepouts]
+
+    def blocker_at(dx: int, dy: int) -> pygame.Rect | None:
+        blocker = house_blocker(rect, dx, dy, name)
+        return blocker if bounds.contains(blocker) else None
+
+    def off_road(blocker: pygame.Rect) -> bool:
+        return not any(cls._is_road(*tile) for tile in cls._tiles_under(blocker))
+
+    for stage in (True, False):
+        for step in range(0, 128, 8):
+            for dy in range(-step, step + 1, 8):
+                span = step - abs(dy)
+                for dx in ((-span, span) if span else (0,)):
+                    blocker = blocker_at(dx, dy)
+                    if blocker is None or not off_road(blocker):
+                        continue
+                    if stage and any(blocker.colliderect(keep) for keep in reserved):
+                        continue
+                    return dx, dy
+    return 0, 0
 
 
 class VillageWorld:
@@ -115,7 +176,7 @@ class VillageWorld:
             pygame.Rect(1390, 1430, 210, 150),
         ]
         self.house_shift = [
-            self._house_dx(rect, self.house_sprite(index))
+            self._house_shift(rect, self.house_sprite(index))
             for index, rect in enumerate(self.buildings)
         ]
         # Optional quest destinations: memorial tablet and market ledger. The
@@ -392,8 +453,9 @@ class VillageWorld:
         ]
         self.shrine_rect = shrines[0].copy() if shrines else pygame.Rect(0, 0, 0, 0)
         self.obstacles = [
-            *[pygame.Rect(rect.x - 12 + dx, rect.y + 48, rect.width + 24, rect.height - 42)
-              for rect, dx in zip(self.buildings, self.house_shift)],
+            *[house_blocker(rect, dx, dy, self.house_sprite(index))
+              for index, (rect, (dx, dy))
+              in enumerate(zip(self.buildings, self.house_shift))],
             *[pygame.Rect(x - 10, y + TREE_GROUND_OFFSET - 12, 20, 12)
               for x, y, _height in self.trees],
             *shrines,
@@ -414,25 +476,19 @@ class VillageWorld:
                 yield column, row
 
     @classmethod
-    def _house_dx(cls, rect: pygame.Rect, name: str = VILLAGE_HOUSE) -> int:
-        """Smallest horizontal nudge that keeps a home's walls and collider off the road.
+    def _house_shift(cls, rect: pygame.Rect,
+                     name: str = VILLAGE_HOUSE) -> tuple[int, int]:
+        """Smallest nudge that keeps a home's silhouette off the routes.
 
-        The reference houses are wider than the lots they stand on, so the
-        footprint alone no longer proves the painted ground strip is clear. A
-        home's roof may legitimately overhang a path, but its walls and the
-        collider that blocks the player may not. Each chapter owns its own
-        route network, so the test runs against the class being built.
+        The reference houses are wider and far taller than the lots they stand on,
+        so the footprint alone no longer proves the painted ground is clear. The
+        silhouette is also what blocks the player, so a home that overhangs a path
+        hides Akihiro while he walks it. Each chapter owns its own route network,
+        so the search runs against the class being built.
         """
-        bounds = house_bounds(rect, 0, name)
-        walls = pygame.Rect(bounds.x, rect.top, bounds.width, bounds.bottom - rect.top)
-        collider = pygame.Rect(rect.x - 12, rect.y + 48, rect.width + 24, rect.height - 42)
-        for step in range(65):
-            for dx in ((0,) if step == 0 else (step, -step)):
-                if not any(cls._is_road(*tile)
-                           for region in (walls, collider)
-                           for tile in cls._tiles_under(region.move(dx, 0))):
-                    return dx
-        return 0
+        return _resolve_house_shift(
+            cls, rect.topleft + rect.size, name, _region_house_keepouts(cls.REGION_ID)
+        )
 
     def _make_trees(self) -> list[tuple[int, int, int]]:
         randomizer = random.Random(37)
@@ -609,10 +665,11 @@ class VillageWorld:
 
         entries.extend(region_depth_entries(self.REGION_ID, view))
 
-        for index, (building, dx) in enumerate(zip(self.buildings, self.house_shift)):
-            if building.inflate(60, 70).colliderect(view):
-                entries.append((building.bottom, building.centerx, "building",
-                                (building, dx, self.house_sprite(index))))
+        for index, (building, (dx, dy)) in enumerate(zip(self.buildings, self.house_shift)):
+            name = self.house_sprite(index)
+            lot = building.move(dx, dy)
+            if house_blocker(building, dx, dy, name).colliderect(view):
+                entries.append((lot.bottom, lot.centerx, "building", (lot, name)))
 
         for x, y, height in self.trees:
             if tree_bounds(x, y, height).colliderect(view):
@@ -654,8 +711,8 @@ class VillageWorld:
             if kind.startswith("region_"):
                 draw_region_prop(surface, kind, payload, camera)
             elif kind == "building":
-                rect, dx, name = payload
-                draw_village_building(surface, rect, camera, dx, name)
+                rect, name = payload
+                draw_village_building(surface, rect, camera, 0, name)
             elif kind == "tree":
                 x, y, height = payload
                 draw_cedar_tree(surface, x, y, height, camera)

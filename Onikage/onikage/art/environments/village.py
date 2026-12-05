@@ -47,7 +47,7 @@ def _scaled_house(name: str, size: tuple[int, int]) -> pygame.Surface:
     return pygame.transform.scale(_connected_house_sprite(name), size)
 
 
-@lru_cache(maxsize=8)
+@lru_cache(maxsize=32)
 def _v2_house(name: str, flip: bool) -> pygame.Surface:
     image = prop_surface(name)
     return pygame.transform.flip(image, True, False) if flip else image
@@ -69,6 +69,24 @@ def house_band(rect: pygame.Rect, dx: int = 0,
     """The eight-pixel ground strip a reference home paints over its lot."""
     bounds = house_bounds(rect, dx, name)
     return pygame.Rect(bounds.x, bounds.bottom - 8, bounds.width, 8)
+
+
+def house_blocker(rect: pygame.Rect, dx: int = 0, dy: int = 0,
+                  name: str = VILLAGE_HOUSE) -> pygame.Rect:
+    """The area a painted home really covers, which is what must stop the player.
+
+    Reference homes are front-facing elevations, so every pixel below the ridge is
+    roof or wall. A collider that stops short of the sprite leaves a walkable hole
+    in the building: Akihiro steps into the upper storey and vanishes behind the
+    artwork that is sorted in front of him.
+    """
+    lot = rect.move(dx, dy)
+    if (V2_DIR / name).exists():
+        return house_bounds(lot, 0, name)
+    target_w = int((lot.width + 34) * 0.78)
+    target_h = int((lot.height + 42) * 0.78)
+    return pygame.Rect(lot.x + (lot.width - target_w) // 2,
+                       lot.y + lot.height - target_h + 3, target_w, target_h)
 
 
 def draw_village_building(

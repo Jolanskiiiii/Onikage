@@ -8,7 +8,8 @@ import unittest
 import pygame
 
 from onikage.art.environments.village import (
-    VILLAGE_HOUSE, VILLAGE_TREES, house_bounds, tree_base, village_tree_name,
+    VILLAGE_HOUSE, VILLAGE_TREES, draw_village_building, house_blocker, house_bounds,
+    tree_base, village_tree_name,
 )
 from onikage.art.objects.region_props import (
     BASE_CLEAR, FULL_CLEAR, PROP_KINDS, PROP_VARIANTS, REGION_LAYOUTS, SLOT_KINDS, V2_DIR,
@@ -476,34 +477,76 @@ class MapPlacementRegressionTests(unittest.TestCase):
     def test_chapter_house_paint_stays_off_its_own_roads(self):
         """Each chapter homes its lots with its own sprites against its own routes.
 
-        A roof may legitimately overhang a path, but the walls and the collider
-        that blocks the player may not, so the test clips the painted sprite to
-        the lot's own height and adds the collider rect.
+        The painted silhouette is what blocks the player, so a roof overhanging a
+        path would hide Akihiro while he walks it. The whole home, ridge included,
+        has to clear the route network.
         """
         for world_type in ALL_WORLDS:
             world = world_type()
-            for index, (rect, dx) in enumerate(zip(world.buildings, world.house_shift)):
+            for index, (rect, (dx, dy)) in enumerate(zip(world.buildings, world.house_shift)):
                 name = world.house_sprite(index)
-                bounds = house_bounds(rect, dx, name)
-                walls = pygame.Rect(bounds.x, rect.top, bounds.width, bounds.bottom - rect.top)
-                collider = pygame.Rect(rect.x - 12 + dx, rect.y + 48,
-                                       rect.width + 24, rect.height - 42)
+                blocker = house_blocker(rect, dx, dy, name)
                 with self.subTest(world=world_type.__name__, house=rect.topleft, sprite=name):
-                    for region in (walls, collider):
-                        self.assertFalse(any(
-                            world._is_road(column, row)
-                            for column, row in self._tiles(region)
-                        ))
+                    self.assertFalse(any(
+                        world._is_road(column, row)
+                        for column, row in self._tiles(blocker)
+                    ))
 
     def test_chapter_house_colliders_follow_their_nudge(self):
-        """The blocking collider must move with the painted home, not stay on the lot."""
+        """The blocking collider must be the nudged home's silhouette, not the lot."""
         for world_type in ALL_WORLDS:
             world = world_type()
-            for index, (rect, dx) in enumerate(zip(world.buildings, world.house_shift)):
-                nudged = pygame.Rect(rect.x - 12 + dx, rect.y + 48,
-                                     rect.width + 24, rect.height - 42)
+            for index, (rect, (dx, dy)) in enumerate(zip(world.buildings, world.house_shift)):
+                blocker = house_blocker(rect, dx, dy, world.house_sprite(index))
                 with self.subTest(world=world_type.__name__, lot=index):
-                    self.assertIn(nudged, world.obstacles)
+                    self.assertIn(blocker, world.obstacles)
+
+    def test_house_colliders_cover_every_painted_pixel(self):
+        """No part of a home may stay walkable.
+
+        The reference homes are front-facing elevations sorted in front of anyone
+        standing north of their base line, so a collider that stops short of the
+        artwork lets the player step into a wall and vanish behind it.
+        """
+        for world_type in (VillageWorld, BurningVillageWorld):
+            world = world_type()
+            for index, (rect, (dx, dy)) in enumerate(zip(world.buildings, world.house_shift)):
+                name = world.house_sprite(index)
+                lot = rect.move(dx, dy)
+                camera = pygame.Vector2(lot.centerx - 576, lot.centery - 324)
+                canvas = pygame.Surface((1152, 648), pygame.SRCALPHA)
+                draw_village_building(canvas, lot, camera, 0, name)
+                painted = canvas.get_bounding_rect().move(round(camera.x), round(camera.y))
+                blocker = house_blocker(rect, dx, dy, name)
+                with self.subTest(world=world_type.__name__, lot=index, sprite=name):
+                    self.assertTrue(painted.width and painted.height)
+                    self.assertEqual(painted, blocker)
+
+    def test_no_home_paints_over_a_quest_marker_or_a_standing_enemy(self):
+        """A solid home must not swallow anything the campaign needs the player to reach.
+
+        The collider now covers the whole silhouette, so a marker or an enemy left
+        inside a home is unreachable rather than merely hidden behind the artwork.
+        """
+        for world_type in ALL_WORLDS:
+            world = world_type()
+            if not world.buildings:
+                continue
+            blockers = [
+                house_blocker(rect, dx, dy, world.house_sprite(index))
+                for index, (rect, (dx, dy)) in enumerate(zip(world.buildings, world.house_shift))
+            ]
+            region = "kagehama_village" if world_type is VillageWorld else world.REGION_ID
+            for (site_region, target), (x, y, _label, _description) in QUEST_SITES.items():
+                if site_region != region:
+                    continue
+                marker = pygame.Rect(x - 24, y - 24, 48, 48)
+                with self.subTest(world=world_type.__name__, site=target):
+                    self.assertFalse(any(marker.colliderect(b) for b in blockers))
+            for enemy in world.enemies:
+                with self.subTest(world=world_type.__name__,
+                                  enemy=enemy.spawn_id or enemy.name):
+                    self.assertFalse(any(enemy.rect.colliderect(b) for b in blockers))
 
     def test_each_chapter_homes_its_lots_with_its_own_art(self):
         """A ruined chapter cannot be roofed with Kagehama's intact homes."""

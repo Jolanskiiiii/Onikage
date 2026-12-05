@@ -1259,7 +1259,7 @@ QUEST_DEFINITIONS: tuple[QuestDefinition, ...] = (
         (464, 1252),
         "borrowed_voice_reed", "Borrowed Voice Reed",
         "The reed carries the final unworn voice of a traveler who never reached the village.",
-        (560, 1412),
+        (512, 1412),
         "shade_stalker", "grave_acolyte", 19,
         QuestReward(experience=340, rations=2, upgrade_tokens=1),
         "Return the reed to Hana and speak the stolen phrases back into silence.",
@@ -2070,7 +2070,7 @@ QUEST_SITES: dict[tuple[str, str], tuple[int, int, str, str]] = {
         "The wax seal preserves the oldest promise made between the village and its orchard.",
     ),
     ("kagehama_village", "dusk_lantern_stand"): (
-        1240, 896, "Traveler's Lamp Stand",
+        1240, 776, "Traveler's Lamp Stand",
         "An unattended lamp faces every road except the one its owner took.",
     ),
     ("kagehama_village", "travelers_lamp_oil"): (
@@ -2110,7 +2110,7 @@ QUEST_SITES: dict[tuple[str, str], tuple[int, int, str, str]] = {
         "The needle mended evacuation coats until its owner chose to remain by her house.",
     ),
     ("burning_village", "whispering_ash_pile"): (
-        1240, 896, "Whispering Ash Pile",
+        1240, 776, "Whispering Ash Pile",
         "The preserved ash forms a mouth whenever the village names are spoken.",
     ),
     ("burning_village", "preserved_voice_jar"): (
