@@ -389,6 +389,12 @@ class Game:
                     if not self.dialogue.advance():
                         self._finish_conversation()
 
+    def _region_id(self) -> str | None:
+        """The chapter the player is standing in, or None when nothing is bound."""
+        if self.world is not None:
+            return getattr(self.world, "REGION_ID", None)
+        return getattr(getattr(self, "campaign", None), "current_region", None)
+
     def _finish_conversation(self) -> None:
         """Close a talk, crediting it and offering whatever the talk just unlocked."""
         speaker = self.dialogue.speaker
@@ -396,8 +402,8 @@ class Game:
             self.state_manager.transition_to(GameState.EXPLORATION)
             return
         self._record_quest_event("talk", speaker)
-        ready = self.quest_log.ready_for(speaker)
-        available = self.quest_log.available_for(speaker)
+        ready = self.quest_log.ready_for(speaker, self._region_id())
+        available = self.quest_log.available_for(speaker, self._region_id())
         if ready or available:
             for quest in (*ready, *available):
                 self.quest_log.discover(quest.quest_id)
@@ -722,14 +728,7 @@ class Game:
         self.quest_log.restore(save.quests, save.active_quest_ids, save.completed_quest_ids)
         self._sync_quest_defeats()
         self._sync_active_enemies()
-        self.world.weapon_pickups = [
-            pickup for pickup in self.world.weapon_pickups
-            if pickup.weapon_type not in self.player.weapon_inventory.owned
-        ]
-        self.world.mask_pickups = [
-            pickup for pickup in self.world.mask_pickups
-            if pickup.mask_type not in self.player.mask_manager.owned
-        ]
+        self._prune_owned_pickups()
         self.notice = "Journey continued."
         self.notice_time = 2.5
         self.camera.update(self._camera_target())
@@ -803,6 +802,24 @@ class Game:
             return False
         self.menu.set_continue_available(True, "Continue your journey")
         return True
+
+    def _prune_owned_pickups(self) -> None:
+        """Hide ground loot the player already carries.
+
+        Every chapter is built from the same base map, so each one re-declares the
+        Yari and any mask seeds; without this the taken weapon glimmers again in the
+        next region and interacting with it only says it is already owned.
+        """
+        if self.world is None or self.player is None:
+            return
+        self.world.weapon_pickups = [
+            pickup for pickup in self.world.weapon_pickups
+            if pickup.weapon_type not in self.player.weapon_inventory.owned
+        ]
+        self.world.mask_pickups = [
+            pickup for pickup in self.world.mask_pickups
+            if pickup.mask_type not in self.player.mask_manager.owned
+        ]
 
     def _sync_active_enemies(self) -> None:
         if self.world is None:
@@ -1362,7 +1379,7 @@ class Game:
             return
         if target.kind == "villager":
             villager = target.payload
-            self.dialogue.start(villager.name, conversation_for(villager, self.quest_log))
+            self.dialogue.start(villager.name, conversation_for(villager, self.quest_log, self._region_id()))
             self.state_manager.transition_to(GameState.DIALOGUE)
             return
 
@@ -1613,6 +1630,7 @@ class Game:
         incoming_state = getattr(self, "region_states", {}).get(option.region_id, {})
         self.world.restore_snapshot(incoming_state)
         self._sync_active_enemies()
+        self._prune_owned_pickups()
         self.world.safe_position = tuple(option.entry_point)
         self.player.rect.topleft = option.entry_point
         self.player.position.update(self.player.rect.topleft)

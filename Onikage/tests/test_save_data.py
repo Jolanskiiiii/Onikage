@@ -57,6 +57,28 @@ class SaveDataValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             SaveData.from_dict(data)
 
+    def test_enemy_layout_stamp_survives_a_round_trip(self):
+        data = SaveData().to_dict()
+        data["region_states"] = {
+            "kagehama_village": {
+                "enemies": {},
+                "claimed_sites": [],
+                "claimed_loot": [],
+                "safe_position": [755.0, 580.0],
+                "enemy_layout_version": 1,
+            }
+        }
+        loaded = SaveData.from_dict(data)
+        self.assertEqual(loaded.region_states["kagehama_village"]["enemy_layout_version"], 1)
+        # Saving again must not quietly forget the stamp, or every load re-runs the
+        # legacy enemy migration and drags fighting enemies back to their spawn.
+        again = SaveData.from_dict(loaded.to_dict())
+        self.assertEqual(again.to_dict()["region_states"]["kagehama_village"]["enemy_layout_version"], 1)
+
+    def test_an_unstamped_save_stays_unstamped(self):
+        loaded = SaveData.from_dict(SaveData().to_dict())
+        self.assertNotIn("enemy_layout_version", loaded.region_states["kagehama_village"])
+
 
 class SaveManagerRecoveryTests(unittest.TestCase):
     def test_save_and_load_round_trip(self):

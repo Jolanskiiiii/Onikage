@@ -232,6 +232,11 @@ def _region_states(value: object, campaign: CampaignProgress, legacy_health: obj
             "claimed_loot": _string_list(raw_state.get("claimed_loot")),
             "safe_position": [safe_x, safe_y],
         }
+        # Without the layout stamp every load looks legacy, so enemies already moved
+        # by a fight snap back to their authored spots. Invalid means pre-stamp.
+        layout_version = raw_state.get("enemy_layout_version")
+        if isinstance(layout_version, int) and not isinstance(layout_version, bool) and layout_version >= 0:
+            normalized[region]["enemy_layout_version"] = layout_version
     if not normalized:
         encounter_id = "kagehama_cedar_wraith"
         guardian = GUARDIAN_BY_REGION.get(campaign.current_region)

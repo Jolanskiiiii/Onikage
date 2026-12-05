@@ -7,12 +7,14 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import pygame
 
 from onikage.art.fonts.ui import create_ui_fonts
+from onikage.campaign import REGION_ORDER
 from onikage.dialogue import DialogueSystem
 from onikage.game import Game
 from onikage.game_state import GameManager, GameState
 from onikage.npc import NPC
 from onikage.npc_dialogue import GIVER_VOICES, HANA_QUEST_BEATS, QUEST_BEATS, conversation_for
-from onikage.quest_content import QUEST_DEFINITIONS
+from onikage.burning_village import BurningVillageWorld
+from onikage.quest_content import QUEST_BY_ID, QUEST_DEFINITIONS
 from onikage.quests import QuestLog, QuestStatus
 from onikage.village import VillageWorld
 
@@ -182,6 +184,50 @@ class NpcDialogueTests(unittest.TestCase):
                 openings.add(lines[-1])
         self.assertEqual(len(openings), len(wanted))
 
+    def test_a_giver_standing_elsewhere_cannot_offer_or_collect(self):
+        """Jin and Masanori keep the same face in three chapters each."""
+        giver = "Jin, Traveling Merchant"
+        npc = NPC(0, 0, giver, ("Introduction one.", "Introduction two."))
+        ledger = next(item for item in QUEST_DEFINITIONS if item.quest_id == "merchants_lost_ledger")
+        ashes = next(item for item in QUEST_DEFINITIONS if item.quest_id == "ashes_of_home")
+        self.assertEqual(ledger.turn_in, ashes.turn_in)
+        self.assertEqual((ledger.region, ashes.region), ("kagehama_village", "burning_village"))
+
+        log = fresh_log()
+        log.get("ashes_of_home").status = QuestStatus.READY_TO_TURN_IN
+        self.assertEqual([quest.quest_id for quest in log.ready_for(giver, "kagehama_village")], [])
+        self.assertEqual([quest.quest_id for quest in log.ready_for(giver, "burning_village")], ["ashes_of_home"])
+        self.assertEqual([quest.quest_id for quest in log.ready_for(giver)], ["ashes_of_home"])
+
+        offers = fresh_log()
+        for required in QUEST_BY_ID["ashes_of_home"].prerequisites:
+            offers.get(required).status = QuestStatus.COMPLETED
+        offered = offers.available_for(giver, "burning_village")
+        self.assertIn("ashes_of_home", [quest.quest_id for quest in offered])
+        self.assertEqual({quest.definition.region for quest in offered}, {"burning_village"})
+        self.assertNotIn("merchants_lost_ledger", [quest.quest_id for quest in offered])
+        self.assertIn(
+            "merchants_lost_ledger",
+            [quest.quest_id for quest in offers.available_for(giver, "kagehama_village")],
+        )
+        for region in ("kagehama_village", "burning_village"):
+            with self.subTest(region=region):
+                self.assertTrue(conversation_for(npc, log, region))
+                self.assertTrue(conversation_for(npc, offers, region))
+
+    def test_scoped_turn_ins_only_ever_reach_their_own_chapter(self):
+        for definition in QUEST_DEFINITIONS:
+            for region in REGION_ORDER:
+                if region == definition.region:
+                    continue
+                log = fresh_log()
+                log.get(definition.quest_id).status = QuestStatus.READY_TO_TURN_IN
+                with self.subTest(quest=definition.quest_id, standing_in=region):
+                    self.assertNotIn(
+                        definition.quest_id,
+                        [quest.quest_id for quest in log.ready_for(definition.turn_in, region)],
+                    )
+
 
 class ConversationClosingTests(unittest.TestCase):
     @classmethod
@@ -241,6 +287,22 @@ class ConversationClosingTests(unittest.TestCase):
             game._handle_events()
         self.assertEqual(game.state_manager.current_state, GameState.QUEST_OFFER)
         self.assertEqual(game.pending_quest_id, quest.quest_id)
+
+    def test_a_finished_kagehama_request_waits_until_the_player_goes_home(self):
+        """Standing in Burning Village, Hana's face must not collect Kagehama's jobs."""
+        game = self.make_game(GameState.EXPLORATION)
+        game.world = BurningVillageWorld()
+        quest = game.quest_log.get("village_shrine_prayer")
+        game.quest_log.accept(quest.quest_id)
+        quest.status = QuestStatus.READY_TO_TURN_IN
+
+        game.dialogue.start(HANA, ("A familiar face, but not the right one.",))
+        game.state_manager.transition_to(GameState.DIALOGUE)
+        game._finish_conversation()
+
+        self.assertEqual(game.state_manager.current_state, GameState.EXPLORATION)
+        self.assertIsNone(game.pending_quest_id)
+        self.assertEqual(quest.status, QuestStatus.READY_TO_TURN_IN)
 
 
 class _patched_events:

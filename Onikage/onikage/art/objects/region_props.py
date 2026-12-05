@@ -30,6 +30,20 @@ def prop_metrics(name: str) -> tuple[int, int, int]:
 # Reference-pack variants per layout slot, cut from the 32px pack sheets. Sizes are the
 # native reference pixels; these props are decorative, so no collider depends on them.
 PROP_VARIANTS = {
+    "kagehama_village": {
+        "houses": ("kagehama_house_v2.png", "kagehama_street_house_v2.png",
+                   "kagehama_house_merchant_v2.png", "kagehama_street_teahouse_v2.png",
+                   "kagehama_house_shop_v2.png", "kagehama_street_shrine_v2.png"),
+        "trees": ("kagehama_tree_v2.png", "kagehama_tree_v2b.png", "kagehama_sakura_v2.png",
+                  "kagehama_maple_v2.png", "kagehama_bamboo_v2.png"),
+        "fences": ("kagehama_fence_v2.png", "kagehama_fence_v2b.png"),
+        "lanterns": ("kagehama_lantern_v2.png", "kagehama_lantern_v2b.png"),
+        "props": ("kagehama_stele_v2.png", "kagehama_signpost_v2.png", "kagehama_jizo_v2.png",
+                  "kagehama_flowers_v2.png", "kagehama_flowers_v2b.png",
+                  "kagehama_barrel_v2.png", "kagehama_crate_v2.png"),
+        "landmarks": ("kagehama_torii_v2.png", "kagehama_watchtower_v2.png",
+                      "kagehama_well_v2.png"),
+    },
     "burning_village": {
         "houses": ("burning_village_house_v2.png", "burning_village_house_v2b.png",
                    "burning_village_house_v2c.png", "burning_village_house_v2d.png"),
@@ -91,6 +105,40 @@ LEGACY_PROP_NAMES = {
 # canopy hang over a path but their plinth must stand on turf, and fences are anchored
 # from their top-left corner.
 REGION_LAYOUTS = {
+    "kagehama_village": {
+        # Kagehama's eight homes are collider lots painted by draw_village_building,
+        # not scenery, so the houses slot stays empty and the pack's homes are wired
+        # through VillageWorld.HOUSE_SPRITES instead.
+        "houses": [],
+        "trees": [
+            ("kagehama_bamboo_v2.png", 1813, 1600),
+        ],
+        # The settlement's four property-line fences keep their lots and only change
+        # art, so the village still reads as parcelled ground.
+        "fences": [
+            ("kagehama_fence_v2.png", 350, 430),
+            ("kagehama_fence_v2b.png", 1040, 430),
+            ("kagehama_fence_v2.png", 330, 790),
+            ("kagehama_fence_v2b.png", 1450, 790),
+        ],
+        "lanterns": [
+            ("kagehama_lantern_v2.png", 1710, 416),
+            ("kagehama_lantern_v2b.png", 1349, 384),
+        ],
+        "props": [
+            ("kagehama_stele_v2.png", 40, 448),
+            ("kagehama_signpost_v2.png", 1037, 1024),
+            ("kagehama_jizo_v2.png", 1828, 1152),
+            ("kagehama_flowers_v2.png", 1417, 1888),
+            ("kagehama_barrel_v2.png", 675, 800),
+            ("kagehama_flowers_v2b.png", 2477, 448),
+            ("kagehama_crate_v2.png", 542, 1760),
+        ],
+        "landmarks": [
+            ("kagehama_watchtower_v2.png", 2597, 1120),
+            ("kagehama_well_v2.png", 1811, 384),
+        ],
+    },
     "burning_village": {
         "houses": [
             ("burning_village_house_v2.png", 2530, 1660),
@@ -187,8 +235,21 @@ REGION_LAYOUTS = {
             ("drowned_temple_lantern_v2.png", 560, 470),
             ("drowned_temple_lantern_v2.png", 1220, 470),
         ],
-        "props": [],
-        "landmarks": [],
+        "props": [
+            ("drowned_temple_bell_v2.png", 900, 1312),
+            ("drowned_temple_buddha_v2.png", 1367, 480),
+            ("drowned_temple_fox_v2.png", 1898, 512),
+            ("drowned_temple_fox_v2b.png", 41, 480),
+            ("drowned_temple_splash_v2.png", 573, 800),
+            ("drowned_temple_pagoda_v2.png", 1248, 1216),
+            ("drowned_temple_pillar_v2.png", 1053, 256),
+            ("drowned_temple_pillar_v2b.png", 1247, 832),
+        ],
+        "landmarks": [
+            ("drowned_temple_range_v2.png", 718, 160),
+            ("drowned_temple_shrine_gate_v2.png", 2077, 928),
+            ("drowned_temple_well_v2.png", 72, 896),
+        ],
     },
     "cedar_forest": {
         "houses": [
@@ -203,6 +264,7 @@ REGION_LAYOUTS = {
             ("cedar_forest_fern_v2.png", 1350, 390),
             ("cedar_forest_cedar_v2.png", 1570, 760),
             ("cedar_forest_maple_v2.png", 600, 900),
+            ("cedar_forest_grove_v2.png", 2085, 896),
         ],
         "fences": [
             ("cedar_forest_fence_v2.png", 520, 730),
@@ -212,14 +274,25 @@ REGION_LAYOUTS = {
             ("cedar_forest_lantern_v2.png", 650, 450),
             ("cedar_forest_lantern_v2b.png", 1270, 680),
         ],
-        "props": [],
-        "landmarks": [],
+        "props": [
+            ("cedar_forest_rocks_v2.png", 1098, 416),
+            ("cedar_forest_jizo_v2.png", 1044, 1184),
+            ("cedar_forest_logs_v2.png", 529, 416),
+            ("cedar_forest_gravestone_v2.png", 1485, 896),
+            ("cedar_forest_banner_v2.png", 33, 480),
+            ("cedar_forest_stump_v2.png", 1912, 576),
+            ("cedar_forest_berry_v2.png", 1143, 800),
+        ],
+        "landmarks": [
+            ("cedar_forest_bridge_v2.png", 114, 896),
+        ],
     },
     "kurogane_castle": {
         "houses": [
             ("kurogane_castle_wall_v2.png", 180, 250),
             ("kurogane_castle_wall_v2b.png", 1320, 250),
             ("kurogane_castle_wall_v2c.png", 1100, 1024),
+            ("kurogane_castle_wall_v2d.png", 672, 288),
         ],
         "trees": [
             ("kurogane_castle_tree_v2.png", 160, 440),
@@ -234,13 +307,28 @@ REGION_LAYOUTS = {
             ("kurogane_castle_lantern_v2.png", 500, 470),
             ("kurogane_castle_lantern_v2b.png", 1150, 440),
         ],
-        "props": [],
-        "landmarks": [],
+        "props": [
+            ("kurogane_castle_warrior_v2.png", 938, 1120),
+            ("kurogane_castle_lion_v2.png", 45, 480),
+            ("kurogane_castle_lion_v2b.png", 1165, 288),
+            ("kurogane_castle_banner_v2.png", 1893, 672),
+            ("kurogane_castle_barrels_v2.png", 1494, 864),
+            ("kurogane_castle_spears_v2.png", 1378, 352),
+            ("kurogane_castle_brazier_v2.png", 452, 864),
+        ],
+        "landmarks": [
+            ("kurogane_castle_keep_v2.png", 545, 160),
+            ("kurogane_castle_roofline_v2.png", 1020, 160),
+            ("kurogane_castle_gatehouse_v2.png", 2032, 960),
+            ("kurogane_castle_gate_v2.png", 171, 928),
+            ("kurogane_castle_watchtower_v2.png", 1922, 512),
+        ],
     },
     "realm_between_worlds": {
         "houses": [
             ("realm_between_worlds_house_v2.png", 180, 250),
             ("realm_between_worlds_shrine_v2.png", 832, 768),
+            ("realm_between_worlds_house_v2b.png", 1492, 384),
         ],
         "trees": [
             ("realm_between_worlds_tree_v2.png", 180, 400),
@@ -256,8 +344,20 @@ REGION_LAYOUTS = {
             ("realm_between_worlds_lantern_v2.png", 740, 410),
             ("realm_between_worlds_lantern_v2b.png", 1240, 650),
         ],
-        "props": [],
-        "landmarks": [],
+        "props": [
+            ("realm_between_worlds_rubble_v2.png", 1415, 896),
+            ("realm_between_worlds_brazier_v2.png", 1905, 608),
+            ("realm_between_worlds_flowers_v2.png", 58, 480),
+            ("realm_between_worlds_pillar_v2.png", 476, 896),
+        ],
+        "landmarks": [
+            ("realm_between_worlds_temple_v2.png", 2171, 1024),
+            ("realm_between_worlds_nightfall_v2.png", 1240, 256),
+            ("realm_between_worlds_portal_v2.png", 883, 320),
+            ("realm_between_worlds_torii_v2b.png", 115, 928),
+            ("realm_between_worlds_bridge_v2.png", 1012, 1184),
+            ("realm_between_worlds_arch_v2.png", 469, 416),
+        ],
     },
 }
 

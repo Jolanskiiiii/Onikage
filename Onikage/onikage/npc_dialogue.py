@@ -238,11 +238,12 @@ def _pick(quests: Iterable[Quest]) -> Quest | None:
     return next((quest for quest in candidates if quest.tracked), None) or (candidates[0] if candidates else None)
 
 
-def _active_for(quest_log, giver: str) -> tuple[Quest, ...]:
+def _active_for(quest_log, giver: str, region: str | None = None) -> tuple[Quest, ...]:
     return tuple(
         quest
         for quest in quest_log.quests
         if quest.giver == giver and quest.status == QuestStatus.ACTIVE and quest.definition is not None
+        and (region is None or quest.definition.region == region)
     )
 
 
@@ -267,11 +268,12 @@ def _fallback_lines(npc) -> tuple[str, ...]:
     return lines or ("Nothing to say right now. The road will still be there.",)
 
 
-def conversation_for(npc, quest_log) -> tuple[str, ...]:
+def conversation_for(npc, quest_log, region: str | None = None) -> tuple[str, ...]:
     """Return the conversation this giver should actually be having right now.
 
     Priority follows what the player can do next at this NPC: hand in a finished
     quest, hear where an open one stands, receive a new request, or idle chat.
+    ``region`` limits the search to the chapter the player is standing in.
     """
     giver = getattr(npc, "name", "")
     if quest_log is None:
@@ -279,7 +281,7 @@ def conversation_for(npc, quest_log) -> tuple[str, ...]:
     voice = GIVER_VOICES.get(giver)
     fallback = _fallback_lines(npc)
 
-    ready = _pick(quest_log.ready_for(giver))
+    ready = _pick(quest_log.ready_for(giver, region))
     if ready is not None:
         beats = _beats(giver, ready.quest_id)
         if beats is not None and beats.turn_in:
@@ -288,7 +290,7 @@ def conversation_for(npc, quest_log) -> tuple[str, ...]:
             return (voice.turn_in.format(title=ready.title),)
         return fallback
 
-    active = _pick(_active_for(quest_log, giver))
+    active = _pick(_active_for(quest_log, giver, region))
     if active is not None:
         beats = _beats(giver, active.quest_id)
         if beats is not None and _awaiting_talk(active, giver) and beats.turn_in:
@@ -301,7 +303,7 @@ def conversation_for(npc, quest_log) -> tuple[str, ...]:
             return (voice.progress.format(title=active.title),)
         return fallback
 
-    offerable = _pick(quest_log.available_for(giver))
+    offerable = _pick(quest_log.available_for(giver, region))
     if offerable is not None:
         beats = _beats(giver, offerable.quest_id)
         if beats is not None:

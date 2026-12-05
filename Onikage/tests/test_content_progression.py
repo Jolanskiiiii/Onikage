@@ -678,6 +678,19 @@ class QuestGuidanceTests(unittest.TestCase):
         self.assertEqual(tuple(game.player.position), option.entry_point)
         game._save_progress.assert_called_once_with()
 
+    def test_travel_leaves_taken_loot_on_the_shelf(self):
+        """Each chapter is built from the same base map, so each one re-declares the Yari."""
+        game = self.make_game()
+        self.assertEqual([pickup.weapon_type for pickup in game.world.weapon_pickups], [WeaponType.YARI])
+        game.player.weapon_inventory.acquire(WeaponType.YARI)
+        game._prune_owned_pickups()
+        self.assertEqual(game.world.weapon_pickups, [])
+
+        game._travel(TravelOption(
+            BurningVillageWorld, "burning_village", (1640, 580), "Travel test.",
+        ))
+        self.assertEqual(game.world.weapon_pickups, [])
+
 
 class ProgressionTests(unittest.TestCase):
     @classmethod
@@ -755,6 +768,19 @@ class ProgressionTests(unittest.TestCase):
         self.assertEqual(masks.upgrade_tokens, 6)
         self.assertEqual(weapons.owned, {WeaponType.KATANA, WeaponType.YARI})
         self.assertEqual(campaign.lore_unlocked, ["prologue"])
+
+    def test_ration_rewards_stop_where_the_save_validator_stops(self):
+        player = PlayerProgression()
+        campaign = CampaignProgress()
+        weapons = WeaponInventory()
+        masks = MaskManager()
+        player.rations = 998
+        apply_reward(player, QuestReward(experience=10, rations=5), campaign, weapons, masks)
+        self.assertEqual(player.rations, 999)
+        # SaveData.from_dict rejects rations above 999 and SaveManager.save round-trips
+        # before writing, so an overflow would silently kill every later save.
+        loaded = SaveData.from_dict(SaveData(rations=player.rations).to_dict())
+        self.assertEqual(loaded.rations, 999)
 
     def test_reward_application_supports_the_existing_player_without_quest_mutation(self):
         player = Player(100, 100)

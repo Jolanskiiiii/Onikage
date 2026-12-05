@@ -192,21 +192,35 @@ class QuestLog:
             None,
         )
 
-    def available_for(self, giver: str) -> tuple[Quest, ...]:
+    def available_for(self, giver: str, region: str | None = None) -> tuple[Quest, ...]:
         return tuple(
             quest for quest in self._quests.values()
             if quest.giver == giver
             and quest.status == QuestStatus.AVAILABLE
+            and self._in_region(quest, region)
             and all(self.get(required).status == QuestStatus.COMPLETED for required in self._prerequisites(quest))
         )
 
-    def ready_for(self, turn_in: str) -> tuple[Quest, ...]:
+    def ready_for(self, turn_in: str, region: str | None = None) -> tuple[Quest, ...]:
         return tuple(
             quest for quest in self._quests.values()
             if quest.status == QuestStatus.READY_TO_TURN_IN
             and quest.definition is not None
             and quest.definition.turn_in == turn_in
+            and self._in_region(quest, region)
         )
+
+    @staticmethod
+    def _in_region(quest: Quest, region: str | None) -> bool:
+        """Keep an NPC from speaking for a chapter they are not standing in.
+
+        Several givers reuse one display name across regions, so a name match alone
+        lets a later chapter offer or collect quests the player has not reached.
+        """
+        if region is None:
+            return True
+        definition = quest.definition
+        return definition is None or definition.region == region
 
     def discover(self, quest_id: str) -> Quest:
         quest = self.get(quest_id)

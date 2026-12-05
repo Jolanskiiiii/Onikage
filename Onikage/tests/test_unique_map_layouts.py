@@ -8,7 +8,7 @@ import unittest
 import pygame
 
 from onikage.art.environments.village import (
-    VILLAGE_HOUSE, VILLAGE_TREES, house_bounds, tree_base,
+    VILLAGE_HOUSE, VILLAGE_TREES, house_bounds, tree_base, village_tree_name,
 )
 from onikage.art.objects.region_props import (
     BASE_CLEAR, FULL_CLEAR, PROP_KINDS, PROP_VARIANTS, REGION_LAYOUTS, SLOT_KINDS, V2_DIR,
@@ -22,7 +22,7 @@ from onikage.encounters import VILLAGE_SPAWN_RELOCATIONS
 from onikage.kurogane_castle import KuroganeCastleWorld
 from onikage.quest_content import QUEST_SITES
 from onikage.realm_between_worlds import RealmBetweenWorlds
-from onikage.village import TREE_GROUND_OFFSET, VILLAGE_FENCE_LAYOUT, VillageWorld
+from onikage.village import TREE_GROUND_OFFSET, VillageWorld
 
 ROOT = Path(__file__).parents[1] / "onikage"
 
@@ -67,6 +67,9 @@ REGION_WORLDS = (
     RealmBetweenWorlds,
 )
 ALL_WORLDS = (VillageWorld, *REGION_WORLDS)
+# Kagehama dresses its ground from the same layout tables as the chapters, so its
+# props are held to the same road and renderer contracts.
+PROP_WORLDS = (VillageWorld, *REGION_WORLDS)
 
 
 class MapPlacementRegressionTests(unittest.TestCase):
@@ -361,7 +364,7 @@ class MapPlacementRegressionTests(unittest.TestCase):
             (frozenset(FULL_CLEAR), frozenset(BASE_CLEAR)),
             ({"houses", "fences", "landmarks", "props"}, {"trees", "lanterns"}))
         self.assertEqual(set(PROP_KINDS), set(FULL_CLEAR) | set(BASE_CLEAR))
-        for world_type in REGION_WORLDS:
+        for world_type in PROP_WORLDS:
             world = world_type()
             data = REGION_LAYOUTS[world.REGION_ID]
             for kind in PROP_KINDS:
@@ -387,7 +390,7 @@ class MapPlacementRegressionTests(unittest.TestCase):
         keyed by kind ("houses"), the renderer by slot ("region_house"). A layout can
         therefore be perfectly road-clean and still paint nothing at all.
         """
-        for world_type in REGION_WORLDS:
+        for world_type in PROP_WORLDS:
             world = world_type()
             region = world.REGION_ID
             data = REGION_LAYOUTS[region]
@@ -525,13 +528,15 @@ class MapPlacementRegressionTests(unittest.TestCase):
                 ))
 
     def test_village_fences_stay_off_roads(self):
+        """Kagehama's four property lines are pack art now, so the wide rails are tested."""
         world = VillageWorld()
-        fence = sprite("kagehama_fence.png")
-        for x, y, _flip in VILLAGE_FENCE_LAYOUT:
-            self.assertFalse(any(
-                world._is_road(column, row)
-                for column, row in self._tiles(fence.get_rect().move(x, y))
-            ))
+        for index in range(len(REGION_LAYOUTS["kagehama_village"]["fences"])):
+            name, x, y = layout_entry("kagehama_village", "fences", index)
+            with self.subTest(fence=name, position=(x, y)):
+                self.assertFalse(any(
+                    world._is_road(column, row)
+                    for column, row in self._tiles(prop_rect("fences", name, x, y))
+                ))
 
     def test_chapter_landmark_paint_stays_off_roads(self):
         """Landmarks are paint-only, so their whole sprite is tested, not just an anchor pixel."""
@@ -663,6 +668,9 @@ class ReferencePropLibraryTests(unittest.TestCase):
     ROLES = {"tree", "house", "fence", "lantern", "flora", "rock", "statue",
              "prop", "wall", "landmark", "composite"}
 
+    # Cut apart into kagehama_house_merchant/shop_v2 and kagehama_street_*_v2.
+    CUT_APART_ROWS = {"kagehama_houses_v2.png", "kagehama_street_v2.png"}
+
     @classmethod
     def setUpClass(cls):
         if pygame.display.get_surface() is None:
@@ -696,20 +704,59 @@ class ReferencePropLibraryTests(unittest.TestCase):
                 self.assertFalse((V2_DIR / name).exists())
 
     def test_every_wired_prop_variant_is_a_library_entry(self):
-        wired = {VILLAGE_HOUSE, *VILLAGE_TREES}
+        """Wiring must name real library entries, and composites may only fill group slots.
+
+        A reference group that paints several silhouettes at once is honest scenery
+        along a tree line or a horizon, but it cannot stand in for one home or one rail.
+        """
+        wired: dict[str, set[str]] = {VILLAGE_HOUSE: {"houses"}}
+        for name in VILLAGE_TREES:
+            wired.setdefault(name, set()).add("trees")
         for region, kinds in PROP_VARIANTS.items():
-            for names in kinds.values():
-                wired.update(names)
+            for kind, names in kinds.items():
+                for name in names:
+                    wired.setdefault(name, set()).add(kind)
             for kind in PROP_KINDS:
                 for index in range(len(REGION_LAYOUTS[region][kind])):
-                    wired.add(prop_name(region, kind, index))
-        for name in sorted(wired):
+                    wired.setdefault(prop_name(region, kind, index), set()).add(kind)
+        for name, slots in sorted(wired.items()):
+            entry = self.manifest["assets"].get(name)
             with self.subTest(name=name):
-                if name in self.manifest["assets"]:
-                    self.assertTrue((V2_DIR / name).exists())
-                    self.assertNotEqual(self.manifest["assets"][name]["role"], "composite")
-                else:
+                if entry is None:
                     self.assertTrue((V2_DIR.parent / name).exists())
+                    continue
+                self.assertTrue((V2_DIR / name).exists())
+                if entry["role"] == "composite":
+                    self.assertTrue(
+                        slots <= {"trees", "landmarks"},
+                        f"{name} paints a whole group but is wired into {sorted(slots)}")
+
+    def test_every_pack_prop_is_painted_by_some_chapter(self):
+        """An asset no chapter draws is an asset the player never sees.
+
+        The two Kagehama rows are the deliberate exception: their buildings were cut
+        apart into the five homes the village now actually stands on, so the whole-row
+        sheets are provenance rather than scenery.
+        """
+        painted = set(VILLAGE_TREES)
+        for world_type in ALL_WORLDS:
+            world = world_type()
+            view = pygame.Rect(0, 0, *world.WORLD_SIZE)
+            for _depth, _x, _slot, payload in region_depth_entries(world.REGION_ID, view):
+                painted.add(payload[0])
+            for index in range(len(world.buildings)):
+                painted.add(world.house_sprite(index))
+            painted.add(world.PASS_GATE_PROP)
+            if world.RETURN_GATE_PROP:
+                painted.add(world.RETURN_GATE_PROP)
+        shipped = {name for name, entry in self.manifest["assets"].items()
+                   if entry["role"] != "composite"}
+        with self.subTest("single silhouettes"):
+            self.assertFalse(shipped - painted - self.CUT_APART_ROWS)
+        groups = {name for name, entry in self.manifest["assets"].items()
+                  if entry["role"] == "composite"} - self.CUT_APART_ROWS
+        with self.subTest("reference groups"):
+            self.assertFalse(groups - painted)
 
 
 if __name__ == "__main__":

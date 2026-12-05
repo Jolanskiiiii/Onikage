@@ -176,7 +176,7 @@ def apply_reward(
                     getattr(player, "stamina", progression.max_stamina) + progression.max_stamina // 4,
                 )
 
-    player.rations = getattr(player, "rations", 0) + reward.rations
+    player.rations = min(999, getattr(player, "rations", 0) + reward.rations)
     mask_manager.grant_upgrade_tokens(reward.upgrade_tokens)
     if reward.weapon is not None:
         weapon_inventory.acquire(reward.weapon)

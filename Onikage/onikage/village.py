@@ -45,10 +45,6 @@ class MaskPickup:
 
 
 TREE_GROUND_OFFSET = 7
-VILLAGE_FENCE_LAYOUT = (
-    (350, 430, False), (1040, 430, True),
-    (330, 790, False), (1450, 790, True),
-)
 
 
 # Sprite origins place each lantern's visible base on the current road verge.
@@ -67,9 +63,18 @@ class VillageWorld:
     COLUMNS = 84
     ROWS = 60
     WORLD_SIZE = (COLUMNS * TILE_SIZE, ROWS * TILE_SIZE)
+    REGION_ID = "kagehama_village"
     # Each chapter paints its own lots with its own homes; the settlement plan is
-    # shared, the architecture is not.
-    HOUSE_SPRITES = (VILLAGE_HOUSE,)
+    # shared, the architecture is not. Kagehama's eight lots cycle the six homes the
+    # reference pack supplies for it, so no two neighbours read as the same building.
+    HOUSE_SPRITES = (
+        VILLAGE_HOUSE,
+        "kagehama_street_house_v2.png",
+        "kagehama_house_merchant_v2.png",
+        "kagehama_street_teahouse_v2.png",
+        "kagehama_house_shop_v2.png",
+        "kagehama_street_shrine_v2.png",
+    )
     # Chapter exits are cut from the same reference pack as the scenery, so the travel
     # torii and each region's return arch read as built gates rather than interface.
     PASS_GATE_PROP = "kagehama_torii_v2.png"
@@ -602,15 +607,7 @@ class VillageWorld:
         """Draw visible world entities on the selected side of the player depth."""
         entries: list[tuple[int, int, str, object]] = []
 
-        region_id = getattr(self, "REGION_ID", None)
-        if not region_id:
-            fence = sprite("kagehama_fence.png")
-            for x, y, flip in VILLAGE_FENCE_LAYOUT:
-                if fence.get_rect().move(x, y).colliderect(view):
-                    entries.append((y + fence.get_bounding_rect().bottom, x, "fence", (x, y, flip)))
-
-        if region_id:
-            entries.extend(region_depth_entries(region_id, view))
+        entries.extend(region_depth_entries(self.REGION_ID, view))
 
         for index, (building, dx) in enumerate(zip(self.buildings, self.house_shift)):
             if building.inflate(60, 70).colliderect(view):
@@ -654,13 +651,7 @@ class VillageWorld:
             if foreground and player_y is None:
                 continue
 
-            if kind == "fence":
-                x, y, flip = payload
-                image = sprite("kagehama_fence.png")
-                if flip:
-                    image = pygame.transform.flip(image, True, False)
-                surface.blit(image, (x - round(camera.x), y - round(camera.y)))
-            elif kind.startswith("region_"):
+            if kind.startswith("region_"):
                 draw_region_prop(surface, kind, payload, camera)
             elif kind == "building":
                 rect, dx, name = payload
