@@ -666,6 +666,10 @@ class RealtimeCombat:
 
     def update(self, dt: float, obstacles: list[pygame.Rect] | None = None) -> None:
         dt = max(0.0, min(dt, 0.1))
+        # The swing pose follows the attack instance itself rather than a timer, so
+        # hit-stop cannot leave Akihiro frozen mid-slash. A finished fight stops
+        # advancing attacks, so it has to release the pose here as well.
+        self.player.attack_pose = self.player_attack is not None and not self.finished
         self.hit_stop_active = False
         if self.finished:
             return
@@ -931,6 +935,8 @@ class RealtimeCombat:
         if target is self.player and self.mask_manager.charging:
             self.mask_manager.cancel_charge()
         target_state.invulnerability_remaining = 0.24 if target is self.enemy else 0.58
+        if target is self.player:
+            self.player.hurt_time = 0.3
         if target_state.state == CombatState.STUNNED:
             if target is self.enemy:
                 self.enemy_attack = None

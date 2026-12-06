@@ -636,7 +636,10 @@ class QuestGuidanceTests(unittest.TestCase):
         game.body_font = Mock(wraps=game.body_font)
         game._draw_hud()
         rendered = [call.args[0] for call in game.small_font.render.call_args_list]
-        self.assertIn("XP 10/50", rendered)
+        # The readout column paints a dim key and its brighter numbers as separate
+        # glyphs so they can be right-aligned; assert both halves are present.
+        self.assertIn("XP", rendered)
+        self.assertIn("10/50", rendered)
         self.assertTrue(any("RATIONS 3" in text for text in rendered))
         objective_lines = [
             call.args[0]

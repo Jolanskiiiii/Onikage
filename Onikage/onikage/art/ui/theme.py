@@ -21,6 +21,10 @@ TEXTURE_DIR = UI_DIR / "textures"
 
 PANEL_SLICE = 32
 BUTTON_SLICE = 16
+# The strip variant is derived from panel_hud on a 16px corner so bars shorter
+# than 64px keep an intact frame instead of slicing the ornament in half. A
+# caller only gets whole corners when the rect is at least 2x its margin tall.
+PANEL_SLICES = {"strip": 16}
 
 PALETTE = {
     "background": (16, 16, 20),
@@ -112,7 +116,8 @@ def _fallback_panel(surface: pygame.Surface, rect: pygame.Rect) -> None:
 def panel(surface: pygame.Surface, rect: pygame.Rect, variant: str = "main",
           motif: str | None = None, alpha: int = 255) -> None:
     """Draw a lacquered panel of any size, with an optional corner ornament."""
-    image = sliced(PANEL_DIR, "panel_%s.png" % variant, rect.width, rect.height, PANEL_SLICE)
+    image = sliced(PANEL_DIR, "panel_%s.png" % variant, rect.width, rect.height,
+                   PANEL_SLICES.get(variant, PANEL_SLICE))
     if image is None:
         _fallback_panel(surface, rect)
         return
@@ -300,16 +305,33 @@ def icon(name: str, size: int = 32) -> pygame.Surface | None:
 
 @lru_cache(maxsize=24)
 def _mask_master(kind: str) -> pygame.Surface | None:
-    return artwork(MASK_DIR, "mask_%s.png" % kind)
+    """The atlas-cut master when it is present, else the legacy square icon."""
+    for pattern in ("mask_%s_v2.png", "mask_%s.png"):
+        source = artwork(MASK_DIR, pattern % kind)
+        if source is not None:
+            return source
+    return None
 
 
 def mask_icon(kind: str, size: int = 48) -> pygame.Surface | None:
-    """One of the five canonical cursed masks, or None if its art is absent."""
+    """One of the five canonical cursed masks, or None if its art is absent.
+
+    The masters are portrait, so they are fitted into the square slot instead of
+    stretched to it: a squashed oni loses the horn spread the silhouette is read
+    by. The returned surface is always ``size`` square because every caller blits
+    it at a position computed from that size.
+    """
     normalized = str(getattr(kind, "value", kind)).lower()
     source = _mask_master(normalized)
     if source is None or size <= 0:
         return None
-    return pygame.transform.smoothscale(source, (size, size))
+    scale = min(size / source.get_width(), size / source.get_height())
+    width = max(1, round(source.get_width() * scale))
+    height = max(1, round(source.get_height() * scale))
+    out = pygame.Surface((size, size), pygame.SRCALPHA)
+    out.blit(pygame.transform.smoothscale(source, (width, height)),
+             ((size - width) // 2, (size - height) // 2))
+    return out
 
 
 def mask_locked(kind: str, size: int = 48) -> pygame.Surface | None:

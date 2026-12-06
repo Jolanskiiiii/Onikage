@@ -1,5 +1,5 @@
 {
-  "asset_count": 131,
+  "asset_count": 133,
   "assets": {
     "burning_village_banner_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
@@ -1021,6 +1021,23 @@
       "source_index": 102,
       "source_sheet": "kagehama_props.png"
     },
+    "kagehama_cart_v3.png": {
+      "anchor": "bottom row via VillageWorld._draw_landmark",
+      "note": "abandoned hand cart, tilted, tattered canvas and a spilled sack",
+      "role": "prop",
+      "size": [
+        112,
+        83
+      ],
+      "source_box": [
+        900,
+        193,
+        826,
+        611
+      ],
+      "source_index": 1,
+      "source_sheet": "market_stall_and_cart_props.png"
+    },
     "kagehama_crate_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
       "note": "",
@@ -1106,55 +1123,55 @@
       "source_index": 63,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_house_merchant_v2.png": {
+    "kagehama_house_merchant_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "merchant house, cut from the two-home row",
+      "note": "merchant house with its front stall",
       "role": "house",
       "size": [
-        292,
-        226
+        178,
+        201
       ],
       "source_box": [
-        0,
-        750,
-        292,
+        440,
+        775,
+        618,
         976
       ],
-      "source_index": 107,
+      "source_index": 112,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_house_shop_v2.png": {
+    "kagehama_house_shop_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "shop with a cherry banner, cut from the two-home row",
+      "note": "single-storey shop with the crest noren",
       "role": "house",
       "size": [
-        142,
+        169,
         227
       ],
       "source_box": [
-        292,
+        246,
         748,
-        434,
+        415,
         975
       ],
-      "source_index": 108,
+      "source_index": 113,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_house_v2.png": {
+    "kagehama_house_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "single two-storey home",
+      "note": "two-storey home, lantern and lattice windows",
       "role": "house",
       "size": [
-        322,
-        205
+        232,
+        223
       ],
       "source_box": [
-        1088,
-        770,
-        1410,
-        975
+        14,
+        753,
+        246,
+        976
       ],
-      "source_index": 105,
+      "source_index": 114,
       "source_sheet": "kagehama_props.png"
     },
     "kagehama_houses_v2.png": {
@@ -1242,6 +1259,23 @@
       "source_index": 67,
       "source_sheet": "kagehama_props.png"
     },
+    "kagehama_market_stall_v3.png": {
+      "anchor": "bottom row via VillageWorld._draw_landmark",
+      "note": "market stall, lit lantern, indigo noren and goods crates; mirrored for the tea stall",
+      "role": "prop",
+      "size": [
+        148,
+        137
+      ],
+      "source_box": [
+        80,
+        76,
+        789,
+        732
+      ],
+      "source_index": 0,
+      "source_sheet": "market_stall_and_cart_props.png"
+    },
     "kagehama_sakura_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
       "note": "cherry in bloom",
@@ -1293,55 +1327,55 @@
       "source_index": 99,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_street_house_v2.png": {
+    "kagehama_street_house_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "street house, cut from the shop-row composite",
+      "note": "street house with the crest noren",
       "role": "house",
       "size": [
-        248,
-        201
+        232,
+        193
       ],
       "source_box": [
-        436,
-        775,
-        684,
-        976
+        618,
+        782,
+        850,
+        975
       ],
-      "source_index": 109,
+      "source_index": 115,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_street_shrine_v2.png": {
+    "kagehama_street_shrine_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "street shrine, cut from the shop-row composite",
+      "note": "village shrine, steps and lanterns",
       "role": "house",
       "size": [
-        161,
+        243,
         219
       ],
       "source_box": [
-        936,
+        850,
         757,
-        1097,
+        1093,
         976
       ],
-      "source_index": 110,
+      "source_index": 116,
       "source_sheet": "kagehama_props.png"
     },
-    "kagehama_street_teahouse_v2.png": {
+    "kagehama_street_teahouse_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "tea house with counter, cut from the shop-row composite",
+      "note": "long teahouse on the east end",
       "role": "house",
       "size": [
-        252,
-        206
+        314,
+        205
       ],
       "source_box": [
-        684,
+        1093,
         770,
-        936,
-        976
+        1407,
+        975
       ],
-      "source_index": 111,
+      "source_index": 117,
       "source_sheet": "kagehama_props.png"
     },
     "kagehama_street_v2.png": {
@@ -1548,9 +1582,9 @@
       "source_index": 70,
       "source_sheet": "kurogane_castle_props.png"
     },
-    "kurogane_castle_gatehouse_v2.png": {
+    "kurogane_castle_gatehouse_v3.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
-      "note": "lit gatehouse",
+      "note": "gatehouse, detached gate eave and leaf specks removed",
       "role": "landmark",
       "size": [
         337,
@@ -2229,16 +2263,20 @@
       "source_sheet": "realm_between_worlds_props.png"
     }
   },
-  "composite_rule": "reference groups whose silhouettes overlap have no full-height transparent gap, so they are shipped whole and labelled composite instead of being faked apart into single buildings; the two Kagehama home rows are the exception - their buildings do not overlap, so the cut lines were read off the gridded preview and the five pieces shipped as role house with their own source_box",
-  "generated": "2026-12-02",
+  "composite_rule": "reference groups whose silhouettes overlap are shipped whole and labelled composite instead of being faked apart into single buildings. The Kagehama home row is the exception: its buildings never share a wall, so each home was re-cut at the sheet x boundaries read off the roof, wall and ground gaps of the row, then trimmed to its own opaque silhouette. The v2 cuts used boundaries taken from the gridded preview that fell mid-object, so every v2 home carried part of its neighbour; those files are retired.",
+  "delivered_sheets": {
+    "market_stall_and_cart_props.png": "delivered 2026-12-06 as 42044d04-a399-46ef-9ae4-69c4807298c5.png: a 1774x887 transparent sheet holding one market stall left of x=878 and one abandoned hand cart right of it, each near 790px tall. Both were knocked out with a thresholded mask (which also drops the sub-8 alpha halo the sheet carries), split on the gap between them and downscaled once to landmark size, so unlike the reference cuts these two are rescaled and their source_box is measured in the delivered sheet."
+  },
+  "generated": "2026-12-06",
   "grid_note": "sizes are native reference pixels, not multiples of the 32px tile grid",
-  "method": "8-connected component labelling against the sheet corner colour, exterior flood fill so interior shadow stays opaque, tight crop, no pixels invented and no rescaling",
+  "method": "8-connected component labelling against the sheet corner colour, exterior flood fill so interior shadow stays opaque, tight crop, no pixels invented and no rescaling. Homes cut from the reference scene keep the alpha of the v2 silhouette they were rebuilt from, so their dark timber framing survives the flood fill.",
   "sliced_from_composite": [
-    "kagehama_house_merchant_v2.png",
-    "kagehama_house_shop_v2.png",
-    "kagehama_street_house_v2.png",
-    "kagehama_street_shrine_v2.png",
-    "kagehama_street_teahouse_v2.png"
+    "kagehama_house_merchant_v3.png",
+    "kagehama_house_shop_v3.png",
+    "kagehama_house_v3.png",
+    "kagehama_street_house_v3.png",
+    "kagehama_street_shrine_v3.png",
+    "kagehama_street_teahouse_v3.png"
   ],
   "source_pack": "ONIKAGE_32px_GameReady_Starter_Assets / reference_art"
 }

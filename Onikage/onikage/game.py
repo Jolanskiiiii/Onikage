@@ -1945,7 +1945,9 @@ class Game:
 
         if self._minimap_cache_key != cache_key or self._minimap_base is None:
             inner = diameter - 12
-            scale = min(inner / cols, inner / rows)
+            # Cover the dial rather than fit inside it: a fitted map leaves black
+            # bands across the circle, which reads as a broken widget.
+            scale = max(inner / cols, inner / rows)
             map_w, map_h = max(1, round(cols * scale)), max(1, round(rows * scale))
             offset_x, offset_y = (diameter - map_w) // 2, (diameter - map_h) // 2
             map_surface = pygame.Surface((cols, rows))
@@ -1966,7 +1968,7 @@ class Game:
 
             for building in getattr(self.world, "buildings", []):
                 mx, my = point(building.centerx, building.centery)
-                pygame.draw.rect(base, (191, 151, 105), (mx - 2, my - 2, 4, 4))
+                pygame.draw.rect(base, (216, 206, 183), (mx - 2, my - 2, 4, 4))
             for attr, color in (("shrine_rect", (255, 218, 125)), ("villager", (245, 157, 190)), ("wraith", (196, 145, 255))):
                 obj = getattr(self.world, attr, None)
                 rect = obj if isinstance(obj, pygame.Rect) else getattr(obj, "rect", None)
@@ -1975,15 +1977,6 @@ class Game:
 
             mask = pygame.Surface((diameter, diameter), pygame.SRCALPHA)
             pygame.draw.circle(mask, (255, 255, 255, 255), (radius, radius), radius - 2)
-            pygame.draw.circle(base, (112, 88, 58, 250), (radius, radius), radius, 2)
-            pygame.draw.circle(base, (164, 139, 101, 245), (radius, radius), radius - 2, 2)
-            for angle in range(45, 405, 90):
-                stud = (
-                    radius + round((radius - 1) * math.cos(math.radians(angle))),
-                    radius + round((radius - 1) * math.sin(math.radians(angle))),
-                )
-                pygame.draw.circle(base, (214, 181, 118, 250), stud, 2)
-                pygame.draw.circle(base, (55, 43, 31, 250), stud, 2, 1)
             self._minimap_cache_key = cache_key
             self._minimap_base = base
             self._minimap_mask = mask
@@ -2007,8 +2000,24 @@ class Game:
         pygame.draw.circle(radar, (30, 24, 17), (player_x, player_y), 4, 1)
         radar.blit(self._minimap_mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
         self.screen.blit(radar, (center[0] - radius, center[1] - radius))
+        # The bezel is painted after the circular mask: drawn into the cached dial
+        # it lands outside the mask and is multiplied away, leaving the map to float
+        # on the grass with no frame.
+        pygame.draw.circle(self.screen, (9, 10, 13), center, radius + 4, 5)
+        pygame.draw.circle(self.screen, theme.PALETTE["gold_dark"], center, radius + 1, 2)
+        pygame.draw.circle(self.screen, (214, 181, 118), center, radius - 1, 1)
+        for angle in range(45, 405, 90):
+            stud = (
+                center[0] + round((radius + 2) * math.cos(math.radians(angle))),
+                center[1] + round((radius + 2) * math.sin(math.radians(angle))),
+            )
+            pygame.draw.circle(self.screen, (214, 181, 118), stud, 3)
+            pygame.draw.circle(self.screen, (55, 43, 31), stud, 3, 1)
         label = self.small_font.render("MAP", True, (220, 202, 164))
-        self.screen.blit(label, (center[0] - label.get_width() // 2, center[1] - radius - 17))
+        shadow = self.small_font.render("MAP", True, (8, 9, 12))
+        spot = (center[0] - label.get_width() // 2, center[1] - radius - 21)
+        self.screen.blit(shadow, (spot[0] + 1, spot[1] + 1))
+        self.screen.blit(label, spot)
 
     def _draw_mask_hud(self) -> None:
         if self.player is None:
@@ -2131,41 +2140,52 @@ class Game:
             "experience", panel.x + 13, panel.y + 78, 178, 7,
             xp_ratio, theme.PALETTE["experience"],
         )
-        xp_text = "MAX XP" if xp_needed == 0 else f"XP {self.player.experience}/{xp_needed}"
-        xp_label = self.small_font.render(
-            theme.fit_text(self.small_font, xp_text, 74), True, (184, 208, 211)
-        )
-        self.screen.blit(xp_label, (panel.x + 196, panel.y + 74))
+        # One readout column keeps the meters legible and fills the dead space at
+        # the right of the card; an empty XP meter alone reads as a broken widget.
+        for label, value, row_y in (
+            ("HP", f"{self.player.health}/{self.player.max_health}", panel.y + 44),
+            ("STA", f"{round(self.player.stamina)}/{round(self.player.max_stamina)}",
+             panel.y + 62),
+            ("XP", "MAX" if xp_needed == 0 else f"{self.player.experience}/{xp_needed}",
+             panel.y + 76),
+        ):
+            self._draw_hud_readout(label, value, panel, row_y)
 
         weapon_slot = WEAPON_ORDER.index(self.player.weapon_inventory.equipped) + 1
         weapon_text = (
             f"{self.player.weapon_inventory.definition.display_name.upper()}  [{weapon_slot}]"
             f"   RATIONS {self.player.rations}"
         )
-        weapon_icon = theme.icon("weapon", 15)
+        weapon_icon = theme.icon("weapon", 18)
         if weapon_icon is not None:
-            self.screen.blit(weapon_icon, (panel.x + 13, panel.y + 96))
+            self.screen.blit(weapon_icon, (panel.x + 13, panel.y + 95))
         weapon_label = self.small_font.render(
-            theme.fit_text(self.small_font, weapon_text, panel.width - 46),
+            theme.fit_text(self.small_font, weapon_text, panel.width - 49),
             True, (211, 183, 137)
         )
-        self.screen.blit(weapon_label, (panel.x + 33, panel.y + 96))
+        self.screen.blit(weapon_label, (panel.x + 36, panel.y + 96))
 
-        # Quest objective is deliberately smaller than the character card.
+        # Quest objective is deliberately smaller than the character card, and it
+        # only takes the height its text actually needs; a fixed card sits half
+        # empty through the opening minutes of the game.
         tracked_quest = self._tracked_quest()
-        quest_panel = pygame.Rect(self.SCREEN_SIZE[0] - 414, 18, 396, 94)
+        card_height = 94 if tracked_quest is not None else 68
+        quest_panel = pygame.Rect(self.SCREEN_SIZE[0] - 414, 18, 396, card_height)
         theme.panel(self.screen, quest_panel, "quest")
-        journal_mark = theme.icon("quest", 16)
-        if journal_mark is not None:
-            self.screen.blit(journal_mark, (quest_panel.right - 27, quest_panel.y + 10))
+        # A rule under the heading rather than a lone glyph in the corner: the
+        # mark had nothing to align to and read as a stray icon.
+        theme.separator(
+            self.screen,
+            pygame.Rect(quest_panel.x + 12, quest_panel.y + 30, quest_panel.width - 24, 6),
+        )
         if tracked_quest is None:
             heading = self.small_font.render("CURRENT OBJECTIVE", True, (204, 177, 129))
             guidance = self.small_font.render(
                 "Speak with villagers to discover their stories.",
                 True, (172, 158, 135)
             )
-            self.screen.blit(heading, (quest_panel.x + 12, quest_panel.y + 10))
-            self.screen.blit(guidance, (quest_panel.x + 12, quest_panel.y + 39))
+            self.screen.blit(heading, (quest_panel.x + 12, quest_panel.y + 9))
+            self.screen.blit(guidance, (quest_panel.x + 12, quest_panel.y + 41))
         else:
             status = "TURN IN" if tracked_quest.status == QuestStatus.READY_TO_TURN_IN else "TRACKING"
             heading = self.small_font.render(
@@ -2178,26 +2198,38 @@ class Game:
             self._draw_wrapped_text(
                 tracked_quest.current_objective,
                 self.small_font,
-                (quest_panel.x + 12, quest_panel.y + 34),
+                (quest_panel.x + 12, quest_panel.y + 41),
                 quest_panel.width - 24,
                 (213, 204, 184),
                 max_lines=2,
             )
 
-        # Compact control hint replaces the two oversized permanent strips.
-        control_text = "WASD MOVE   LMB/RMB ATTACK   E INTERACT   V MASK   Q SKILL   I INVENTORY   J JOURNAL"
+        # Compact control hint replaces the two oversized permanent strips. The
+        # strip panel keeps a whole frame at this height, and the pairs are read
+        # apart by a separator rather than by wide spaces the pixel font blurs.
+        control_text = ("WASD MOVE  ·  LMB/RMB ATTACK  ·  E INTERACT  ·  V MASK"
+                        "  ·  Q SKILL  ·  I INVENTORY  ·  J JOURNAL")
         hint = self.small_font.render(control_text, True, (202, 187, 160))
         hint_panel = pygame.Rect(
-            (self.SCREEN_SIZE[0] - hint.get_width() - 28) // 2,
-            self.SCREEN_SIZE[1] - 37,
-            hint.get_width() + 28,
-            25,
+            (self.SCREEN_SIZE[0] - hint.get_width() - 40) // 2,
+            self.SCREEN_SIZE[1] - 44,
+            hint.get_width() + 40,
+            34,
         )
-        theme.panel(self.screen, hint_panel, "hud", alpha=232)
-        self.screen.blit(hint, (hint_panel.x + 14, hint_panel.y + 5))
+        theme.panel(self.screen, hint_panel, "strip", alpha=236)
+        self.screen.blit(hint, (hint_panel.x + 20, hint_panel.centery - hint.get_height() // 2))
 
         if self.notice_time > 0:
             self._draw_notice(self.notice)
+
+    def _draw_hud_readout(self, name: str, value: str, panel: pygame.Rect, y: int) -> None:
+        """Two-column meter caption: keys share a left edge, numbers a right edge."""
+        numbers = self.small_font.render(
+            theme.fit_text(self.small_font, value, 56), True, (196, 186, 160)
+        )
+        key = self.small_font.render(name, True, (143, 126, 101))
+        self.screen.blit(numbers, (panel.right - 14 - numbers.get_width(), y))
+        self.screen.blit(key, (panel.right - 92, y))
 
     def _draw_resource_row(
         self,

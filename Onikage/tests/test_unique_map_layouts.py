@@ -597,6 +597,18 @@ class MapPlacementRegressionTests(unittest.TestCase):
                         for column, row in self._tiles(rect)
                     ))
 
+    def test_chapter_landmarks_stand_on_their_declared_ground_row(self):
+        """The blit lift is only a depth key while each sprite base is its last row."""
+        canvas = pygame.Surface((320, 320), pygame.SRCALPHA)
+        for kind in VillageWorld.LANDMARK_PROPS:
+            image = VillageWorld._landmark_surface(kind)
+            with self.subTest(kind=kind):
+                self.assertEqual(image.get_bounding_rect().bottom, image.get_height())
+                canvas.fill((0, 0, 0, 0))
+                VillageWorld._draw_landmark(canvas, 160, 160, kind, pygame.Vector2(0, 0))
+                self.assertEqual(canvas.get_bounding_rect().bottom,
+                                 160 + VillageWorld.LANDMARK_LIFT)
+
     def test_chapter_prop_bases_stay_off_roads(self):
         """Tall props may overhang a path, but their plinths must stand on turf."""
         lantern = sprite("kagehama_lantern.png").get_bounding_rect()
@@ -734,9 +746,12 @@ class ReferencePropLibraryTests(unittest.TestCase):
                     tuple(entry["size"]))
                 self.assertEqual(len(entry["source_box"]), 4)
                 self.assertGreaterEqual(entry["source_index"], 0)
-                self.assertTrue(entry["source_sheet"].endswith("_props.png"))
-                self.assertEqual(entry["anchor"],
-                                 "bottom-centre via region_props._grounded_origin")
+                self.assertTrue(
+                    entry["source_sheet"].endswith("_props.png")
+                    or entry["source_sheet"] in self.manifest["delivered_sheets"])
+                self.assertIn(entry["anchor"], (
+                    "bottom-centre via region_props._grounded_origin",
+                    "bottom row via VillageWorld._draw_landmark"))
 
     def test_legacy_sheets_were_left_untouched(self):
         legacy = V2_DIR.parent
@@ -782,6 +797,9 @@ class ReferencePropLibraryTests(unittest.TestCase):
         sheets are provenance rather than scenery.
         """
         painted = set(VILLAGE_TREES)
+        # Kagehama's chapter landmarks come from the same library but reach the
+        # screen through VillageWorld._landmark_surface, not a region layout slot.
+        painted.update(name for name, _mirrored in VillageWorld.LANDMARK_PROPS.values())
         for world_type in ALL_WORLDS:
             world = world_type()
             view = pygame.Rect(0, 0, *world.WORLD_SIZE)

@@ -5,7 +5,7 @@ from functools import lru_cache
 from onikage.art.objects.region_props import V2_DIR, prop_surface, sprite
 
 # Reference-pack homes and trees, cut from the 32px pack sheets (v2/manifest.json).
-VILLAGE_HOUSE = "kagehama_house_v2.png"
+VILLAGE_HOUSE = "kagehama_house_v3.png"
 VILLAGE_TREES = (
     "kagehama_tree_v2.png",
     "kagehama_tree_v2b.png",

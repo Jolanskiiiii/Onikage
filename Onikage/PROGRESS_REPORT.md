@@ -2,7 +2,7 @@
 
 ## Project progress
 
-**Latest status:** the dated sections below are append-only, so the milestone line that follows describes the pass it was written during. As of 2026-12-06 the suite is 389 tests, and the newest work is the Phase 1 interface redesign and supporting asset pack.
+**Latest status:** the dated sections below are append-only, so the milestone line that follows describes the pass it was written during. As of 2026-12-06 the suite is 390 tests, and the newest work re-cuts the Kagehama homes from the reference scene and finishes the interface pass on a fresh LV1 frame.
 
 **Current milestone:** All five guardian regions, gated campaign travel, persistent guardian defeats, a dedicated Final Choice screen with three saved endings, expanded maps, radar/minimap support, supplied NPC/enemy sprite integration, 90 authored quests, and 609 fixed encounters are implemented. Automated compilation, 231 regression tests, save migration, all 785 target reachability checks, full-settlement spawn-clearance checks, fixed quest-stage enemy activation with a small always-visible Kagehama ambience set, and headless regional/UI rendering pass. A collider-aware main-plus-side pacing model exceeds three hours; a complete manual human first-playthrough remains outstanding.
 
@@ -589,3 +589,161 @@ Requested as "find bugs and finalize everything implement every asset on to ever
 - That last one is worth keeping as a lesson. The tint was applied with `Surface.blit(tint, pos, special_flags=pygame.BLEND_PREMULTIPLIED)`, which in pygame 2.6.1 writes the tint's alpha into the destination as well - a fully transparent pixel came back at alpha 70, so the icon's empty corners became a visible plate. `BLEND_RGB_ADD` blends the colour channels and leaves the alpha channel alone, which is what a silhouette tint needs; verified by reading the alpha row before and after.
 - Verification: `py -3.13 -m compileall -q onikage tests` clean; `py -3.13 -m unittest discover -s tests -q` reports 389 tests OK in about 6.2s, up from 367 - twenty-two new cases in `tests/test_ui_pack.py` covering asset presence at authored size, nine-slice output geometry, corner fidelity, the missing-asset fallback path, cache isolation, bar and separator behaviour, `fit_text` truncation, chapter banner placement, and every screen drawing a full frame at 1280x720. On top of the suite, a headless harness drives the real `Game` object through eleven states and writes PNGs, and those frames were inspected and cropped at 2x-4x zoom across six capture rounds; the screenshots are what found all six layout defects above.
 - Not verified: nobody has played this build. Menu navigation, hover feedback and the feel of the new panels at a real framerate, on real hardware, with audio enabled, are all still unconfirmed, and the frozen `dist/ONIKAGE` executable predates this pass, so it does not contain the new pack.
+## Houses still bleed, and the HUD still reads empty (2026-12-06)
+
+- Reported from a live playtest screenshot: "houses are still broken and UI still not good". Both halves reproduce in a fresh LV1 Kagehama new game - a state no earlier harness had ever rendered. The previous captures were an LV12 mid-game save, so these defects sat outside the sampled state, not outside the build.
+- The homes are wrong in the artwork files themselves, not in their placement. The reference pack paints its buildings inside one continuous night scene where neighbouring houses touch through shared ground, fences and foliage, so the v2 cut lines (x=292, 434, 684, 936), which had been read off a gridded preview rather than measured, all land mid-object. Every v2 home therefore carried a strip of its neighbour plus floating leaf and timber fragments.
+- Two direct approaches to the sheet were tried and abandoned. Colour-distance flood fill cannot separate a building from that scene: the background is about (12,16,19) and the buildings' own outlines are about (6,10,14), so the fill flows along the silhouette and dissolves the timber framing at any usable threshold. Connected-component area filtering is equally unusable because those same dark outlines split one building into many 100-1000px parts, so an area floor that removes debris also punches holes in every roof and wall.
+- What worked was to recombine the already-shipped v2 sprites back into sheet coordinates using their own manifest `source_box` origins, then crop at measured structural gaps. This keeps the original pipeline's alpha rule, where an interior shadow stays opaque instead of turning translucent. Measured row structure: buildings at x 14..246, 246..415, 440..618, 618..850, 850..1093, 1093..1407, watchtower 1407..1533; roofline y756; ground plinth y974.
+- Six new files replace six v2 homes, each verified on a grass mat and again inside a rendered frame: `kagehama_house_v3.png` (232x223), `kagehama_house_shop_v3.png` (169x227), `kagehama_house_merchant_v3.png` (178x201), `kagehama_street_house_v3.png` (232x193), `kagehama_street_shrine_v3.png` (243x219), `kagehama_street_teahouse_v3.png` (314x205). The retired v2 files were git-tracked, so they stay recoverable.
+- The other chapters' wired homes were audited the same way. Only `kurogane_castle_gatehouse_v2` bled; `kurogane_castle_gatehouse_v3.png` (337x265) drops a detached 1103px gate eave and the sub-60px leaf specks around it.
+- Wiring: `art/environments/village.py` `VILLAGE_HOUSE`, the `houses` tuple and the Kurogane landmark row in `art/objects/region_props.py`, `HOUSE_SPRITES` in `onikage/village.py`, and `region_props/v2/manifest.json` - six v2 entries removed, seven v3 entries added, `asset_count` unchanged at 131, and `method`/`sliced_from_composite` rewritten to record the measured-boundary re-cut and why the v2 cuts bled.
+- The interface defects came from zoomed crops of the same fresh frame, not from tests. The minimap's gold ring and four studs were drawn into the cached dial and then multiplied away by the circular mask, so the map floated on the grass with no bezel at all. The control hint used a 32px-margin panel at 30px tall, and `sliced()` caps a corner at `height // 2`, so its brackets were chopped in half and the crimson corner seals became stray red dots. The XP meter had no number beside it, which reads as a broken widget. The objective card kept a fixed height that sat half empty through the opening minutes and carried one lone glyph with nothing to align to. The weapon slot's 15px glyph read as a stray slash.
+- Fixes: the bezel, studs and `MAP` caption are now drawn on the screen after the mask, with a one-pixel shadow so the caption stays legible over tiles; `panel_strip.png` (48x48 on a 16px margin, derived from `panel_hud` by repeating a bracket-free 16px window found on the source edge) plus a `PANEL_SLICES` override, and the hint bar raised to 34px so `height // 2` reaches the margin; a two-column readout where `HP`/`STA`/`XP` share a left edge at `panel.right - 92` and their numbers share a right edge at `panel.right - 14`; `round()` on `max_stamina`, which is a float and was printing `100/100.0` and getting ellipsised; objective-card height follows its content and a gold separator replaces the floating icon; the weapon glyph is 18px.
+- Verification: `py -3.13 -m compileall -q onikage tests` clean; `py -3.13 -m unittest discover -s tests -q` reports 390 tests OK, up from 389 - one new case asserts the strip's four corners survive a 640x34 bar pixel for pixel, and the HUD assertion moved from the old single `XP 10/50` string to the split key and value. A headless harness then drove a real fresh LV1 new game through field, inventory, journal and dialogue, with `_save_progress` patched out so the player's own save was never touched, and the HUD card, objective card, control strip and minimap were cropped at 2.5x-3x and read.
+- Still open, and it needs a decision first: the village landmarks are not pack art. `village.py::_landmark_surface` paints procedural ellipse wells, carts and gardens, and loads two legacy flat boards - `market_stall.png` and `tea_stall.png`, 176x132 with thick outlines, a gradient roof and a grey shadow ellipse - that sit in front of the new homes and read as a different game. The reference pack does ship a real well (`kagehama_well_v2.png`, 87x77), barrels, crates, a signpost, lanterns and flowers, so those landmarks can be wired to supplied art; there is no cart anywhere in the pack, so a cart would have to be recreated for consistency.
+- Not verified: nobody has walked through the village since the re-cut, and the frozen `dist/ONIKAGE` build predates both this pass and the Phase 1 pack.
+
+## Akihiro finally has a combat animation set (2026-12-06)
+
+- The delivered sheet is exactly the requested geometry: 192x320, four facing columns (down, left, up, right) by five state rows (idle, walk, attack, hurt, death), 48x64 cells, real per-pixel alpha. Gutters measured at x 48/96/144 and y 64/128/192/256, so nothing needed re-gridding.
+- Two defects were measurable rather than cosmetic. The lowest opaque row of each cell's body: idle 62, walk 62-63, attack 58, hurt 55, death 47-48. Because the cell is drawn two times the collision body, that means the swing lifted him four pixels off the ground, a flinch seven, and the corpse floated fourteen. Two cells also carried pixels detached from the silhouette: eleven pixels at (44,39)-(47,42) beside attack/down, and three at (47,40)-(47,42) beside death/up.
+- The repair is arithmetic on the delivered pixels, not a redraw. Every cell is translated as a block until its body reaches the idle baseline of 62, never lifted once it is at or below it (the two stride frames that plant at 63 are left alone), and any connected component that neither touches nor sits inside the body's box is erased. Opaque pixel count went 19,782 to 19,768, exactly the fourteen fleck pixels. Nothing was recoloured, rescaled or interpolated.
+- New file `onikage/art/characters/akihiro_sheet_v2.png` (62,391 bytes). The superseded `akihiro_sheet.png` stays on disk, unreferenced, as the record of the earlier pack.
+- `art/characters/player_sprite.py` is rewritten around the transposed contract, facings as columns and states as rows, and exposes `player_animation_frame(animation, direction)` while keeping `player_frame(direction, frame)` so the battle portrait still works. The atlas cell is cached as a master and copied at the public boundary: the first version cached the copy, so one veil tint dimmed every later frame of that pose - the same hazard the interface pack already hit.
+- `Player` gains `attack_pose` and `hurt_time` plus an `animation()` that resolves worst state first (death, hurt, attack, then walk or idle). `Player.draw()` picks the pose and leaves the collision body alone: the cell blits at `(x-12, y-28)`, so its feet land on `y-28+64`, which is exactly `rect.bottom`, and the shadow ellipse did not move.
+- `RealtimeCombat` drives the two new states. `update()` mirrors the pose from the attack instance itself rather than a timer, so hit-stop cannot freeze him mid-slash, and `_try_attack_hit()` gives the player a 0.3 second flinch when a hit lands on him.
+- Writing the tests surfaced two real bugs in the new code. A victory landed mid-swing returned from `update()` before the pose was cleared, leaving Akihiro frozen in the attack pose after the fight; the mirror now also requires `not self.finished`. The other is the shared-cache dimming above, which the copy test caught.
+- Verification: `py -3.13 -m compileall -q onikage tests` clean; `py -3.13 -m unittest discover -s tests -q` reports 402 tests OK, up from 390. Twelve new cases in `tests/test_player_animation.py` cover the atlas contract, all twenty poses being present and non-empty, the grounding line, the detached-fleck rule, name fallback, stride alternation, cache isolation, pose priority, flinch expiry, draw not moving the rect, and the combat mirror. The two art assertions were also run against the raw delivered sheet: they fail there, three rows off the line and exactly two flecks, and pass on the repaired file, so they are guards rather than tautologies. A headless harness then drove a real fresh LV1 game through the live camera and `Player.draw`, and the idle, walk, attack, hurt and death crops confirm the feet sit on the ground in the world and not only in the atlas.
+- `README.md`'s claims line moved with the work: 402 tests, the eighth nine-slice panel, the animation atlas, and the v3 home re-cut are now stated there.
+- Not verified: nobody has watched the swing or the flinch land during an actual fight, and the frozen `dist/ONIKAGE` build predates this sheet.
+
+## Kagehama's stall and wrecked cart arrived as sprites (2026-12-06)
+
+- What the chapter asks for: two lines of quest text name these props ("the register is
+  still beneath the market awning", "abandoned southern market cart"), so they could not be
+  stood in for with crate piles. They were agreed as two separate sprites rather than one
+  combined scene, so each can be placed and reused on its own.
+- What arrived: four style variants, each a 1774x887 transparent PNG holding a market stall
+  left of centre and an abandoned hand cart right of it, drawn about 790px tall for a village
+  that paints landmarks near house scale. All four were checked for genuine per-pixel alpha
+  (corners `(0,0,0,0)`) and measured with `pygame.mask` connected components before choosing.
+- Chosen: variant 4 for both objects, because one generation keeps the line weight and palette
+  consistent between them. Its stall has a lit interior with the strongest lantern glow, which
+  is the read that matters in a night village, and its cart unambiguously reads as wrecked
+  (tilted, tattered canvas, spilled sack, broken planks), which is what the quest says it is.
+  It also carried the fewest semi-transparent fringe samples of the four: 1114 against
+  1588, 1825 and 1800.
+- Measured before cutting: stall `477503 px` at `<rect(80, 76, 789, 732)>`, cart `276095 px`
+  at `<rect(900, 193, 826, 611)>`, plus one intentional 529 px island at
+  `<rect(1432, 742, 31, 20)>` — the spilled grain, which stays — and one 1x26 sliver. The
+  other 130 components hold 285 px between them and are anti-aliasing debris, so anything
+  under 20 px is dropped.
+- The first cut was wrong and the numbers said so. Trimming with `Surface.get_bounding_rect()`
+  reported the stall region as 871x854 and the cart as 878x858, because that method counts any
+  pixel with alpha above zero and the sheet carries a wide halo under the threshold. The
+  scaled files came out 151x148 with their lowest opaque pixel at row 134: the object was
+  floating inside its own canvas and about 14% smaller than authored. The fix is to knock the sheet
+  out with the thresholded mask itself — `from_surface(sheet, threshold=8)`,
+  `connected_components()`, the survivors re-composed into an alpha surface, then
+  `BLEND_RGBA_MULT` — and trim by the mask box. Final sizes 148x137 and 112x83, with the base
+  row equal to the file height in both, verified after downscaling because a rescale can round
+  a soft edge away and re-open the box.
+- Wiring: `VillageWorld.LANDMARK_PROPS` now maps the five chapter landmark kinds to pack
+  files, and `_landmark_surface` is a lookup plus a mirror instead of a paint routine. The tea
+  stall is the market stall flipped horizontally so the village's two awnings never read as one
+  sprite; it sits 900px from the nearest market. The procedural well and garden were the last
+  landmark paint left in the village and are replaced by `kagehama_well_v2.png` and
+  `kagehama_flowers_v2b.png` from the prop library, so no landmark is drawn from ellipses any
+  more. The legacy `market_stall.png` and `tea_stall.png` stay on disk as the art they were
+  cut from, unreferenced.
+- Grounding: `LANDMARK_LIFT = 8` is now both the row the blit puts under the anchor and the
+  depth-sort key, which is only honest while a pack landmark's base is its last row. The old
+  hand-tuned offsets (`market: 7`) were correct for the legacy files, whose opaque base sat one
+  row above the canvas edge; the new sprites have no footer, so the key moves to the full lift.
+  A new test draws each of the five kinds into an empty canvas and asserts the painted base row
+  equals the row the sorter uses, so a future sprite with a transparent footer fails there
+  instead of silently sorting a stall behind the player standing in front of it.
+- Re-sited: the southern market moved from `y=1500` to `y=1508`. The stall is 15px narrower
+  than the legacy art but 5px taller, and its rect reached road tiles `(31, 42)` and `(32, 42)`.
+  `test_chapter_landmark_paint_stays_off_roads` tests the whole sprite rect, not the silhouette,
+  so it caught this on the first run; the other six landmark slots were already clear.
+- Manifest: `region_props/v2/manifest.json` went 131 to 133 entries. A new `delivered_sheets`
+  block names the delivered file (`42044d04-a399-46ef-9ae4-69c4807298c5.png`), records that
+  these two are rescaled — unlike the reference cuts, which are "no pixels invented and no
+  rescaling" — and gives the split line, so `source_box` values are read in the delivered sheet.
+- Tests changed on purpose: the library test's anchor assertion accepts the landmark grounding
+  string as well as the prop one, its source-sheet rule accepts a name listed in
+  `delivered_sheets`, and `test_every_pack_prop_is_painted_by_some_chapter` now counts the
+  `LANDMARK_PROPS` values as painted, because chapter landmarks reach the screen through
+  `_landmark_surface` rather than a region layout slot.
+- Verification: `py -3.13 -m compileall -q onikage tests` clean; `py -3.13 -m unittest
+  discover -s tests -q` reports 403 tests OK, up from 402. All seven landmark sites were
+  photographed through the real `Game`, camera and `VillageWorld.draw`/`draw_foreground`, three
+  of them with Akihiro placed at the base for scale, and then stepped through 30 frames of
+  `_update`/`_draw` at each site without an exception.
+- Not verified: nobody has walked past the stall and the cart in a running game to judge the
+  scale by eye, and the frozen `dist/ONIKAGE` build predates both sprites.
+
+## The five cursed masks came out of the atlas (2026-12-07)
+
+- Why this was next: the master prompt names extracting the five masks as the immediate
+  priority, and the icons in the game were a stand-in. They had been generated with the image
+  tool from a style brief, which is why two of them disagreed with the canon the regions
+  already encode - Grief, the Drowned Temple mask, was a pale serene face, and Deception, the
+  Realm Between Worlds mask, was a purple fox.
+- Source: `character_world_combat_atlas_reference.png` from the delivered Complete Art
+  Workpack, under `art/production_reference`. It is 1536x1024 and completely opaque, so the
+  masks had to be keyed out rather than sliced. Their row was located by column-occupancy
+  gutters, not by an assumed cell pitch: the five sit at sheet y 338..430 across x 470..858,
+  left to right deception, wrath, grief, fear, pride.
+- Method: a border-seeded flood that compares each pixel to the border pixel it was reached
+  from, run inside a tight per-mask crop, then the largest connected component, then a trim to
+  its bounding box. Tolerances were swept 16 to 64 on all five; the bounding boxes are stable
+  from 32 upward, so 56 was taken for the four oni and 64 for the fox, which sits closest to
+  the maroon backdrop.
+- The hard part was an enclosed island. Between the fox's ears is a grey band of vignette that
+  no border flood can reach - a darker strip shields it from the crop edge and both ears shield
+  it from the sides. Raising the tolerance did not help (3744 px at 64, 3517 at 96, band still
+  there), and the chain-flood variants that step from pixel to predecessor were rejected: they
+  creep through the artwork's own soft shading and ate 3200 to 4900 px of mask. What works is a
+  second flood seeded only from the top 18 rows and only from the flat warm mid-grey the island
+  is made of (min channel at least 95, max at most 195, channel spread at most 45), growing
+  within 40 of its seed.
+- That second flood has to test a neighbour before marking it. The first version marked on
+  enqueue and tested on pop, which quietly deleted the fox's ear tips: the bounding box top
+  moved from row 3 to row 7. The corrected walk leaves the ears alone.
+- The island pass is a near no-op on the other four, which is the check that the rule is not
+  eating artwork: wrath 0 px, grief 21, fear 2, pride 0, deception 193.
+- Files added, none overwritten: `onikage/art/ui/masks/mask_wrath_v2.png` 60x90,
+  `mask_grief_v2.png` 60x90, `mask_fear_v2.png` 59x90, `mask_pride_v2.png` 59x90,
+  `mask_deception_v2.png` 59x91. Each one's masked extent equals its own rect, so nothing is
+  floating inside a padded canvas. The five legacy 128x128 files stay on disk as the fallback.
+- Renderer: `theme._mask_master` now prefers `mask_<kind>_v2.png` and falls back to
+  `mask_<kind>.png`, so deleting a cut costs polish and not a crash. `theme.mask_icon` was
+  calling `smoothscale(source, (size, size))`, which squashed a 2:3 portrait into a square and
+  flattened the horn spread every mask is recognised by; it now scales on the shorter axis and
+  centres the result. The returned surface is still exactly `size` square because the HUD, the
+  inventory card and the village pickup all place it by that number.
+- Canon now reads right on screen: red oni for Wrath/Inferno Slash/Burning Village, blue for
+  Grief/Spirit Veil/Drowned Temple, purple for Fear/Shadow Step/Whispering Cedar Forest, gold
+  for Pride/Heavenly Judgment/Fallen Kurogane Castle, white kitsune for Deception/Phantom
+  Double/Realm Between Worlds.
+- Manifest: the `masks` section in `onikage/art/ui/manifest.json` was rewritten around the two
+  generations - `master_rule` and `fit_rule` describe the loader, `v2` records the source
+  sheet, the method, both tolerances, the five source boxes, the five cut sizes and the island
+  pixel counts, and `legacy` keeps the image-tool note plus the colour drift that motivated the
+  replacement. `provenance` gained `keyed_from_character_atlas`.
+- Tests changed on purpose: two added to `test_ui_pack.py`.
+  `test_v2_mask_masters_replace_the_generated_set_as_the_preferred_art` requires each v2 file
+  to exist, be portrait, be trimmed to its own pixels and be what `_mask_master` actually
+  returns. `test_mask_icon_fits_a_portrait_master_instead_of_squashing_it` requires a 48 slot
+  to stay 48 tall, narrower than tall, keep the master's aspect within 0.06 and keep all four
+  corners transparent. The older roster test still checks the legacy 128x128 set, because the
+  fallback has to stay loadable.
+- Verification: `py -3.13 -m compileall -q onikage tests` clean; `py -3.13 -m unittest discover
+  -s tests -q` reports 405 tests OK, up from 403. The exploration mask strip and the inventory
+  mask cards were captured through the real `Game._draw()`, and all 60 slot combinations - four
+  sizes, five masks, plain/equipped/locked - were asserted square with a filled silhouette.
+- Not verified: nobody has looked at these on a real display mid-play, and the frozen
+  `dist/ONIKAGE` build predates the cuts.

@@ -13,7 +13,8 @@ from onikage.art.environments.village import (
 )
 from onikage.art.objects.village import draw_lantern_lighting, draw_village_object
 from onikage.art.objects.region_props import (
-    blit_grounded, draw_region_prop, grounded_origin, prop_metrics, region_depth_entries, sprite,
+    blit_grounded, draw_region_prop, grounded_origin, prop_metrics, prop_surface,
+    region_depth_entries,
 )
 from onikage.art.tiles.edges import (EDGE_VARIANTS, NEIGHBOURS, neighbour_mask,
                                      road_edge_overlay, tile_variant)
@@ -131,11 +132,11 @@ class VillageWorld:
     # reference pack supplies for it, so no two neighbours read as the same building.
     HOUSE_SPRITES = (
         VILLAGE_HOUSE,
-        "kagehama_street_house_v2.png",
-        "kagehama_house_merchant_v2.png",
-        "kagehama_street_teahouse_v2.png",
-        "kagehama_house_shop_v2.png",
-        "kagehama_street_shrine_v2.png",
+        "kagehama_street_house_v3.png",
+        "kagehama_house_merchant_v3.png",
+        "kagehama_street_teahouse_v3.png",
+        "kagehama_house_shop_v3.png",
+        "kagehama_street_shrine_v3.png",
     )
     # Chapter exits are cut from the same reference pack as the scenery, so the travel
     # torii and each region's return arch read as built gates rather than interface.
@@ -288,7 +289,7 @@ class VillageWorld:
             (890, 875, "well"),
             (650, 930, "cart"),
             (1430, 1120, "tea_stall"),
-            (976, 1500, "market"),
+            (976, 1508, "market"),
             (430, 1390, "garden"),
         ]
         self._load_quest_sites()
@@ -915,56 +916,40 @@ class VillageWorld:
                     return True
         return False
 
+    # Chapter landmarks drawn from delivered pack art. The tea stall mirrors the
+    # market stall so the village's two awnings never read as one sprite.
+    LANDMARK_PROPS = {
+        "market": ("kagehama_market_stall_v3.png", False),
+        "tea_stall": ("kagehama_market_stall_v3.png", True),
+        "cart": ("kagehama_cart_v3.png", False),
+        "well": ("kagehama_well_v2.png", False),
+        "garden": ("kagehama_flowers_v2b.png", False),
+    }
+    # Pack landmark sprites are authored with their base on the last row, so the
+    # row the blit lifts under the anchor is also the row depth sorting keys on.
+    LANDMARK_LIFT = 8
+
     @staticmethod
     @lru_cache(maxsize=5)
     def _landmark_surface(kind: str) -> pygame.Surface:
-        """Load handcrafted market assets and cache supporting landmark surfaces."""
-        names = {"market": "market_stall.png", "tea_stall": "tea_stall.png"}
-        if kind in names:
-            return sprite(names[kind])
-        sizes = {"well": (58, 42), "cart": (70, 42), "garden": (88, 42)}
-        w, h = sizes[kind]
-        image = pygame.Surface((w, h), pygame.SRCALPHA)
-        if kind == "well":
-            pygame.draw.ellipse(image, (0, 0, 0, 90), (3, 28, 52, 12))
-            pygame.draw.ellipse(image, (48, 55, 54), (5, 13, 48, 25))
-            pygame.draw.ellipse(image, (111, 119, 111), (8, 10, 42, 22))
-            pygame.draw.ellipse(image, (23, 40, 43), (14, 13, 30, 14))
-            pygame.draw.arc(image, (173, 163, 137), (8, 10, 42, 22), 0, 3.14, 2)
-            pygame.draw.line(image, (68, 43, 30), (12, 13), (12, 2), 3)
-            pygame.draw.line(image, (68, 43, 30), (46, 13), (46, 2), 3)
-            pygame.draw.line(image, (129, 91, 53), (12, 3), (46, 3), 3)
-        elif kind == "cart":
-            pygame.draw.ellipse(image, (0, 0, 0, 90), (6, 28, 60, 12))
-            pygame.draw.circle(image, (28, 25, 22), (19, 29), 8)
-            pygame.draw.circle(image, (126, 103, 76), (19, 29), 4)
-            pygame.draw.circle(image, (28, 25, 22), (53, 29), 8)
-            pygame.draw.circle(image, (126, 103, 76), (53, 29), 4)
-            pygame.draw.polygon(image, (91, 55, 34), [(10, 8), (58, 8), (53, 26), (15, 26)])
-            pygame.draw.line(image, (165, 116, 68), (13, 11), (55, 11), 2)
-            for x, color in ((20, (139, 66, 43)), (32, (90, 119, 60)), (43, (184, 145, 70))):
-                pygame.draw.circle(image, color, (x, 7), 5)
-        else:
-            pygame.draw.ellipse(image, (0, 0, 0, 75), (3, 29, 82, 11))
-            pygame.draw.rect(image, (76, 54, 35), (4, 9, 80, 27), 2)
-            for x, y in ((15, 17), (32, 25), (52, 16), (70, 25)):
-                pygame.draw.ellipse(image, (49, 82, 42), (x-7, y-5, 14, 10))
-                pygame.draw.line(image, (137, 150, 81), (x, y+2), (x+2, y-6), 2)
-        return image
+        """Load a landmark, mirroring it when one sprite stands in for two sites."""
+        name, mirrored = VillageWorld.LANDMARK_PROPS[kind]
+        image = prop_surface(name)
+        return pygame.transform.flip(image, True, False) if mirrored else image
 
     @classmethod
     def _draw_landmark(cls, surface: pygame.Surface, x: int, y: int,
                        kind: str, camera: pygame.Vector2) -> None:
         image = cls._landmark_surface(kind)
         surface.blit(image, (x-round(camera.x)-image.get_width()//2,
-                             y-round(camera.y)-image.get_height()+8))
+                             y-round(camera.y)-image.get_height()+cls.LANDMARK_LIFT))
 
-    @staticmethod
-    def _decoration_ground_y(y: int, kind: str) -> int:
-        """Return the pixel row where a procedural prop shadow meets the ground."""
-        return y + {"lantern": 33, "shrine": 44, "barrel": 30,
-                    "market": 7, "well": 6, "cart": 6,
-                    "tea_stall": 7, "garden": 6}[kind]
+    @classmethod
+    def _decoration_ground_y(cls, y: int, kind: str) -> int:
+        """Return the pixel row where a prop shadow meets the ground."""
+        if kind in cls.LANDMARK_PROPS:
+            return y + cls.LANDMARK_LIFT
+        return y + {"lantern": 33, "shrine": 44, "barrel": 30}[kind]
 
     @staticmethod
     def _tree_ground_y(y: int, height: int) -> int:

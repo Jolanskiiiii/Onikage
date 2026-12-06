@@ -130,6 +130,32 @@ def build_game():
     return game
 
 
+    def test_strip_panel_keeps_an_intact_frame_on_short_bars(self):
+        """The 16px strip margin survives a 34px bar that the 32px panel margin chops."""
+        margin = theme.PANEL_SLICES["strip"]
+        self.assertEqual(margin, 16)
+        source = theme.artwork(theme.PANEL_DIR, "panel_strip.png")
+        self.assertIsNotNone(source)
+        sw, sh = source.get_size()
+        bar = theme.sliced(theme.PANEL_DIR, "panel_strip.png", 640, 34, margin)
+        self.assertIsNotNone(bar)
+        self.assertEqual(bar.get_size(), (640, 34))
+        corners = (
+            ((0, 0), (0, 0)),
+            ((640 - margin, 0), (sw - margin, 0)),
+            ((0, 34 - margin), (0, sh - margin)),
+            ((640 - margin, 34 - margin), (sw - margin, sh - margin)),
+        )
+        for (dx, dy), (sx, sy) in corners:
+            for y in range(margin):
+                for x in range(margin):
+                    self.assertEqual(
+                        bar.get_at((dx + x, dy + y)),
+                        source.get_at((sx + x, sy + y)),
+                        "corner (%s, %s) lost pixels at (%s, %s)" % (dx, dy, x, y),
+                    )
+
+
 class AssetPackTests(unittest.TestCase):
     """The pack must stay on disk at the sizes the slicers assume."""
 
@@ -139,6 +165,12 @@ class AssetPackTests(unittest.TestCase):
                 path = UI_DIR / "panels" / ("panel_%s.png" % variant)
                 self.assertTrue(path.exists(), path)
                 self.assertEqual(pygame.image.load(path).get_size(), (96, 96))
+
+    def test_strip_panel_exists_at_authored_size(self):
+        """Short bars need a smaller corner than the roomy panels, so the strip is its own file."""
+        path = UI_DIR / "panels" / "panel_strip.png"
+        self.assertTrue(path.exists(), path)
+        self.assertEqual(pygame.image.load(path).get_size(), (48, 48))
 
     def test_button_states_exist_at_authored_size(self):
         for state in BUTTON_STATES:
@@ -162,6 +194,30 @@ class AssetPackTests(unittest.TestCase):
                 path = UI_DIR / "masks" / ("mask_%s.png" % kind)
                 self.assertTrue(path.exists(), path)
                 self.assertEqual(pygame.image.load(path).get_size(), (128, 128))
+
+    def test_v2_mask_masters_replace_the_generated_set_as_the_preferred_art(self):
+        """The atlas cuts are portrait and trimmed to their own pixels."""
+        for kind in [mask.value for mask in all_mask_types()]:
+            with self.subTest(kind=kind):
+                path = UI_DIR / "masks" / ("mask_%s_v2.png" % kind)
+                self.assertTrue(path.exists(), path)
+                image = pygame.image.load(path)
+                self.assertGreater(image.get_height(), image.get_width())
+                self.assertEqual(image.get_bounding_rect(), image.get_rect())
+                self.assertEqual(theme._mask_master(kind).get_size(), image.get_size())
+
+    def test_mask_icon_fits_a_portrait_master_instead_of_squashing_it(self):
+        """Slots stay square because callers place them by size, but the mask keeps its shape."""
+        master = theme._mask_master("wrath")
+        icon = theme.mask_icon("wrath", 48)
+        self.assertEqual(icon.get_size(), (48, 48))
+        box = icon.get_bounding_rect()
+        self.assertEqual(box.height, 48)
+        self.assertLess(box.width, 48)
+        self.assertAlmostEqual(box.width / box.height,
+                               master.get_width() / master.get_height(), delta=0.06)
+        for corner in ((0, 0), (47, 0), (0, 47), (47, 47)):
+            self.assertEqual(icon.get_at(corner)[3], 0, corner)
 
     def test_decorations_and_textures_are_present(self):
         for name, size in DECORATIONS.items():

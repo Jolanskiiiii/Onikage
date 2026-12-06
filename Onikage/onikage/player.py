@@ -1,6 +1,6 @@
 import pygame
 
-from onikage.art.characters.player_sprite import player_frame
+from onikage.art.characters.player_sprite import player_animation_frame
 from onikage.combat import Health
 from onikage.masks import MaskManager
 from onikage.directions import (
@@ -34,6 +34,11 @@ class Player:
         self.direction = "down"
         self.walk_time = 0.0
         self.moving = False
+        # Set by RealtimeCombat: the swing is held while an attack instance lives,
+        # and a landed hit owns the pose for a moment so feedback is not lost when
+        # the player is knocked out of the attack on the same frame.
+        self.attack_pose = False
+        self.hurt_time = 0.0
 
     def gain_experience(self, amount: int) -> list[dict[str, int]]:
         if amount < 0:
@@ -131,6 +136,17 @@ class Player:
             self.walk_time += dt
         else:
             self.walk_time = 0.0
+        self.hurt_time = max(0.0, self.hurt_time - dt)
+
+    def animation(self) -> str:
+        """The atlas row the world renderer should show, worst state first."""
+        if self.health <= 0:
+            return "death"
+        if self.hurt_time > 0:
+            return "hurt"
+        if self.attack_pose:
+            return "attack"
+        return "walk" if self.moving else "idle"
 
     def _move_axis(
         self,
@@ -162,9 +178,14 @@ class Player:
         x, y = screen_position
         # The sprite is larger than the collision body. Keep its feet anchored
         # to the same ground position so collision and depth sorting stay stable.
-        frame = 1 + int(self.walk_time * 7) % 2 if self.moving else 0
+        animation = self.animation()
+        if animation == "walk" and int(self.walk_time * 7) % 2:
+            animation = "idle"
         pygame.draw.ellipse(surface, (13, 16, 17), (x - 1, y + 29, 26, 7))
-        surface.blit(player_frame(sprite_direction(self.direction), frame), (x - 12, y - 28))
+        surface.blit(
+            player_animation_frame(animation, sprite_direction(self.direction)),
+            (x - 12, y - 28),
+        )
 
     @property
     def ground_position(self) -> pygame.Vector2:

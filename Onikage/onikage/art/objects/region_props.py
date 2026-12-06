@@ -31,9 +31,9 @@ def prop_metrics(name: str) -> tuple[int, int, int]:
 # native reference pixels; these props are decorative, so no collider depends on them.
 PROP_VARIANTS = {
     "kagehama_village": {
-        "houses": ("kagehama_house_v2.png", "kagehama_street_house_v2.png",
-                   "kagehama_house_merchant_v2.png", "kagehama_street_teahouse_v2.png",
-                   "kagehama_house_shop_v2.png", "kagehama_street_shrine_v2.png"),
+        "houses": ("kagehama_house_v3.png", "kagehama_street_house_v3.png",
+                   "kagehama_house_merchant_v3.png", "kagehama_street_teahouse_v3.png",
+                   "kagehama_house_shop_v3.png", "kagehama_street_shrine_v3.png"),
         "trees": ("kagehama_tree_v2.png", "kagehama_tree_v2b.png", "kagehama_sakura_v2.png",
                   "kagehama_maple_v2.png", "kagehama_bamboo_v2.png"),
         "fences": ("kagehama_fence_v2.png", "kagehama_fence_v2b.png"),
@@ -319,7 +319,7 @@ REGION_LAYOUTS = {
         "landmarks": [
             ("kurogane_castle_keep_v2.png", 545, 160),
             ("kurogane_castle_roofline_v2.png", 1020, 160),
-            ("kurogane_castle_gatehouse_v2.png", 2032, 960),
+            ("kurogane_castle_gatehouse_v3.png", 2032, 960),
             ("kurogane_castle_gate_v2.png", 171, 928),
             ("kurogane_castle_watchtower_v2.png", 1922, 512),
         ],

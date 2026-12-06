@@ -9,6 +9,9 @@
     "implementation": "onikage.art.ui.theme.sliced",
     "behaviour": "the four corners paste 1:1, every other band repeats its authored patch rather than stretching it",
     "panel_margin": 32,
+    "panel_margin_overrides": {
+      "strip": 16
+    },
     "button_margin": 16
   },
   "cache_rule": "theme.icon, theme.panel and theme.button hand back a copy whenever a caller is about to call set_alpha, so dimming one HUD row cannot dim the cached artwork",
@@ -20,12 +23,21 @@
     "origin": "authored procedurally by a deterministic pygame generator (seeded grain, bevel and corner ornament passes)",
     "variants": {
       "panel_main.png": "default lacquer frame with a gold hairline border; menus, journal list, detail sheets",
-      "panel_hud.png": "lighter frame for the always-on cards: player stats, mask bar, control strip, notices",
+      "panel_hud.png": "lighter frame for the always-on cards: player stats, mask bar, notices",
       "panel_dialogue.png": "wide low frame used by the dialogue box",
       "panel_inventory.png": "tallest frame, used by the arsenal screen",
       "panel_quest.png": "frame with a warmer gold, used by quest offers and the journal shell",
       "panel_combat.png": "crimson-shifted frame for the hostile-presence readout",
-      "panel_parchment.png": "washi-paper fill for text-heavy insets; not a border-first design"
+      "panel_parchment.png": "washi-paper fill for text-heavy insets; not a border-first design",
+      "panel_strip.png": "48x48 on a 16px margin, cut from panel_hud; the frame for bars under 64px tall such as the control hint"
+    },
+    "exceptions": {
+      "panel_strip.png": {
+        "size": [48, 48],
+        "slice_margin": 16,
+        "derived_from": "panel_hud.png",
+        "reason": "sliced() caps a corner at height // 2, so the 32px margin shreds the bracket on a 34px bar; the strip repeats a bracket-free 16px window instead"
+      }
     },
     "invariants": {
       "corner_pixel": [197, 161, 90],
@@ -65,14 +77,31 @@
   },
   "masks": {
     "directory": "masks",
-    "size": [128, 128],
-    "origin": "generated with the Qoder image tool from the approved Phase 1 style brief, then chroma-keyed and trimmed by a deterministic script; the reference sheet itself was never sliced because its cells could not be cut cleanly",
+    "master_rule": "theme._mask_master prefers mask_<kind>_v2.png and falls back to the legacy mask_<kind>.png, so the pack still renders if an atlas cut is absent",
+    "fit_rule": "theme.mask_icon scales the master on its shorter axis and centres it in the square slot; the v2 masters are portrait, and stretching them to square flattens the horn spread the silhouette is read by",
     "canonical_kinds": ["wrath", "grief", "fear", "pride", "deception"],
     "kind_source": "onikage/masks.py MaskType - the five values are the only ones the renderer accepts",
     "transparency": "corner pixels are alpha 0",
     "derived_variants": {
       "locked": "theme.mask_locked dims the master to alpha 84 and lays seal_ofuda.png across it",
       "equipped": "theme.mask_equipped rings the master in gold_light"
+    },
+    "v2": {
+      "source_sheet": "character_world_combat_atlas_reference.png",
+      "sheet_shape": [1536, 1024],
+      "sheet_note": "delivered in the Complete Art Workpack under art/production_reference; an opaque painted atlas, not a transparent sprite sheet, so the backdrop has to be keyed rather than sliced",
+      "method": "two-pass border-seeded flood: pass one walks in from every crop edge and compares each pixel to the edge pixel it was reached from, pass two clears the enclosed vignette islands in the top 18 rows by their flat warm mid-grey, then the largest connected component is kept and trimmed to its bounding box",
+      "tolerance": "summed |RGB| distance - 56 for the four oni, 64 for the fox, 40 for the island walk",
+      "source_boxes": {"wrath": [563, 332, 77, 108], "grief": [636, 332, 76, 108], "fear": [720, 332, 70, 108], "pride": [795, 332, 69, 108], "deception": [478, 336, 80, 104]},
+      "crop_note": "every mask gets its own tight box because the atlas vignette is only locally flat; a wide box keeps a neighbour's backdrop alive against the silhouette",
+      "cut_sizes": {"wrath": [60, 90], "grief": [60, 90], "fear": [59, 90], "pride": [59, 90], "deception": [59, 91]},
+      "island_pixels": {"wrath": 0, "grief": 21, "fear": 2, "pride": 0, "deception": 193},
+      "island_note": "the fox carries a grey band between its ears that no border flood can reach; the four oni are near no-ops for the second pass, which is the check that the rule is not eating artwork"
+    },
+    "legacy": {
+      "size": [128, 128],
+      "origin": "generated with the Qoder image tool from the approved Phase 1 style brief, then chroma-keyed and trimmed by a deterministic script; kept as the fallback master",
+      "colour_note": "the generated set drifts from canon - its grief is a pale serene face and its deception fox is purple, while the atlas gives a blue oni and a white kitsune"
     }
   },
   "decorations": {
@@ -116,7 +145,8 @@
     "reference": "ONIKAGE Phase 1 - UI & Asset Pack contact sheet supplied by the project owner",
     "sliced_from_reference": [],
     "recreated_for_consistency": ["panels", "buttons", "icons", "decorations", "textures"],
-    "image_tool_generated": ["masks"],
-    "reason": "the contact sheet cells sit on a painted lacquer backdrop with vignetting, so cutting them directly would have carried neighbouring artwork into every frame; the pack was rebuilt to the measured 96/48/32 geometry instead"
+    "image_tool_generated": ["masks legacy set"],
+    "keyed_from_character_atlas": ["masks v2 set"],
+    "reason": "the contact sheet cells sit on a painted lacquer backdrop with vignetting, so cutting them directly would have carried neighbouring artwork into every frame; the pack was rebuilt to the measured 96/48/32 geometry instead. The five masks were later cut from the character atlas, which is a different sheet, with the border-seeded flood recorded under masks.v2"
   }
 }
