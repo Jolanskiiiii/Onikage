@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import pygame
+from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
@@ -72,9 +73,7 @@ class KuroganeCastleWorld(VillageWorld):
             y = int((i * 43 + self._ash_phase * (8 + i % 4)) % surface.get_height())
             pygame.draw.circle(ash, (166, 153, 145, 38), (x, y), 1 + i % 2)
         surface.blit(ash, (0, 0))
-        font = pygame.font.Font(None, 25)
-        label = font.render("CHAPTER V  ·  THE FALLEN KUROGANE CASTLE", True, (190, 165, 153))
-        surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+        draw_banner(surface, "CHAPTER V  ·  THE FALLEN KUROGANE CASTLE", (190, 165, 153), (119, 104, 94))
 
     def draw_foreground(
         self,

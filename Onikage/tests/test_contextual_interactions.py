@@ -272,13 +272,13 @@ class ContextualInteractionTests(unittest.TestCase):
         target = InteractionTarget("shrine", "E", "PRAY", (10, 10))
         game.small_font = Mock(wraps=game.small_font)
         with patch.object(game, "_resolve_interaction_target", return_value=target), patch(
-            "onikage.game.draw_frame"
-        ) as draw_frame:
+            "onikage.game.theme.panel"
+        ) as panel_draw:
             game._draw_interaction_prompt()
 
         rendered = [call.args[0] for call in game.small_font.render.call_args_list]
-        self.assertEqual(rendered, ["[E]", "PRAY"])
-        panel = draw_frame.call_args.args[1]
+        self.assertEqual(rendered, ["E", "PRAY"])
+        panel = panel_draw.call_args.args[1]
         self.assertTrue(game.screen.get_rect().contains(panel))
 
     def test_no_target_has_no_prompt_and_reports_no_interaction(self):

@@ -1,0 +1,122 @@
+{
+  "pack": "ONIKAGE Phase 1 - Japanese dark-fantasy UI and supporting asset pack",
+  "version": 1,
+  "authored": "2026-12-06",
+  "renderer_contract": "onikage/art/ui/theme.py resolves every file below through pygame; nothing here is a flattened screenshot of a screen",
+  "grid_note": "The 32x32 world tile grid and the top-down camera are untouched by this pack; these assets are screen-space only",
+  "slicing": {
+    "method": "nine-slice",
+    "implementation": "onikage.art.ui.theme.sliced",
+    "behaviour": "the four corners paste 1:1, every other band repeats its authored patch rather than stretching it",
+    "panel_margin": 32,
+    "button_margin": 16
+  },
+  "cache_rule": "theme.icon, theme.panel and theme.button hand back a copy whenever a caller is about to call set_alpha, so dimming one HUD row cannot dim the cached artwork",
+  "fallback_rule": "if a file is missing or unreadable, artwork() returns None and the caller paints a procedural lacquer panel, a drawn button, or skips the glyph; no screen raises on a missing asset",
+  "panels": {
+    "directory": "panels",
+    "size": [96, 96],
+    "slice_margin": 32,
+    "origin": "authored procedurally by a deterministic pygame generator (seeded grain, bevel and corner ornament passes)",
+    "variants": {
+      "panel_main.png": "default lacquer frame with a gold hairline border; menus, journal list, detail sheets",
+      "panel_hud.png": "lighter frame for the always-on cards: player stats, mask bar, control strip, notices",
+      "panel_dialogue.png": "wide low frame used by the dialogue box",
+      "panel_inventory.png": "tallest frame, used by the arsenal screen",
+      "panel_quest.png": "frame with a warmer gold, used by quest offers and the journal shell",
+      "panel_combat.png": "crimson-shifted frame for the hostile-presence readout",
+      "panel_parchment.png": "washi-paper fill for text-heavy insets; not a border-first design"
+    },
+    "invariants": {
+      "corner_pixel": [197, 161, 90],
+      "centre_band_channel_spread_max": 24,
+      "alpha": "corners and bands are fully opaque; the frame is a rectangle, not a rounded mask"
+    }
+  },
+  "buttons": {
+    "directory": "buttons",
+    "size": [48, 48],
+    "slice_margin": 16,
+    "origin": "authored procedurally by the same generator",
+    "states": {
+      "button_normal.png": "idle lacquer plate",
+      "button_hover.png": "warm rim lift",
+      "button_pressed.png": "inset plate, also used for small number chips",
+      "button_selected.png": "gold-edged plate for the focused row",
+      "button_disabled.png": "desaturated plate, no gold"
+    }
+  },
+  "icons": {
+    "directory": "icons",
+    "size": [48, 48],
+    "origin": "authored procedurally at 48x48 so the pack stays one consistent weight; scaled with smoothscale for HUD sizes",
+    "transparency": "corner pixels are alpha 0; glyphs never fill the whole cell",
+    "names": [
+      "book", "consumable", "energy", "equipment", "experience", "gear", "health",
+      "interaction", "inventory", "katana", "level", "mask", "material", "power",
+      "quest", "ration", "scroll", "shrine", "stamina", "talk", "torii", "weapon"
+    ],
+    "used_by": {
+      "hud": ["health", "stamina", "experience", "weapon", "ration", "quest"],
+      "interaction_prompt": ["interaction", "talk", "shrine", "torii"],
+      "inventory": ["katana", "ration", "mask", "gear", "scroll"],
+      "main_menu": ["torii", "scroll", "gear", "book", "power"]
+    }
+  },
+  "masks": {
+    "directory": "masks",
+    "size": [128, 128],
+    "origin": "generated with the Qoder image tool from the approved Phase 1 style brief, then chroma-keyed and trimmed by a deterministic script; the reference sheet itself was never sliced because its cells could not be cut cleanly",
+    "canonical_kinds": ["wrath", "grief", "fear", "pride", "deception"],
+    "kind_source": "onikage/masks.py MaskType - the five values are the only ones the renderer accepts",
+    "transparency": "corner pixels are alpha 0",
+    "derived_variants": {
+      "locked": "theme.mask_locked dims the master to alpha 84 and lays seal_ofuda.png across it",
+      "equipped": "theme.mask_equipped rings the master in gold_light"
+    }
+  },
+  "decorations": {
+    "directory": "decorations",
+    "origin": "authored procedurally; kept as separate files so no ornament is baked into a sliceable frame",
+    "files": {
+      "corner_gold.png": {"size": [24, 24], "use": "four-way corner set, mirrored at runtime by theme.corners"},
+      "crest_mon.png": {"size": [48, 48], "use": "family crest, marks the tracked journal entry"},
+      "ink_brush.png": {"size": [72, 24], "use": "brush flourish"},
+      "motif_sakura.png": {"size": [64, 48], "use": "petal cluster, bottom-right of notices and quest offers"},
+      "motif_seal.png": {"size": [64, 48], "use": "seal block motif"},
+      "motif_waves.png": {"size": [64, 48], "use": "wave motif"},
+      "seal_ofuda.png": {"size": [40, 56], "use": "paper talisman laid over a sealed mask"},
+      "separator_gold.png": {"size": [96, 12], "use": "divider rule, clamped to the caller's rect height by theme.separator"}
+    }
+  },
+  "textures": {
+    "directory": "textures",
+    "size": [64, 64],
+    "alpha": "none; these are opaque material tiles",
+    "origin": "authored procedurally as seamless 64x64 tiles",
+    "files": {
+      "cloth.png": "weave for soft panels",
+      "lacquer.png": "grain under the dark frames",
+      "metal.png": "patina for weapon cards",
+      "parchment.png": "fibre wash for paper insets"
+    },
+    "note": "theme.texture_fill tiles these and returns False when the file is absent, so a wash is always optional"
+  },
+  "typography": {
+    "font": "assets/fonts/DotGothic16-Regular.ttf",
+    "license": "SIL Open Font License",
+    "roles": {
+      "title": 36,
+      "body": 18,
+      "small": 14
+    },
+    "overflow_rule": "any label that can grow is passed through theme.fit_text, which appends an ellipsis only when the string genuinely exceeds the panel"
+  },
+  "provenance": {
+    "reference": "ONIKAGE Phase 1 - UI & Asset Pack contact sheet supplied by the project owner",
+    "sliced_from_reference": [],
+    "recreated_for_consistency": ["panels", "buttons", "icons", "decorations", "textures"],
+    "image_tool_generated": ["masks"],
+    "reason": "the contact sheet cells sit on a painted lacquer backdrop with vignetting, so cutting them directly would have carried neighbouring artwork into every frame; the pack was rebuilt to the measured 96/48/32 geometry instead"
+  }
+}

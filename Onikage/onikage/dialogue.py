@@ -1,7 +1,8 @@
 import pygame
 
 from onikage.art.characters.npc_sprites import PORTRAIT_IDS, portrait_frame
-from onikage.art.ui.panels import draw_frame, hana_portrait
+from onikage.art.ui import theme
+from onikage.art.ui.panels import hana_portrait
 
 
 class DialogueSystem:
@@ -45,33 +46,52 @@ class DialogueSystem:
         if not self.active:
             return
 
-        box = pygame.Rect(64, 500, 1152, 184)
-        draw_frame(surface, box, (15, 17, 21), (177, 139, 86))
+        # A restrained lacquered dialogue frame leaves the world visible above it.
+        box = pygame.Rect(54, 492, 1172, 196)
+        theme.panel(surface, box, "dialogue")
+        inner = box.inflate(-12, -12)
+        pygame.draw.line(
+            surface, (74, 59, 43),
+            (inner.x + 102, inner.y + 2),
+            (inner.x + 102, inner.bottom - 2), 1
+        )
 
-        nameplate = pygame.Rect(box.x + 24, box.y - 23, 308, 42)
-        draw_frame(surface, nameplate, (35, 29, 27), (177, 139, 86))
-        name = name_font.render(self.speaker, True, (230, 199, 144))
-        surface.blit(name, (nameplate.x + 16, nameplate.y + 4))
-
-        portrait_rect = pygame.Rect(box.x + 24, box.y + 52, 72, 72)
-        pygame.draw.rect(surface, (9, 12, 15), portrait_rect)
-        pygame.draw.rect(surface, (157, 118, 74), portrait_rect, 2)
+        nameplate = pygame.Rect(box.x + 24, box.y - 20, 330, 40)
+        theme.panel(surface, nameplate, "main")
         speaker_id = self.speaker.split(",", 1)[0].split("'", 1)[0].strip().lower()
+        speaker_label = theme.fit_text(name_font, self.speaker.upper(), nameplate.width - 28)
+        name = name_font.render(speaker_label, True, (235, 205, 153))
+        surface.blit(name, (nameplate.x + 14, nameplate.y + 7))
+
+        portrait_rect = pygame.Rect(box.x + 22, box.y + 43, 82, 82)
+        pygame.draw.rect(surface, (7, 9, 12), portrait_rect)
+        pygame.draw.rect(surface, (175, 132, 76), portrait_rect, 1)
         portrait = portrait_frame(speaker_id) if speaker_id in PORTRAIT_IDS else hana_portrait()
-        surface.blit(portrait, (portrait_rect.x + 4, portrait_rect.y + 4))
+        portrait = pygame.transform.scale(portrait, (72, 72))
+        surface.blit(portrait, (portrait_rect.x + 5, portrait_rect.y + 5))
 
-        text_left = portrait_rect.right + 20
-        lines = self._wrap(self.current_line, text_font, box.right - text_left - 34)
+        text_left = portrait_rect.right + 24
+        text_width = box.right - text_left - 36
+        lines = self._wrap(self.current_line, text_font, text_width)
         for index, line in enumerate(lines[:3]):
-            rendered = text_font.render(line, True, (232, 224, 206))
-            surface.blit(rendered, (text_left, box.y + 48 + index * 30))
+            if index == 2 and len(lines) > 3:
+                line = theme.fit_text(text_font, line, text_width)
+            rendered = text_font.render(line, True, (231, 225, 211))
+            surface.blit(rendered, (text_left, box.y + 48 + index * 31))
 
+        # Progress marks are informational only; dialogue progression is unchanged.
+        progress_y = box.bottom - 31
+        pygame.draw.line(
+            surface, (70, 59, 48),
+            (text_left, progress_y + 2),
+            (text_left + max(1, len(self.lines)) * 17, progress_y + 2), 1
+        )
         for index in range(len(self.lines)):
-            color = (218, 172, 91) if index == self.index else (92, 82, 71)
-            pygame.draw.rect(surface, color, (text_left + index * 18, box.bottom - 34, 12, 3))
+            color = (218, 174, 104) if index == self.index else (85, 75, 65)
+            pygame.draw.rect(surface, color, (text_left + index * 17, progress_y, 10, 4))
 
-        hint = hint_font.render("E / ENTER  CONTINUE     ESC  CLOSE", True, (162, 149, 129))
-        surface.blit(hint, (box.right - hint.get_width() - 26, box.bottom - 29))
+        hint = hint_font.render("E / ENTER  CONTINUE     ESC  CLOSE", True, (177, 157, 126))
+        surface.blit(hint, (box.right - hint.get_width() - 24, box.bottom - 29))
 
     @staticmethod
     def _wrap(

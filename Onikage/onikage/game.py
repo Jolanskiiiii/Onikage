@@ -7,7 +7,8 @@ from onikage.art.audio.manager import AudioManager
 from onikage.art.audio.settings import AudioSettings
 from onikage.art.audio.settings import AudioSettingsStore
 from onikage.art.fonts.ui import create_ui_fonts
-from onikage.art.ui.panels import draw_frame, item_icon
+from onikage.art.ui import theme
+from onikage.art.ui.panels import draw_frame, item_icon, mask_icon, mask_slot_icon
 from onikage.game_state import GameManager, GameState
 from onikage.combat import RealtimeCombat
 from onikage.campaign import CampaignProgress, LORE_FRAGMENTS
@@ -1712,27 +1713,27 @@ class Game:
             (181, 161, 177),
         )
         self.screen.blit(subtitle, subtitle.get_rect(center=(640, 124)))
-        pygame.draw.line(self.screen, (103, 77, 91), (170, 158), (1110, 158), 1)
+        theme.separator(self.screen, pygame.Rect(170, 152, 940, 12))
 
         for index, (option, card) in enumerate(zip(ENDING_OPTIONS, self.FINAL_CHOICE_CARDS)):
             selected = index == self.final_choice_index
-            fill = (32 + index * 3, 26, 31 + index * 2) if selected else (20, 19, 26)
             border = option.accent if selected else (91, 77, 83)
-            draw_frame(self.screen, card, fill, border)
+            theme.button(self.screen, card, "selected" if selected else "normal")
+            pygame.draw.rect(self.screen, border, card, 1)
             if selected:
                 pygame.draw.rect(self.screen, option.accent, (card.x + 12, card.y + 12, card.width - 24, 4))
             number = pygame.Rect(card.x + 20, card.y + 30, 42, 42)
-            draw_frame(self.screen, number, (25, 23, 29), border)
+            theme.button(self.screen, number, "pressed")
             number_text = self.body_font.render(str(index + 1), True, option.accent)
             self.screen.blit(number_text, number_text.get_rect(center=number.center))
-            icon = item_icon("mask").copy()
-            tint = pygame.Surface(icon.get_size(), pygame.SRCALPHA)
-            tint.fill((*option.accent, 90))
-            icon.blit(tint, (0, 0))
+            icon = item_icon("mask", 48).copy()
+            tint = pygame.Surface(icon.get_size())
+            tint.fill(tuple(round(channel * 0.30) for channel in option.accent))
+            icon.blit(tint, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
             self.screen.blit(icon, (card.right - 74, card.y + 25))
             heading = self.body_font.render(option.title, True, option.accent)
             self.screen.blit(heading, (card.x + 78, card.y + 39))
-            pygame.draw.line(self.screen, border, (card.x + 20, card.y + 88), (card.right - 20, card.y + 88), 1)
+            theme.separator(self.screen, pygame.Rect(card.x + 20, card.y + 85, card.width - 40, 6))
             self._draw_wrapped_text(
                 option.summary,
                 self.body_font,
@@ -1750,9 +1751,12 @@ class Game:
         selected_option = ENDING_OPTIONS[self.final_choice_index]
         lore = LORE_FRAGMENTS[f"{selected_option.ending}_ending"]
         detail = pygame.Rect(150, 444, 980, 146)
-        draw_frame(self.screen, detail, (17, 16, 23), selected_option.accent)
+        theme.panel(self.screen, detail, "main")
+        pygame.draw.rect(self.screen, selected_option.accent, detail, 1)
         lore_heading = self.body_font.render(
-            f"{selected_option.title}  /  {lore['title']}",
+            theme.fit_text(
+                self.body_font, f"{selected_option.title}  /  {lore['title']}", detail.width - 44
+            ),
             True,
             selected_option.accent,
         )
@@ -1767,12 +1771,10 @@ class Game:
         )
 
         confirm_hovered = self.FINAL_CHOICE_CONFIRM.collidepoint(pygame.mouse.get_pos())
-        draw_frame(
-            self.screen,
-            self.FINAL_CHOICE_CONFIRM,
-            (45, 35, 31) if confirm_hovered else (30, 25, 28),
-            selected_option.accent,
+        theme.button(
+            self.screen, self.FINAL_CHOICE_CONFIRM, "hover" if confirm_hovered else "normal"
         )
+        pygame.draw.rect(self.screen, selected_option.accent, self.FINAL_CHOICE_CONFIRM, 1)
         confirm_text = self.body_font.render(
             f"CHOOSE {selected_option.title}",
             True,
@@ -1799,7 +1801,8 @@ class Game:
         ending_label = self.body_font.render(f"{option.title} ENDING", True, option.accent)
         self.screen.blit(ending_label, ending_label.get_rect(center=(640, 193)))
         panel = pygame.Rect(190, 242, 900, 246)
-        draw_frame(self.screen, panel, (20, 18, 25), option.accent)
+        theme.panel(self.screen, panel, "main")
+        pygame.draw.rect(self.screen, option.accent, panel, 1)
         pygame.draw.rect(self.screen, option.accent, (panel.centerx - 34, panel.y + 26, 68, 4))
         self._draw_wrapped_text(
             lore["text"],
@@ -1809,21 +1812,24 @@ class Game:
             (218, 205, 194),
             max_lines=5,
         )
+        saved_ok = bool(getattr(self, "final_choice_save_succeeded", False))
         saved = self.small_font.render(
             "YOUR ENDING AND EPILOGUE HAVE BEEN SAVED"
-            if getattr(self, "final_choice_save_succeeded", False)
+            if saved_ok
             else "SAVE FAILED — YOUR ENDING IS NOT YET ON DISK",
             True,
-            (155, 143, 151) if getattr(self, "final_choice_save_succeeded", False) else (211, 116, 101),
+            (155, 143, 151) if saved_ok else (211, 116, 101),
         )
-        self.screen.blit(saved, saved.get_rect(center=(640, 516)))
+        saved_rect = saved.get_rect(center=(640, 516))
+        self.screen.blit(saved, saved_rect)
+        saved_mark = theme.icon("scroll" if saved_ok else "gear", 20)
+        if saved_mark is not None:
+            self.screen.blit(saved_mark, (saved_rect.left - 28, saved_rect.centery - 10))
         return_hovered = self.FINAL_CHOICE_RETURN.collidepoint(pygame.mouse.get_pos())
-        draw_frame(
-            self.screen,
-            self.FINAL_CHOICE_RETURN,
-            (45, 35, 31) if return_hovered else (30, 25, 28),
-            option.accent,
+        theme.button(
+            self.screen, self.FINAL_CHOICE_RETURN, "hover" if return_hovered else "normal"
         )
+        pygame.draw.rect(self.screen, option.accent, self.FINAL_CHOICE_RETURN, 1)
         return_text = self.body_font.render("RETURN TO MENU", True, (239, 219, 185))
         self.screen.blit(return_text, return_text.get_rect(center=self.FINAL_CHOICE_RETURN.center))
         controls = self.small_font.render("ENTER / E / ESC  RETURN TO MENU", True, (173, 155, 163))
@@ -1898,14 +1904,21 @@ class Game:
         if not self.screen.get_rect().inflate(36, 36).collidepoint(anchor):
             return
 
-        key_text = self.small_font.render(f"[{target.key}]", True, (242, 198, 112))
+        key_text = self.small_font.render(target.key, True, (247, 214, 141))
+        chip = pygame.Rect(0, 0, 22, 22)
         label_text = self.small_font.render(target.label, True, (236, 221, 190))
-        panel = pygame.Rect(0, 0, key_text.get_width() + label_text.get_width() + 28, key_text.get_height() + 14)
+        panel = pygame.Rect(
+            0, 0, chip.width + label_text.get_width() + 30, max(chip.height, key_text.get_height()) + 16
+        )
         panel.center = (anchor[0], anchor[1] - 24)
         panel.clamp_ip(self.screen.get_rect().inflate(-18, -18))
-        draw_frame(self.screen, panel, (14, 16, 19), (151, 116, 70))
-        self.screen.blit(key_text, (panel.x + 10, panel.y + 7))
-        self.screen.blit(label_text, (panel.x + 18 + key_text.get_width(), panel.y + 7))
+        theme.panel(self.screen, panel, "hud", alpha=242)
+        chip.midleft = (panel.x + 9, panel.centery)
+        theme.button(self.screen, chip, "selected")
+        self.screen.blit(key_text, key_text.get_rect(center=chip.center))
+        self.screen.blit(
+            label_text, (chip.right + 9, panel.centery - label_text.get_height() // 2)
+        )
         pygame.draw.line(self.screen, (196, 155, 93), panel.midbottom, anchor, 1)
         pygame.draw.circle(self.screen, (226, 184, 105), anchor, 3)
         pygame.draw.circle(self.screen, (55, 43, 31), anchor, 1)
@@ -1962,7 +1975,15 @@ class Game:
 
             mask = pygame.Surface((diameter, diameter), pygame.SRCALPHA)
             pygame.draw.circle(mask, (255, 255, 255, 255), (radius, radius), radius - 2)
-            pygame.draw.circle(base, (164, 139, 101, 245), (radius, radius), radius - 1, 2)
+            pygame.draw.circle(base, (112, 88, 58, 250), (radius, radius), radius, 2)
+            pygame.draw.circle(base, (164, 139, 101, 245), (radius, radius), radius - 2, 2)
+            for angle in range(45, 405, 90):
+                stud = (
+                    radius + round((radius - 1) * math.cos(math.radians(angle))),
+                    radius + round((radius - 1) * math.sin(math.radians(angle))),
+                )
+                pygame.draw.circle(base, (214, 181, 118, 250), stud, 2)
+                pygame.draw.circle(base, (55, 43, 31, 250), stud, 2, 1)
             self._minimap_cache_key = cache_key
             self._minimap_base = base
             self._minimap_mask = mask
@@ -1996,35 +2017,38 @@ class Game:
         mask = manager.mask()
         if mask is None:
             return
-        panel = pygame.Rect(18, 168, 340, 92)
-        draw_frame(self.screen, panel, (12, 13, 17), (119, 89, 143))
-        icon = pygame.transform.scale(item_icon("mask"), (46, 46))
-        self.screen.blit(icon, (panel.x + 12, panel.y + 20))
-        title = self.body_font.render(mask.display_name.upper(), True, (213, 192, 230))
-        self.screen.blit(title, (panel.x + 70, panel.y + 10))
+
+        # Compact mask strip: the active mask is emphasized without covering play.
+        panel = pygame.Rect(18, 151, 286, 72)
+        theme.panel(self.screen, panel, "hud")
+        label = self.small_font.render("FIVE MASKS  ·  V SWITCH  ·  Q ABILITY", True, (174, 148, 108))
+        self.screen.blit(label, (panel.x + 12, panel.y + 6))
+        theme.separator(
+            self.screen, pygame.Rect(panel.x + 12, panel.y + 22, panel.width - 24, 4)
+        )
+
+        for index, kind in enumerate(list(all_mask_types())[:5]):
+            slot = pygame.Rect(panel.x + 10 + index * 51, panel.y + 28, 43, 34)
+            selected = kind == manager.equipped
+            locked = kind not in manager.owned
+            pygame.draw.rect(
+                self.screen,
+                (49, 35, 31) if selected else (21, 20, 24),
+                slot,
+            )
+            pygame.draw.rect(
+                self.screen,
+                (218, 177, 108) if selected else (91, 76, 61),
+                slot,
+                2 if selected else 1,
+            )
+            icon = mask_slot_icon(kind.value, 27, equipped=selected, locked=locked)
+            self.screen.blit(icon, icon.get_rect(center=slot.center))
+        energy_ratio = manager.energy / max(1.0, manager.max_energy)
         self._draw_stat_bar(
-            panel.x + 70,
-            panel.y + 34,
-            panel.width - 84,
-            10,
-            manager.energy / manager.max_energy,
-            (128, 83, 169),
+            panel.x + 12, panel.bottom - 6, panel.width - 24, 4,
+            energy_ratio, theme.PALETTE["energy"]
         )
-        ability_state = "READY"
-        if manager.charging:
-            ability_state = f"CHARGING {min(100, int(manager.charge_elapsed / mask.ability.maximum_charge * 100))}%"
-        elif manager.transition_remaining > 0:
-            ability_state = "TRANSITION"
-        elif manager.cooldowns[mask.mask_type] > 0:
-            ability_state = f"COOLDOWN {manager.cooldowns[mask.mask_type]:.1f}s"
-        detail = self.small_font.render(
-            f"Q {mask.ability.name.upper()}   LV {manager.level()}   UPGRADE SEALS {manager.upgrade_tokens}",
-            True,
-            (196, 184, 207),
-        )
-        self.screen.blit(detail, (panel.x + 70, panel.y + 51))
-        state = self.small_font.render(ability_state, True, (202, 169, 221))
-        self.screen.blit(state, (panel.x + 70, panel.y + 72))
 
     def _draw_mask_feedback(self) -> None:
         if self.player is None:
@@ -2076,74 +2100,122 @@ class Game:
     def _draw_hud(self) -> None:
         if self.player is None:
             return
-        draw_frame(self.screen, pygame.Rect(18, 18, 340, 144), (11, 13, 17))
 
+        # Character card: compact, quiet, and anchored to the upper-left.
+        panel = pygame.Rect(18, 18, 286, 121)
+        theme.panel(self.screen, panel, "hud")
         title = self.body_font.render(
-            f"THE EXILED SAMURAI  ·  LV {self.player.level}",
+            f"AKIHIRO  ·  LV {self.player.level}",
             True,
-            (232, 214, 178),
+            theme.PALETTE["text_bright"],
         )
-        self.screen.blit(title, (31, 29))
-        pygame.draw.line(self.screen, (84, 68, 51), (31, 57), (345, 57), 1)
-        self._draw_stat_bar(31, 69, 194, 13, self.player.health / self.player.max_health, (153, 55, 55))
-        self._draw_stat_bar(31, 96, 194, 9, self.player.stamina / self.player.max_stamina, (183, 142, 69))
-        self.screen.blit(self.small_font.render("HP", True, (225, 209, 184)), (235, 63))
-        self.screen.blit(self.small_font.render("STAMINA", True, (225, 209, 184)), (235, 90))
+        self.screen.blit(title, (panel.x + 14, panel.y + 9))
+        theme.separator(
+            self.screen, pygame.Rect(panel.x + 12, panel.y + 35, panel.width - 24, 6)
+        )
+
+        self._draw_resource_row(
+            "health", panel.x + 13, panel.y + 45, 178, 12,
+            self.player.health / max(1, self.player.max_health),
+            theme.PALETTE["health"],
+        )
+        self._draw_resource_row(
+            "stamina", panel.x + 13, panel.y + 63, 178, 9,
+            self.player.stamina / max(1, self.player.max_stamina),
+            theme.PALETTE["stamina"],
+        )
+
         xp_needed = experience_for_level(self.player.level) if self.player.level < 20 else 0
         xp_ratio = self.player.experience / xp_needed if xp_needed else 1.0
-        self._draw_stat_bar(31, 119, 194, 8, xp_ratio, (92, 137, 158))
-        xp_label = "MAX XP" if self.player.level >= 20 else f"XP {self.player.experience}/{xp_needed}"
-        self.screen.blit(self.small_font.render(xp_label, True, (184, 208, 211)), (235, 113))
-        weapon_slot = WEAPON_ORDER.index(self.player.weapon_inventory.equipped) + 1
-        weapon_label = self.small_font.render(
-            f"{self.player.weapon_inventory.definition.display_name.upper()} [{weapon_slot}]   RATIONS {self.player.rations}",
-            True,
-            (220, 190, 139),
+        self._draw_resource_row(
+            "experience", panel.x + 13, panel.y + 78, 178, 7,
+            xp_ratio, theme.PALETTE["experience"],
         )
-        self.screen.blit(weapon_label, (31, 137))
+        xp_text = "MAX XP" if xp_needed == 0 else f"XP {self.player.experience}/{xp_needed}"
+        xp_label = self.small_font.render(
+            theme.fit_text(self.small_font, xp_text, 74), True, (184, 208, 211)
+        )
+        self.screen.blit(xp_label, (panel.x + 196, panel.y + 74))
 
-        controls = (
-            "WASD MOVE   LMB/RMB ATTACK   1-4/WHEEL WEAPON   E INTERACT   C ENGAGE",
-            "V MASK   Q ABILITY   U UPGRADE   R RATION   J JOURNAL   T TRACK   I INVENTORY",
+        weapon_slot = WEAPON_ORDER.index(self.player.weapon_inventory.equipped) + 1
+        weapon_text = (
+            f"{self.player.weapon_inventory.definition.display_name.upper()}  [{weapon_slot}]"
+            f"   RATIONS {self.player.rations}"
         )
-        for index, line in enumerate(controls):
-            hint = self.small_font.render(line, True, (231, 218, 188))
-            hint_panel = pygame.Rect(
-                (self.SCREEN_SIZE[0] - hint.get_width() - 34) // 2,
-                self.SCREEN_SIZE[1] - 73 + index * 27,
-                hint.get_width() + 34,
-                25,
+        weapon_icon = theme.icon("weapon", 15)
+        if weapon_icon is not None:
+            self.screen.blit(weapon_icon, (panel.x + 13, panel.y + 96))
+        weapon_label = self.small_font.render(
+            theme.fit_text(self.small_font, weapon_text, panel.width - 46),
+            True, (211, 183, 137)
+        )
+        self.screen.blit(weapon_label, (panel.x + 33, panel.y + 96))
+
+        # Quest objective is deliberately smaller than the character card.
+        tracked_quest = self._tracked_quest()
+        quest_panel = pygame.Rect(self.SCREEN_SIZE[0] - 414, 18, 396, 94)
+        theme.panel(self.screen, quest_panel, "quest")
+        journal_mark = theme.icon("quest", 16)
+        if journal_mark is not None:
+            self.screen.blit(journal_mark, (quest_panel.right - 27, quest_panel.y + 10))
+        if tracked_quest is None:
+            heading = self.small_font.render("CURRENT OBJECTIVE", True, (204, 177, 129))
+            guidance = self.small_font.render(
+                "Speak with villagers to discover their stories.",
+                True, (172, 158, 135)
             )
-            draw_frame(self.screen, hint_panel, (12, 13, 17), (94, 77, 58))
-            self.screen.blit(hint, (hint_panel.x + 17, hint_panel.y + 5))
+            self.screen.blit(heading, (quest_panel.x + 12, quest_panel.y + 10))
+            self.screen.blit(guidance, (quest_panel.x + 12, quest_panel.y + 39))
+        else:
+            status = "TURN IN" if tracked_quest.status == QuestStatus.READY_TO_TURN_IN else "TRACKING"
+            heading = self.small_font.render(
+                theme.fit_text(
+                    self.small_font, f"{status}  ·  {tracked_quest.title}", quest_panel.width - 52
+                ),
+                True, (224, 194, 142)
+            )
+            self.screen.blit(heading, (quest_panel.x + 12, quest_panel.y + 9))
+            self._draw_wrapped_text(
+                tracked_quest.current_objective,
+                self.small_font,
+                (quest_panel.x + 12, quest_panel.y + 34),
+                quest_panel.width - 24,
+                (213, 204, 184),
+                max_lines=2,
+            )
+
+        # Compact control hint replaces the two oversized permanent strips.
+        control_text = "WASD MOVE   LMB/RMB ATTACK   E INTERACT   V MASK   Q SKILL   I INVENTORY   J JOURNAL"
+        hint = self.small_font.render(control_text, True, (202, 187, 160))
+        hint_panel = pygame.Rect(
+            (self.SCREEN_SIZE[0] - hint.get_width() - 28) // 2,
+            self.SCREEN_SIZE[1] - 37,
+            hint.get_width() + 28,
+            25,
+        )
+        theme.panel(self.screen, hint_panel, "hud", alpha=232)
+        self.screen.blit(hint, (hint_panel.x + 14, hint_panel.y + 5))
 
         if self.notice_time > 0:
             self._draw_notice(self.notice)
 
-        tracked_quest = self._tracked_quest()
-        quest_panel = pygame.Rect(650, 18, 612, 88)
-        draw_frame(self.screen, quest_panel, (12, 13, 17), (120, 94, 62))
-        if tracked_quest is None:
-            journal_hint = self.small_font.render("J  QUEST JOURNAL", True, (208, 190, 151))
-            self.screen.blit(journal_hint, (quest_panel.x + 16, quest_panel.y + 15))
-            guidance = self.small_font.render("Speak with villagers to discover their stories.", True, (166, 149, 120))
-            self.screen.blit(guidance, (quest_panel.x + 16, quest_panel.y + 47))
-        else:
-            status = "TURN IN" if tracked_quest.status == QuestStatus.READY_TO_TURN_IN else "TRACKING"
-            heading = self.small_font.render(
-                f"{status}  ·  {tracked_quest.title}   [J: JOURNAL  T: NEXT]",
-                True,
-                (231, 211, 170),
-            )
-            self.screen.blit(heading, (quest_panel.x + 16, quest_panel.y + 12))
-            self._draw_wrapped_text(
-                tracked_quest.current_objective,
-                self.body_font,
-                (quest_panel.x + 16, quest_panel.y + 39),
-                quest_panel.width - 32,
-                (220, 211, 190),
-                max_lines=2,
-            )
+    def _draw_resource_row(
+        self,
+        icon_name: str,
+        x: int,
+        y: int,
+        width: int,
+        height: int,
+        ratio: float,
+        color: tuple[int, int, int],
+    ) -> None:
+        """One meter: its glyph, then the framed bar beside it."""
+        glyph = theme.icon(icon_name, 14)
+        if glyph is not None:
+            self.screen.blit(glyph, (x, y + max(0, (height - 14) // 2)))
+            x += 18
+            width -= 18
+        self._draw_stat_bar(x, y, width, height, ratio, color)
 
     def _draw_stat_bar(
         self,
@@ -2154,17 +2226,12 @@ class Game:
         ratio: float,
         color: tuple[int, int, int],
     ) -> None:
-        bar = pygame.Rect(x, y, width, height)
-        pygame.draw.rect(self.screen, (23, 24, 26), bar)
-        fill_width = max(0, min(width, int(width * ratio)))
-        if fill_width:
-            pygame.draw.rect(self.screen, color, (x + 1, y + 1, max(0, fill_width - 2), height - 2))
-            pygame.draw.line(self.screen, tuple(min(255, channel + 35) for channel in color), (x + 2, y + 1), (x + fill_width - 2, y + 1), 1)
-        pygame.draw.rect(self.screen, (119, 105, 88), bar, 1)
+        theme.bar(self.screen, pygame.Rect(x, y, width, height), ratio, color)
 
     def _draw_notice(self, message: str) -> None:
         box = pygame.Rect(300, 548, 680, 110)
-        draw_frame(self.screen, box, (14, 14, 18))
+        theme.panel(self.screen, box, "hud")
+        theme.blit_motif(self.screen, box, "sakura", corner="bottomright")
         words = message.split()
         lines: list[str] = []
         current = ""
@@ -2178,22 +2245,24 @@ class Game:
         if current:
             lines.append(current)
         for index, line in enumerate(lines[:2]):
+            if index == 1 and len(lines) > 2:
+                line = theme.fit_text(self.body_font, line, box.width - 34)
             rendered = self.body_font.render(line, True, (230, 215, 190))
             self.screen.blit(rendered, (box.x + 17, box.y + 17 + index * 31))
 
     def _draw_inventory(self) -> None:
         self._draw_scrim(225)
         panel = pygame.Rect(90, 68, 1100, 584)
-        draw_frame(self.screen, panel, (20, 20, 23))
+        theme.panel(self.screen, panel, "inventory")
         title = self.title_font.render("ARSENAL & CURSED MASKS", True, (232, 214, 178))
-        self.screen.blit(title, title.get_rect(center=(640, 137)))
+        self.screen.blit(title, title.get_rect(center=(640, 122)))
         subtitle = self.small_font.render(
             "WEAPON FORMS  /  SEALED SPIRITS",
             True,
             (153, 135, 108),
         )
-        self.screen.blit(subtitle, subtitle.get_rect(center=(640, 150)))
-        pygame.draw.line(self.screen, (92, 72, 53), (128, 174), (1152, 174), 1)
+        self.screen.blit(subtitle, subtitle.get_rect(center=(640, 157)))
+        theme.separator(self.screen, pygame.Rect(128, 170, 1024, 8))
         weapons_panel = pygame.Rect(120, 190, 470, 390)
         masks_panel = pygame.Rect(610, 190, 550, 390)
         draw_frame(self.screen, weapons_panel, (24, 24, 27), (104, 83, 61))
@@ -2224,12 +2293,15 @@ class Game:
             )
             y = weapons_panel.y + 54 + (slot - 1) * 70
             card = pygame.Rect(weapons_panel.x + 12, y, weapons_panel.width - 24, 62)
-            draw_frame(self.screen, card, (30, 29, 29), (116, 92, 62))
+            theme.button(
+                self.screen, card,
+                "selected" if status == "EQUIPPED" else "disabled" if status == "LOCKED" else "normal",
+            )
             if weapon_type == WeaponType.KATANA:
-                self.screen.blit(pygame.transform.scale(item_icon("katana"), (42, 42)), (card.x + 8, card.y + 10))
+                self.screen.blit(item_icon("katana", 42), (card.x + 10, card.y + 10))
             else:
                 number = pygame.Rect(card.x + 12, card.y + 14, 34, 34)
-                draw_frame(self.screen, number, (34, 30, 27), (135, 102, 62))
+                theme.button(self.screen, number, "pressed")
                 slot_text = self.small_font.render(str(slot), True, (216, 177, 108))
                 self.screen.blit(slot_text, slot_text.get_rect(center=number.center))
             name = self.body_font.render(definition.display_name, True, (226, 204, 165))
@@ -2241,37 +2313,54 @@ class Game:
             badge_surface = self.small_font.render(status, True, (216, 177, 108))
             self.screen.blit(badge_surface, badge_surface.get_rect(center=badge.center))
 
-        ration_icon = pygame.transform.scale(item_icon("ration"), (40, 40))
+        ration_icon = item_icon("ration", 40)
         self.screen.blit(ration_icon, (weapons_panel.x + 20, weapons_panel.bottom - 58))
         ration_text = self.body_font.render(f"Travel Rations  x{self.player.rations}", True, (226, 204, 165))
         self.screen.blit(ration_text, (weapons_panel.x + 72, weapons_panel.bottom - 52))
 
-        owned_masks = [mask_type for mask_type in all_mask_types() if mask_type in manager.owned]
-        if not owned_masks:
-            empty = self.body_font.render("No masks discovered.", True, (165, 153, 171))
-            self.screen.blit(empty, empty.get_rect(center=(masks_panel.centerx, masks_panel.centery - 18)))
-            hint_mask = self.small_font.render("Story discoveries will reveal sealed masks.", True, (143, 132, 150))
-            self.screen.blit(hint_mask, hint_mask.get_rect(center=(masks_panel.centerx, masks_panel.centery + 16)))
-        for index, mask_type in enumerate(owned_masks):
+        for index, mask_type in enumerate(all_mask_types()):
             mask = create_mask(mask_type)
-            level = manager.level(mask_type)
+            owned = mask_type in manager.owned
+            level = manager.level(mask_type) if owned else 0
+            equipped = manager.equipped == mask_type
             y = masks_panel.y + 54 + index * 64
             card = pygame.Rect(masks_panel.x + 12, y, masks_panel.width - 24, 58)
-            draw_frame(self.screen, card, (31, 29, 34), (132, 100, 151))
-            icon = pygame.transform.scale(item_icon("mask"), (42, 42))
+            theme.button(
+                self.screen, card,
+                "selected" if equipped else "normal" if owned else "disabled",
+            )
+            icon = mask_slot_icon(
+                mask_type.value, 42, equipped=equipped, locked=not owned
+            )
             self.screen.blit(icon, (card.x + 8, card.y + 8))
-            title_color = (222, 194, 237) if manager.equipped == mask_type else (207, 194, 213)
-            mask_name = self.body_font.render(f"{mask.display_name}  ·  LV {level}", True, title_color)
+            title_color = (
+                (232, 199, 143) if equipped
+                else (207, 194, 213) if owned
+                else (126, 121, 119)
+            )
+            title_suffix = f"  ·  LV {level}" if owned else "  ·  SEALED"
+            mask_name = self.body_font.render(mask.display_name + title_suffix, True, title_color)
             self.screen.blit(mask_name, (card.x + 60, card.y + 5))
+            detail_text = (
+                f"{mask.ability.name}  /  {mask.region}"
+                if owned else f"UNKNOWN SEAL  /  {mask.region}"
+            )
             mask_detail = self.small_font.render(
-                f"{mask.ability.name}  /  {mask.description}",
-                True,
-                (166, 157, 174),
+                detail_text, True, (166, 157, 174) if owned else (111, 106, 108)
             )
             self.screen.blit(mask_detail, (card.x + 60, card.y + 31))
-            if manager.equipped == mask_type:
-                badge = self.small_font.render("EQUIPPED", True, (223, 186, 239))
+            if equipped:
+                badge = self.small_font.render("EQUIPPED", True, (232, 194, 132))
                 self.screen.blit(badge, (card.right - badge.get_width() - 12, card.y + 5))
+            elif not owned:
+                badge = self.small_font.render("SEALED", True, (130, 119, 119))
+                self.screen.blit(badge, (card.right - badge.get_width() - 12, card.y + 5))
+            if owned:
+                level_track = pygame.Rect(card.x + 60, card.bottom - 9, 150, 5)
+                theme.bar(
+                    self.screen, level_track, min(1.0, level / 3),
+                    theme.PALETTE["energy"], segments=3,
+                )
 
         hint = self.small_font.render("V switch mask  ·  Q ability  ·  U upgrade  ·  I or ESC to return", True, (181, 169, 147))
         self.screen.blit(hint, hint.get_rect(center=(640, 587)))
@@ -2283,14 +2372,24 @@ class Game:
         ready = quest.status == QuestStatus.READY_TO_TURN_IN
         self._draw_scrim(215)
         panel = pygame.Rect(190, 135, 900, 450)
-        draw_frame(self.screen, panel, (21, 20, 23))
-        title = self.title_font.render("REQUEST COMPLETE" if ready else "A NEW REQUEST", True, (232, 214, 178))
-        self.screen.blit(title, title.get_rect(center=(640, 188)))
-        pygame.draw.line(self.screen, (92, 72, 53), (232, 224), (1048, 224), 1)
-        quest_icon = item_icon("shrine")
-        self.screen.blit(quest_icon, (255, 275))
-        quest_title = self.body_font.render(quest.title, True, (220, 184, 124))
-        self.screen.blit(quest_title, (330, 258))
+        theme.panel(self.screen, panel, "quest", motif="sakura")
+        eyebrow = self.small_font.render(
+            "VILLAGE CHRONICLE  /  SHRINE RECORD",
+            True, (166, 137, 96)
+        )
+        self.screen.blit(eyebrow, eyebrow.get_rect(center=(640, 163)))
+        title = self.title_font.render(
+            "REQUEST COMPLETE" if ready else "A NEW REQUEST",
+            True, (236, 216, 181)
+        )
+        self.screen.blit(title, title.get_rect(center=(640, 193)))
+        theme.separator(self.screen, pygame.Rect(232, 221, 816, 8))
+        quest_icon = item_icon("shrine", 64)
+        icon_frame = pygame.Rect(250, 267, 78, 78)
+        theme.button(self.screen, icon_frame, "pressed")
+        self.screen.blit(quest_icon, quest_icon.get_rect(center=icon_frame.center))
+        quest_title = self.body_font.render(quest.title, True, (226, 190, 132))
+        self.screen.blit(quest_title, (350, 263))
         description = (
             f"{quest.definition.turn_in} awaits your report."
             if ready and quest.definition is not None else quest.description
@@ -2298,22 +2397,25 @@ class Game:
         self._draw_wrapped_text(
             description,
             self.small_font,
-            (330, 296),
-            690,
-            (194, 187, 172),
+            (350, 300),
+            670,
+            (202, 193, 177),
         )
         objective_text = quest.current_objective if ready else "; ".join(
             objective.description or f"{objective.kind.title()} {objective.target.replace('_', ' ')}"
             for objective in quest.definition.stages[0].objectives
         ) if quest.definition is not None else quest.objective
-        objective_title = self.small_font.render("TURN IN" if ready else "OBJECTIVE", True, (183, 155, 111))
-        self.screen.blit(objective_title, (330, 371))
+        objective_title = self.small_font.render(
+            "TURN IN" if ready else "YOUR TASK",
+            True, (196, 158, 101)
+        )
+        self.screen.blit(objective_title, (350, 371))
         self._draw_wrapped_text(
             objective_text,
             self.body_font,
-            (330, 395),
-            690,
-            (220, 211, 190),
+            (350, 395),
+            670,
+            (224, 214, 193),
             max_lines=3,
         )
         if quest.definition is not None:
@@ -2328,20 +2430,26 @@ class Game:
             if reward.weapon:
                 details.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
             reward_text = "REWARD  " + ("  ·  ".join(details) if details else "The village record will remember.")
-            self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (330, 476))
-        pygame.draw.line(self.screen, (73, 62, 49), (330, 506), (1025, 506), 1)
+            self.screen.blit(self.small_font.render(
+                theme.fit_text(self.small_font, reward_text, 690), True, (191, 151, 103)
+            ), (330, 476))
+        theme.separator(self.screen, pygame.Rect(330, 503, 695, 6))
         action = "TURN IN" if ready else "ACCEPT"
-        controls = self.small_font.render(
-            f"ENTER  {action}       ESC  DECLINE",
-            True,
-            (229, 205, 164),
-        )
-        self.screen.blit(controls, controls.get_rect(center=(640, 540)))
+        accept = pygame.Rect(0, 0, 190, 34)
+        accept.center = (640 - 108, 540)
+        decline = pygame.Rect(0, 0, 190, 34)
+        decline.center = (640 + 108, 540)
+        theme.button(self.screen, accept, "hover")
+        theme.button(self.screen, decline, "normal")
+        accept_label = self.small_font.render(f"ENTER  {action}", True, (240, 214, 168))
+        decline_label = self.small_font.render("ESC  DECLINE", True, (206, 188, 156))
+        self.screen.blit(accept_label, accept_label.get_rect(center=accept.center))
+        self.screen.blit(decline_label, decline_label.get_rect(center=decline.center))
 
     def _draw_quest_log(self) -> None:
         self._draw_scrim(225)
         panel = pygame.Rect(150, 95, 980, 550)
-        draw_frame(self.screen, panel, (20, 20, 23))
+        theme.panel(self.screen, panel, "quest")
         title = self.title_font.render("QUEST JOURNAL", True, (232, 214, 178))
         self.screen.blit(title, title.get_rect(center=(640, 149)))
         subtitle = self.small_font.render(
@@ -2350,10 +2458,10 @@ class Game:
             (153, 135, 108),
         )
         self.screen.blit(subtitle, subtitle.get_rect(center=(640, 179)))
-        pygame.draw.line(self.screen, (92, 72, 53), (190, 203), (1090, 203), 1)
+        theme.separator(self.screen, pygame.Rect(190, 200, 900, 8))
         list_panel = pygame.Rect(190, 221, 294, 350)
         detail_panel = pygame.Rect(506, 221, 584, 350)
-        draw_frame(self.screen, list_panel, (25, 25, 28), (116, 92, 62))
+        theme.panel(self.screen, list_panel, "main")
         draw_frame(self.screen, detail_panel, (25, 25, 28), (116, 92, 62))
         section = self.small_font.render("KNOWN REQUESTS", True, (183, 155, 111))
         self.screen.blit(section, (list_panel.x + 18, list_panel.y + 17))
@@ -2374,12 +2482,9 @@ class Game:
                 y = list_panel.y + 50 + row * 68
                 entry = pygame.Rect(list_panel.x + 12, y, list_panel.width - 24, 60)
                 selected = index == self.journal_selection
-                draw_frame(
-                    self.screen,
-                    entry,
-                    (48, 41, 32) if selected else (34, 32, 30),
-                    (222, 177, 102) if selected else (100, 79, 56),
-                )
+                theme.button(self.screen, entry, "selected" if selected else "normal")
+                if quest.tracked:
+                    theme.decoration(self.screen, "crest_mon", (entry.right - 26, entry.y + 18))
                 status = quest.status.name.replace("_", " ")
                 status_color = (
                     (222, 177, 102)
@@ -2391,9 +2496,13 @@ class Game:
                     else (157, 145, 123)
                 )
                 marker = "*" if quest.tracked else "+" if quest.quest_id in MAIN_QUEST_IDS else " "
-                self.screen.blit(self.small_font.render(f"{marker} {status}", True, status_color), (entry.x + 10, entry.y + 7))
-                title_surface = self.small_font.render(quest.title, True, (226, 204, 165))
-                self.screen.blit(title_surface, (entry.x + 10, entry.y + 33))
+                room = entry.width - (74 if quest.tracked else 20)
+                self.screen.blit(self.small_font.render(
+                    theme.fit_text(self.small_font, f"{marker} {status}", room), True, status_color
+                ), (entry.x + 10, entry.y + 7))
+                self.screen.blit(self.small_font.render(
+                    theme.fit_text(self.small_font, quest.title, room), True, (226, 204, 165)
+                ), (entry.x + 10, entry.y + 33))
 
             if len(entries) > 4:
                 position = self.small_font.render(
@@ -2413,12 +2522,9 @@ class Game:
             if quest.tracked:
                 tracked = self.small_font.render("TRACKED", True, (231, 198, 121))
                 self.screen.blit(tracked, (detail_panel.right - tracked.get_width() - 22, detail_panel.y + 34))
-            pygame.draw.line(
+            theme.separator(
                 self.screen,
-                (73, 62, 49),
-                (detail_panel.x + 22, detail_panel.y + 94),
-                (detail_panel.right - 22, detail_panel.y + 94),
-                1,
+                pygame.Rect(detail_panel.x + 22, detail_panel.y + 91, detail_panel.width - 44, 6),
             )
             self._draw_wrapped_text(
                 quest.description,
@@ -2443,7 +2549,7 @@ class Game:
                 True,
                 (166, 149, 120),
             )
-            self.screen.blit(giver, (detail_panel.x + 24, detail_panel.y + 281))
+            self.screen.blit(giver, (detail_panel.x + 24, detail_panel.y + 279))
             if quest.definition is not None:
                 reward = quest.definition.rewards
                 reward_parts = []
@@ -2456,7 +2562,7 @@ class Game:
                 if reward.weapon:
                     reward_parts.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
                 reward_text = "REWARD  " + ("  ·  ".join(reward_parts) if reward_parts else "None")
-                self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (detail_panel.x + 24, detail_panel.y + 307))
+                self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (detail_panel.x + 24, detail_panel.y + 303))
             lore_key = (
                 quest.definition.rewards.lore
                 if quest.definition is not None and quest.definition.rewards.lore in self.campaign.lore_unlocked
@@ -2469,10 +2575,10 @@ class Game:
                     True,
                     (191, 151, 103),
                 )
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 330))
+                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 325))
             else:
                 lore_label = self.small_font.render("CHRONICLE  /  No fragments discovered yet", True, (130, 119, 103))
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 330))
+                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 325))
         hint = self.small_font.render(
             "ARROWS/WHEEL SELECT   ·   T TRACK ACTIVE QUEST   ·   J or ESC RETURN",
             True,
@@ -2584,29 +2690,37 @@ class Game:
             pulse = int(28 * abs(math.sin(self.visual_time * 7.0)))
             pygame.draw.ellipse(self.screen, (177, 137, 220), decoy_rect.inflate(12 + pulse, 10 + pulse), 2)
             pygame.draw.ellipse(self.screen, (112, 91, 151), decoy_rect, 1)
-        panel = pygame.Rect(self.SCREEN_SIZE[0] - 333, 18, 315, 108)
-        draw_frame(self.screen, panel, (12, 13, 17), (138, 82, 65))
-        label = self.small_font.render(enemy.name.upper(), True, (230, 211, 177))
-        self.screen.blit(label, (panel.x + 13, panel.y + 10))
-        self._draw_stat_bar(
-            panel.x + 13,
-            panel.y + 35,
-            panel.width - 26,
-            12,
+        panel = pygame.Rect(self.SCREEN_SIZE[0] - 333, 104, 315, 108)
+        theme.panel(self.screen, panel, "combat")
+        label = self.small_font.render(
+            theme.fit_text(
+                self.small_font, "HOSTILE PRESENCE  /  " + enemy.name.upper(), panel.width - 26
+            ),
+            True, (231, 205, 171)
+        )
+        self.screen.blit(label, (panel.x + 13, panel.y + 9))
+        theme.separator(self.screen, pygame.Rect(panel.x + 13, panel.y + 27, panel.width - 26, 6))
+        theme.bar(
+            self.screen,
+            pygame.Rect(panel.x + 13, panel.y + 36, panel.width - 26, 13),
             enemy.health / max(1, enemy.max_health),
-            (157, 55, 55),
+            theme.PALETTE["crimson"],
         )
         phase = "READY"
         if self.combat.player_attack is not None:
             phase = self.combat.player_attack.state.name
         detail = self.small_font.render(
-            f"{enemy.health}/{enemy.max_health} HP    COMBO {self.combat.combo.step}/3    {phase}",
+            theme.fit_text(
+                self.small_font,
+                f"{enemy.health}/{enemy.max_health} HP    COMBO {self.combat.combo.step}/3    {phase}",
+                panel.width - 26,
+            ),
             True,
             (197, 184, 162),
         )
         self.screen.blit(detail, (panel.x + 13, panel.y + 58))
         message = self.small_font.render(
-            self.combat.message,
+            theme.fit_text(self.small_font, self.combat.message, panel.width - 26),
             True,
             (224, 202, 164),
         )

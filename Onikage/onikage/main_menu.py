@@ -12,7 +12,7 @@ from pathlib import Path
 import pygame
 
 from onikage.art.fonts.ui import load_pixel_font
-from onikage.art.ui.panels import draw_frame
+from onikage.art.ui import theme
 
 _GOLD = (208, 171, 105)
 _CREAM = (232, 220, 197)
@@ -74,7 +74,7 @@ class MainMenu:
     _SETTINGS_PANEL = pygame.Rect(240, 80, 800, 560)
     SETTINGS_ROWS = ("music", "ambience", "sfx", "muted", "restore")
     _AUDIO_LABELS = {"music": "MUSIC", "ambience": "AMBIENT", "sfx": "SFX"}
-    _EXTRAS_PANEL = pygame.Rect(240, 100, 800, 520)
+    _EXTRAS_PANEL = pygame.Rect(160, 100, 960, 520)
 
     _ENTRIES = {
         "resume": ("RESUME", "再開"),
@@ -402,12 +402,15 @@ class MainMenu:
         return None
 
     def _draw_slider(self, surface: pygame.Surface, rect: pygame.Rect, value: float, selected: bool) -> None:
-        pygame.draw.rect(surface, (9, 12, 15), rect)
-        pygame.draw.rect(surface, (255, 220, 150) if selected else _GOLD, rect, 1)
-        pygame.draw.rect(surface, (177, 139, 86), (rect.x + 2, rect.y + 2, round((rect.width - 4) * value), rect.height - 4))
+        """Lacquered track, brass knob, and a gold hairline under the selection."""
+        theme.bar(surface, rect, value, (197, 161, 90) if selected else (150, 116, 68))
         knob = pygame.Rect(round(rect.x + (rect.width - 14) * value), rect.y - 4, 14, rect.height + 8)
         pygame.draw.rect(surface, (9, 12, 15), knob)
         pygame.draw.rect(surface, (255, 220, 150) if selected else _GOLD, knob, 2)
+        pygame.draw.line(
+            surface, (255, 236, 190) if selected else (184, 148, 92),
+            (knob.centerx, knob.y + 3), (knob.centerx, knob.bottom - 4), 1
+        )
         percent = self._text(self.hint_font, f"{round(value * 100)}%", _CREAM)
         surface.blit(percent, (rect.right + 14, rect.centery - percent.get_height() // 2))
 
@@ -493,11 +496,20 @@ class MainMenu:
     ) -> None:
         rect = rect or self.back_button
         hovered = rect.collidepoint(pygame.mouse.get_pos())
-        fill = (50, 37, 32) if hovered else (28, 27, 31)
-        pygame.draw.rect(surface, fill, rect)
+        theme.button(surface, rect, "hover" if hovered else "normal")
         pygame.draw.rect(surface, _GOLD, rect, 2)
         label = self._text(font, "BACK  [ESC]", (235, 220, 189))
         surface.blit(label, label.get_rect(center=rect.center))
+
+    def _draw_sheet_panel(self, surface: pygame.Surface, panel: pygame.Rect) -> None:
+        """The shared lacquered sheet behind the settings and extras overlays."""
+        theme.panel(surface, panel, "main")
+        pygame.draw.rect(surface, (177, 139, 86), panel, 1)
+        theme.corners(surface, panel, "corner_gold", inset=6)
+
+    def _sheet_rule(self, surface: pygame.Surface, x: int, y: int, width: int) -> None:
+        """Full-width section divider inside an overlay panel."""
+        theme.separator(surface, pygame.Rect(x, y - 4, width, 9))
 
     def draw_settings_panel(self, surface: pygame.Surface, fullscreen: bool, settings=None) -> None:
         from onikage.art.audio.settings import DEFAULT_AUDIO_SETTINGS
@@ -505,7 +517,7 @@ class MainMenu:
         settings = settings or DEFAULT_AUDIO_SETTINGS
         surface.blit(self._scrim, (0, 0))
         panel = self._SETTINGS_PANEL
-        draw_frame(surface, panel, (15, 17, 21), (177, 139, 86))
+        self._draw_sheet_panel(surface, panel)
         left = panel.x + 44
         selected = self.settings_selection_key()
 
@@ -513,7 +525,7 @@ class MainMenu:
         surface.blit(title, (left, panel.y + 28))
         kanji = self._text(self.subtitle_font, "設定", _GOLD)
         surface.blit(kanji, (left + title.get_width() + 16, panel.y + 38))
-        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 78, panel.width - 88, 1))
+        self._sheet_rule(surface, left, panel.y + 78, panel.width - 88)
 
         heading = self._text(self.hint_font, "AUDIO", _GOLD)
         surface.blit(heading, (left, panel.y + 90))
@@ -535,7 +547,7 @@ class MainMenu:
         self._draw_toggle(surface, settings.muted, rect=self._mute_rect, on="ON", off="OFF")
         restore = self._restore_rect
         hovered = restore.collidepoint(pygame.mouse.get_pos())
-        pygame.draw.rect(surface, (50, 37, 32) if hovered else (28, 27, 31), restore)
+        theme.button(surface, restore, "hover" if hovered else "normal")
         pygame.draw.rect(
             surface, (255, 220, 150) if selected == "restore" else _GOLD, restore, 2
         )
@@ -546,7 +558,7 @@ class MainMenu:
             (left, panel.y + 246),
         )
 
-        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 268, panel.width - 88, 1))
+        self._sheet_rule(surface, left, panel.y + 268, panel.width - 88)
         row_y = panel.y + 288
         label = self._text(self.button_font, "FULLSCREEN", _CREAM)
         surface.blit(label, (left, row_y))
@@ -554,7 +566,7 @@ class MainMenu:
         surface.blit(tip, (left + label.get_width() + 18, row_y + 8))
         self._draw_toggle(surface, fullscreen)
 
-        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 328, panel.width - 88, 1))
+        self._sheet_rule(surface, left, panel.y + 328, panel.width - 88)
         heading = self._text(self.hint_font, "CONTROLS", _GOLD)
         surface.blit(heading, (left, panel.y + 340))
         pygame.draw.rect(
@@ -572,43 +584,56 @@ class MainMenu:
     def draw_extras_panel(self, surface: pygame.Surface) -> None:
         surface.blit(self._scrim, (0, 0))
         panel = self._EXTRAS_PANEL
-        draw_frame(surface, panel, (15, 17, 21), (177, 139, 86))
+        self._draw_sheet_panel(surface, panel)
         left = panel.x + 44
 
         title = self._text(self.heading_font, "EXTRAS", _CREAM)
         surface.blit(title, (left, panel.y + 30))
         kanji = self._text(self.subtitle_font, "特典", _GOLD)
         surface.blit(kanji, (left + title.get_width() + 16, panel.y + 42))
-        pygame.draw.rect(surface, (98, 79, 58), (left, panel.y + 82, panel.width - 88, 1))
+        self._sheet_rule(surface, left, panel.y + 82, panel.width - 88)
 
         heading = self._text(self.hint_font, "CREDITS", _GOLD)
         surface.blit(heading, (left, panel.y + 100))
         pygame.draw.rect(
             surface, (98, 79, 58), (left + heading.get_width() + 14, panel.y + 109, 260, 1)
         )
+        heading_right = panel.x + 520
         for row, line in enumerate(self.CREDITS):
             color = _CREAM if line and not line.startswith("Fonts") else (168, 158, 142)
             if line:
                 surface.blit(
-                    self._text(self.hint_font, line, color),
+                    self._text(
+                        self.hint_font,
+                        theme.fit_text(self.hint_font, line, heading_right - left - 24),
+                        color,
+                    ),
                     (left, panel.y + 132 + row * 24),
                 )
 
-        heading_right = panel.x + 460
         heading = self._text(self.hint_font, "ENDINGS", _GOLD)
         surface.blit(heading, (heading_right, panel.y + 100))
         pygame.draw.rect(
             surface, (98, 79, 58), (heading_right + heading.get_width() + 14, panel.y + 109, 200, 1)
         )
+        summary_room = panel.right - 34 - (heading_right + 46)
         for row, (name, summary, accent) in enumerate(self.ENDING_NOTES):
             y = panel.y + 132 + row * 62
             self._draw_ending_emblem(surface, (heading_right, y), accent)
             surface.blit(
-                self._text(self.button_font, f"{name} ENDING", accent),
+                self._text(
+                    self.button_font,
+                    theme.fit_text(self.button_font, f"{name} ENDING", summary_room),
+                    accent,
+                ),
                 (heading_right + 46, y - 2),
             )
             surface.blit(
-                self._text(self.hint_font, summary, (168, 158, 142)),
+                self._text(
+                    self.hint_font,
+                    theme.fit_text(self.hint_font, summary, summary_room),
+                    (168, 158, 142),
+                ),
                 (heading_right + 46, y + 24),
             )
 
@@ -640,11 +665,23 @@ class MainMenu:
     ) -> None:
         rect = rect or self._toggle_rect
         hovered = rect.collidepoint(pygame.mouse.get_pos())
-        pygame.draw.rect(surface, (9, 12, 15), rect)
+        theme.bar(
+            surface, rect.inflate(-2, -2), 1.0 if enabled else 0.0,
+            (156, 111, 62) if enabled else (58, 55, 57),
+        )
+        knob = pygame.Rect(
+            rect.right - 32 if enabled else rect.x + 6, rect.y + 5, 26, rect.height - 10
+        )
+        pygame.draw.rect(surface, _GOLD if enabled else (110, 104, 96), knob)
+        pygame.draw.rect(
+            surface, (247, 224, 168) if enabled else (151, 144, 134),
+            (knob.x, knob.y, knob.width, max(1, knob.height // 3)),
+        )
+        pygame.draw.rect(surface, (11, 12, 15), knob, 1)
+        pygame.draw.line(
+            surface, (11, 12, 15), (knob.centerx, knob.y + 4), (knob.centerx, knob.bottom - 5), 1
+        )
         pygame.draw.rect(surface, (255, 220, 150) if hovered else _GOLD, rect, 2)
-        knob_x = rect.right - 32 if enabled else rect.x + 6
-        knob_color = _GOLD if enabled else (110, 104, 96)
-        pygame.draw.rect(surface, knob_color, (knob_x, rect.y + 5, 26, rect.height - 10))
         state = self._text(self.hint_font, on if enabled else off, _CREAM)
         surface.blit(state, (rect.x - state.get_width() - 14, rect.y + 8))
 
@@ -877,31 +914,23 @@ class MainMenu:
                 glow_surface = pygame.Surface((rect.width + 22, rect.height + 22), pygame.SRCALPHA)
                 pygame.draw.rect(glow_surface, glow, glow_surface.get_rect(), border_radius=7)
                 surface.blit(glow_surface, (rect.x - 11, rect.y - 11))
-                fill = (48, 20, 25)
                 edge = (244, 91 + int(18 * pulse), 67)
                 text_color = (255, 238, 214)
             elif not button.enabled:
-                fill = (12, 13, 19)
                 edge = (72, 65, 64)
                 text_color = (112, 104, 101)
             else:
-                fill = (13, 14, 21)
                 edge = (157, 119, 76) if hovered else (111, 83, 61)
                 text_color = (224, 207, 179) if hovered else (190, 174, 151)
 
-            pygame.draw.rect(surface, fill, rect, border_radius=4)
-            pygame.draw.rect(surface, (38, 29, 31), rect.inflate(-6, -6), 1, border_radius=3)
+            state = (
+                "disabled" if not button.enabled
+                else "selected" if selected
+                else "hover" if hovered
+                else "normal"
+            )
+            theme.button(surface, rect, state, alpha=int(255 * amount))
             pygame.draw.rect(surface, edge, rect, 2 if selected else 1, border_radius=4)
-            # Small corner accents give the panels a restrained Japanese lacquer look.
-            accent = (225, 163, 104) if selected else (127, 94, 65)
-            for cx, cy, sx, sy in (
-                (rect.left + 7, rect.top + 7, 1, 1),
-                (rect.right - 7, rect.top + 7, -1, 1),
-                (rect.left + 7, rect.bottom - 7, 1, -1),
-                (rect.right - 7, rect.bottom - 7, -1, -1),
-            ):
-                pygame.draw.line(surface, accent, (cx, cy), (cx + 5 * sx, cy), 1)
-                pygame.draw.line(surface, accent, (cx, cy), (cx, cy + 5 * sy), 1)
 
             icon_actions = {
                 "resume": "torii", "new_game": "torii", "continue": "scroll",
@@ -1383,7 +1412,19 @@ class MainMenu:
             pygame.draw.line(surface, stone_dark, (x + 11, y - 3), (x + 20, y + 1), 2)
         return surface
 
+    _BUTTON_ICON_NAMES = ("torii", "scroll", "gear", "book", "power")
+
     def _build_button_icons(self) -> dict[str, pygame.Surface]:
+        """Pack glyphs when they load, hand-drawn equivalents for any that do not."""
+        icons = {name: theme.icon(name, 24) for name in self._BUTTON_ICON_NAMES}
+        if all(icons.values()):
+            return icons
+        for name, surface in self._procedural_button_icons().items():
+            if icons.get(name) is None:
+                icons[name] = surface
+        return icons
+
+    def _procedural_button_icons(self) -> dict[str, pygame.Surface]:
         icons: dict[str, pygame.Surface] = {}
         gold = _GOLD
         cream = _CREAM

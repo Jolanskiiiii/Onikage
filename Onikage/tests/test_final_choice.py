@@ -395,7 +395,7 @@ class FinalChoiceTests(unittest.TestCase):
         )
 
         rendered_text = [call.args[0] for call in game.small_font.render.call_args_list]
-        self.assertNotIn("J  QUEST JOURNAL", rendered_text)
+        self.assertNotIn("J JOURNAL", rendered_text)
 
     def test_gameplay_hud_still_shows_journal_hint_without_an_active_quest(self):
         game = self.make_game()
@@ -404,7 +404,7 @@ class FinalChoiceTests(unittest.TestCase):
         game._draw_hud()
 
         rendered_text = [call.args[0] for call in game.small_font.render.call_args_list]
-        self.assertIn("J  QUEST JOURNAL", rendered_text)
+        self.assertTrue(any("J JOURNAL" in text for text in rendered_text))
 
     def test_choice_screen_draws_each_selected_card(self):
         for index, option in enumerate(ENDING_OPTIONS):

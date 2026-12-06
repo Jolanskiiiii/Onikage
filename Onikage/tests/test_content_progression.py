@@ -638,7 +638,11 @@ class QuestGuidanceTests(unittest.TestCase):
         rendered = [call.args[0] for call in game.small_font.render.call_args_list]
         self.assertIn("XP 10/50", rendered)
         self.assertTrue(any("RATIONS 3" in text for text in rendered))
-        objective_lines = [call.args[0] for call in game.body_font.render.call_args_list]
+        objective_lines = [
+            call.args[0]
+            for font in (game.body_font, game.small_font)
+            for call in font.render.call_args_list
+        ]
         self.assertTrue(any("Recover the ledger" in text for text in objective_lines))
         self.assertTrue(any("0/1" in text for text in objective_lines))
 

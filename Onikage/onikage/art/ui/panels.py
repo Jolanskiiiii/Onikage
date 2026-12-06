@@ -1,31 +1,147 @@
-"""Reusable frame, portrait, and item-icon surfaces for the game UI."""
+"""Reusable frame, portrait, and item-icon surfaces for the game UI.
+
+Frames and icons now come from the sliced asset pack in `theme`; the procedural
+painters that used to be the only source are kept as fallbacks so a missing PNG
+degrades the look instead of raising.
+"""
 
 from functools import lru_cache
 
 import pygame
 
+from onikage.art.ui import theme
+
+DEFAULT_FILL = (18, 19, 23)
+DEFAULT_BORDER = (164, 125, 75)
+_ITEM_ICON_NAMES = {
+    "katana": "katana",
+    "ration": "ration",
+    "mask": "mask",
+    "shrine": "shrine",
+    "weapon": "weapon",
+    "health": "health",
+    "stamina": "stamina",
+    "experience": "experience",
+    "energy": "energy",
+    "level": "level",
+    "quest": "quest",
+    "talk": "talk",
+    "inventory": "inventory",
+    "interaction": "interaction",
+    "scroll": "scroll",
+    "gear": "gear",
+    "torii": "torii",
+    "book": "book",
+    "power": "power",
+    "material": "material",
+    "equipment": "equipment",
+    "consumable": "consumable",
+}
+
 
 def draw_frame(
     surface: pygame.Surface,
     rect: pygame.Rect,
-    fill: tuple[int, int, int] = (18, 19, 23),
-    border: tuple[int, int, int] = (164, 125, 75),
+    fill: tuple[int, int, int] = DEFAULT_FILL,
+    border: tuple[int, int, int] = DEFAULT_BORDER,
+    variant: str = "main",
+    motif: str | None = None,
 ) -> None:
-    pygame.draw.rect(surface, (7, 9, 12), rect.move(0, 5))
-    pygame.draw.rect(surface, fill, rect)
-    pygame.draw.rect(surface, (52, 45, 39), rect, 4)
-    pygame.draw.rect(surface, border, rect, 2)
-    pygame.draw.rect(surface, (98, 79, 58), rect.inflate(-8, -8), 1)
-    for x, y, flip_x, flip_y in (
-        (rect.left + 5, rect.top + 5, False, False),
-        (rect.right - 6, rect.top + 5, True, False),
-        (rect.left + 5, rect.bottom - 6, False, True),
-        (rect.right - 6, rect.bottom - 6, True, True),
-    ):
-        line_x = x - 7 if flip_x else x
-        line_y = y - 7 if flip_y else y
-        pygame.draw.rect(surface, (216, 177, 108), (line_x, y, 8, 2))
-        pygame.draw.rect(surface, (216, 177, 108), (x, line_y, 2, 8))
+    """Draw the shared lacquered panel, tinted and edged to suit its screen."""
+    theme.panel(surface, rect, variant, motif)
+    if fill != DEFAULT_FILL:
+        wash = pygame.Surface(rect.size, pygame.SRCALPHA)
+        wash.fill(fill)
+        wash.set_alpha(112)
+        surface.blit(wash, rect.topleft)
+    if border != DEFAULT_BORDER:
+        pygame.draw.rect(surface, border, rect, 1)
+
+
+def panel(surface: pygame.Surface, rect: pygame.Rect, variant: str = "main",
+          motif: str | None = None) -> None:
+    """Draw a themed panel without recolouring it."""
+    theme.panel(surface, rect, variant, motif)
+
+
+@lru_cache(maxsize=10)
+def _mask_icon_base(kind: str, size: int) -> pygame.Surface:
+    """Create a crisp, mask-specific icon matching the five canonical masks."""
+    size = max(16, int(size))
+    surface = pygame.Surface((size, size), pygame.SRCALPHA)
+    palettes = {
+        "wrath": ((116, 39, 34), (230, 111, 57), (244, 190, 112)),
+        "grief": ((47, 73, 91), (119, 164, 184), (207, 226, 226)),
+        "fear": ((34, 69, 55), (88, 145, 105), (185, 216, 151)),
+        "pride": ((111, 82, 39), (190, 151, 75), (242, 218, 154)),
+        "deception": ((72, 48, 91), (147, 104, 177), (218, 188, 235)),
+    }
+    base, accent, highlight = palettes.get(kind, palettes["wrath"])
+    cx = size // 2
+    # The common silhouette keeps all five icons visually related.
+    shell = [
+        (cx, int(size * .06)), (int(size * .82), int(size * .20)),
+        (int(size * .76), int(size * .77)), (cx, int(size * .96)),
+        (int(size * .24), int(size * .77)), (int(size * .18), int(size * .20)),
+    ]
+    pygame.draw.polygon(surface, (12, 12, 15), [(x + 1, y + 1) for x, y in shell])
+    pygame.draw.polygon(surface, base, shell)
+    pygame.draw.polygon(surface, accent, [
+        (cx, int(size * .15)), (int(size * .72), int(size * .25)),
+        (int(size * .67), int(size * .70)), (cx, int(size * .85)),
+        (int(size * .33), int(size * .70)), (int(size * .28), int(size * .25)),
+    ])
+    # Eye cuts and central ridge.
+    eye_y = int(size * .43)
+    eye_w = max(2, size // 7)
+    pygame.draw.polygon(surface, (13, 14, 17), [
+        (int(size * .27), eye_y), (int(size * .46), eye_y - 2),
+        (int(size * .43), eye_y + eye_w), (int(size * .29), eye_y + eye_w),
+    ])
+    pygame.draw.polygon(surface, (13, 14, 17), [
+        (int(size * .73), eye_y), (int(size * .54), eye_y - 2),
+        (int(size * .57), eye_y + eye_w), (int(size * .71), eye_y + eye_w),
+    ])
+    pygame.draw.line(surface, highlight, (cx, int(size * .27)), (cx, int(size * .68)), max(1, size // 16))
+    pygame.draw.line(surface, highlight, (int(size * .36), int(size * .75)), (cx, int(size * .82)), 1)
+    pygame.draw.line(surface, highlight, (int(size * .64), int(size * .75)), (cx, int(size * .82)), 1)
+    if kind == "wrath":
+        pygame.draw.polygon(surface, highlight, [(int(size*.22), int(size*.23)), (int(size*.08), int(size*.02)), (int(size*.37), int(size*.20))])
+        pygame.draw.polygon(surface, highlight, [(int(size*.78), int(size*.23)), (int(size*.92), int(size*.02)), (int(size*.63), int(size*.20))])
+    elif kind == "grief":
+        pygame.draw.circle(surface, highlight, (int(size*.78), int(size*.72)), max(1, size//12))
+    elif kind == "fear":
+        pygame.draw.line(surface, highlight, (int(size*.18), int(size*.30)), (int(size*.08), int(size*.52)), 1)
+        pygame.draw.line(surface, highlight, (int(size*.82), int(size*.30)), (int(size*.92), int(size*.52)), 1)
+    elif kind == "pride":
+        pygame.draw.line(surface, highlight, (cx, int(size*.08)), (cx, int(size*.20)), 2)
+    elif kind == "deception":
+        pygame.draw.circle(surface, highlight, (cx, int(size*.75)), max(1, size//14), 1)
+    return surface
+
+
+def mask_icon(kind: str, size: int = 48) -> pygame.Surface:
+    """Return a mask-specific icon for the canonical Five Masks."""
+    normalized = str(getattr(kind, "value", kind)).lower()
+    image = theme.mask_icon(normalized, int(size))
+    if image is not None:
+        return image
+    return _mask_icon_base(normalized, int(size)).copy()
+
+
+def mask_slot_icon(kind: str, size: int, equipped: bool = False,
+                   locked: bool = False) -> pygame.Surface:
+    """Icon for one mask slot, with the equipped and sealed states drawn in."""
+    normalized = str(getattr(kind, "value", kind)).lower()
+    if locked:
+        image = theme.mask_locked(normalized, int(size))
+        if image is not None:
+            return image
+    elif equipped:
+        image = theme.mask_equipped(normalized, int(size))
+        if image is not None:
+            return image
+    return mask_icon(normalized, size)
 
 
 @lru_cache(maxsize=1)
@@ -49,8 +165,8 @@ def hana_portrait() -> pygame.Surface:
     return pygame.transform.scale(portrait, (64, 64))
 
 
-@lru_cache(maxsize=4)
-def item_icon(kind: str) -> pygame.Surface:
+@lru_cache(maxsize=24)
+def _item_icon_base(kind: str) -> pygame.Surface:
     icon = pygame.Surface((48, 48), pygame.SRCALPHA)
     pygame.draw.rect(icon, (22, 23, 27), (1, 1, 46, 46))
     pygame.draw.rect(icon, (118, 91, 60), (2, 2, 44, 44), 1)
@@ -83,3 +199,19 @@ def item_icon(kind: str) -> pygame.Surface:
         pygame.draw.line(icon, (215, 136, 90), (13, 23), (13, 39), 1)
         pygame.draw.line(icon, (215, 136, 90), (34, 23), (34, 39), 1)
     return icon
+
+
+def item_icon(kind: str, size: int = 48) -> pygame.Surface:
+    """Themed glyph when the pack has one, procedural painter when it does not."""
+    image = ui_icon(kind, size)
+    if image is not None:
+        return image
+    base = _item_icon_base(kind)
+    if size == 48:
+        return base.copy()
+    return pygame.transform.smoothscale(base, (size, size))
+
+
+def ui_icon(name: str, size: int = 24) -> pygame.Surface | None:
+    """Themed glyph from the icon pack, or None when the caller must fall back."""
+    return theme.icon(_ITEM_ICON_NAMES.get(name, name), size)

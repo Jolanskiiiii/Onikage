@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import pygame
+from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
@@ -70,9 +71,7 @@ class RealmBetweenWorlds(VillageWorld):
             y = int((i * 43 + self._rift_phase * (6 + i % 4)) % surface.get_height())
             pygame.draw.circle(rift, (171, 126, 205, 48), (x, y), 1 + i % 2)
         surface.blit(rift, (0, 0))
-        font = pygame.font.Font(None, 25)
-        label = font.render("FINAL CHAPTER  ·  THE REALM BETWEEN WORLDS", True, (190, 153, 216))
-        surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+        draw_banner(surface, "FINAL CHAPTER  ·  THE REALM BETWEEN WORLDS", (190, 153, 216), (135, 99, 174))
 
     def draw_foreground(
         self,

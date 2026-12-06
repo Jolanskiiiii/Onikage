@@ -3,6 +3,7 @@ from functools import lru_cache
 from dataclasses import dataclass
 
 import pygame
+from onikage.art.ui.chapter_banner import draw_tag
 
 from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.art.effects.village_atmosphere import VillageAtmosphere
@@ -17,7 +18,7 @@ from onikage.art.objects.region_props import (
 from onikage.art.tiles.edges import (EDGE_VARIANTS, NEIGHBOURS, neighbour_mask,
                                      road_edge_overlay, tile_variant)
 from onikage.art.tiles.village import MAIN_STREET_ROWS, make_village_terrain
-from onikage.art.ui.panels import item_icon
+from onikage.art.ui.panels import mask_icon
 from onikage.enemy import Enemy
 from onikage.enemy_ai import (
     ALERT_SOUND_SUSPICION,
@@ -574,13 +575,7 @@ class VillageWorld:
             opacity=105,
         )
         blit_grounded(surface, name, anchor_x, anchor_y, camera)
-        font = pygame.font.Font(None, 18)
-        label = font.render("SCORCHED PASS", True, (247, 205, 151))
-        panel = pygame.Rect(origin[0] + (width - label.get_width()) // 2,
-                            origin[1] - 20, label.get_width() + 12, 17)
-        pygame.draw.rect(surface, (24, 20, 19), panel)
-        pygame.draw.rect(surface, (157, 111, 72), panel, 1)
-        surface.blit(label, (panel.x + 6, panel.y + 1))
+        draw_tag(surface, "SCORCHED PASS", origin[0] + width // 2, origin[1] - 22)
 
     def return_gate_anchor(self) -> tuple[int, int] | None:
         """World anchor for the chapter's return arch, or None when it has no art."""
@@ -810,7 +805,7 @@ class VillageWorld:
             y = pickup.rect.y - round(camera.y)
             center = pickup.rect.move(-round(camera.x), -round(camera.y)).center
             pygame.draw.circle(surface, (126, 91, 145), center, 18, 1)
-            icon = pygame.transform.scale(item_icon("mask"), (28, 28))
+            icon = mask_icon(pickup.mask_type.value, 28)
             surface.blit(icon, (x, y))
 
     @staticmethod

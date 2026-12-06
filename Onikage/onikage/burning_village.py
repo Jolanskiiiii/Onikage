@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import random
 import pygame
+from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
@@ -94,9 +95,7 @@ class BurningVillageWorld(VillageWorld):
         surface.fill((25, 23, 22))
         super().draw(surface, camera, player_y)
         self._draw_fire_atmosphere(surface, camera)
-        title_font = pygame.font.Font(None, 25)
-        label = title_font.render("CHAPTER II  ·  THE BURNING VILLAGE", True, (242, 174, 112))
-        surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+        draw_banner(surface, "CHAPTER II  ·  THE BURNING VILLAGE", (242, 174, 112), (151, 79, 66))
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(

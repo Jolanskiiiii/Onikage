@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import pygame
+from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
@@ -72,9 +73,7 @@ class CedarForestWorld(VillageWorld):
             y = int((i * 47 + self._forest_phase * (9 + i % 3)) % surface.get_height())
             pygame.draw.circle(overlay, (151, 187, 175, 45), (x, y), 1)
         surface.blit(overlay, (0, 0))
-        font = pygame.font.Font(None, 25)
-        label = font.render("CHAPTER IV  ·  THE WHISPERING CEDAR FOREST", True, (159, 184, 174))
-        surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+        draw_banner(surface, "CHAPTER IV  ·  THE WHISPERING CEDAR FOREST", (159, 184, 174), (88, 145, 105))
 
     def draw_foreground(
         self,

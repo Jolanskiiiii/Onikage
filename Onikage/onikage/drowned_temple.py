@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import pygame
+from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
@@ -91,9 +92,7 @@ class DrownedTempleWorld(VillageWorld):
             y = int((i * 151 + self._water_phase * (7 + i)) % (surface.get_height() + 100)) - 50
             pygame.draw.ellipse(mist, (112, 151, 164, 13), (-80, y, surface.get_width() + 160, 54))
         surface.blit(mist, (0, 0))
-        font = pygame.font.Font(None, 25)
-        label = font.render("CHAPTER III  ·  THE DROWNED TEMPLE", True, (159, 204, 211))
-        surface.blit(label, (surface.get_width() - label.get_width() - 24, 18))
+        draw_banner(surface, "CHAPTER III  ·  THE DROWNED TEMPLE", (159, 204, 211), (83, 133, 137))
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(
