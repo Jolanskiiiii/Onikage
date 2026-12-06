@@ -144,6 +144,20 @@ def mask_slot_icon(kind: str, size: int, equipped: bool = False,
     return mask_icon(normalized, size)
 
 
+def ability_icon(kind: str, size: int = 40, locked: bool = False) -> pygame.Surface | None:
+    """The mask's atlas-cut ability seal; dimmed when the mask is still sealed.
+
+    Returns None when the art is missing so callers keep their text-only look.
+    """
+    normalized = str(getattr(kind, "value", kind)).lower()
+    image = theme.ability_icon(normalized, int(size))
+    if image is None:
+        return None
+    if locked:
+        image.set_alpha(84)
+    return image
+
+
 @lru_cache(maxsize=1)
 def hana_portrait() -> pygame.Surface:
     portrait = pygame.Surface((32, 32), pygame.SRCALPHA)

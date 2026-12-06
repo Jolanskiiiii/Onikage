@@ -5,14 +5,18 @@ sheet with a transparent background. The loader derives a small
 per-kind animation from that pose: every kind has its own motion
 profile (floating, stomping, swaying) applied across the four frame
 phases, so each enemy presents a unique animated silhouette instead
-of a single shared mirrored pose. The ``right`` variant mirrors the
-supplied pose for ``left``. Cached surfaces are read-only for callers.
+of a single shared mirrored pose. Where the delivered atlas has a
+real three-pose set, that artwork replaces the pose and the motion
+profile only shifts it. The ``right`` variant mirrors the supplied
+pose for ``left``. Cached surfaces are read-only for callers.
 """
 
 from functools import lru_cache
 from pathlib import Path
 
 import pygame
+
+from onikage.art.enemies.illustrated_frames import fitted, strip_frames
 
 
 PACK_ENEMY_IDS = (
@@ -28,6 +32,13 @@ FRAME_COUNT = 4
 
 _SPRITE_PATHS = {
     kind: Path(__file__).with_name(f"{kind}.png") for kind in PACK_ENEMY_IDS
+}
+
+# The shadow enemies are the delivered Shadow Wraith set; the atlas strip
+# replaces the single pack pose for every archetype that shares the key.
+ILLUSTRATED_IDS = ("shadow_assassin",)
+_ILLUSTRATED_PATHS = {
+    "shadow_assassin": Path(__file__).with_name("shadow_wraith_v2.png"),
 }
 
 # Per-kind (vertical bob, horizontal sway) offsets for the four frame
@@ -107,6 +118,19 @@ def _procedural_enemy_frame(kind: str) -> pygame.Surface:
     return sprite
 
 
+@lru_cache(maxsize=6)
+def _illustrated_frames(kind: str) -> tuple[pygame.Surface, ...]:
+    """The delivered three-pose strip for ``kind``, or empty when it has none."""
+    path = _ILLUSTRATED_PATHS.get(kind)
+    if path is None:
+        return ()
+    try:
+        sheet = pygame.image.load(str(path)).convert_alpha()
+    except (pygame.error, OSError):
+        return ()
+    return strip_frames(sheet)
+
+
 @lru_cache(maxsize=96)
 def pack_enemy_frame(kind: str, animation: str, direction: str, frame: int) -> pygame.Surface:
     """Return a cached animated frame for one pack-style enemy."""
@@ -114,6 +138,7 @@ def pack_enemy_frame(kind: str, animation: str, direction: str, frame: int) -> p
     direction = _direction(direction)
     frame = _frame(frame)
     base = _load_sprite(kind)
+    base = fitted(_illustrated_frames(kind), frame, base.get_size()) or base
     bob_offsets, sway_offsets = _MOTION[kind]
     idle = animation not in ("walk", "attack", "hurt")
     bob = 0 if idle else bob_offsets[frame]

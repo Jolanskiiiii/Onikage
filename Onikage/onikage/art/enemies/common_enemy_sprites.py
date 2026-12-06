@@ -2,14 +2,17 @@
 
 Each supplied PNG contains one front-facing, native 72x80 pose. The loader keeps
 that single pose for down/up/right and mirrors it for left. The ``frame`` value
-is accepted for API compatibility but intentionally does not invent animation.
-Cached surfaces should be treated as read-only by callers.
+selects one of the three delivered Water Spirit poses where that set exists and
+intentionally does not invent animation anywhere else. Cached surfaces should be
+treated as read-only by callers.
 """
 
 from functools import lru_cache
 from pathlib import Path
 
 import pygame
+
+from onikage.art.enemies.illustrated_frames import fitted, strip_frames
 
 
 ENEMY_IDS = (
@@ -23,6 +26,13 @@ DIRECTIONS = ("down", "up", "left", "right")
 FRAME_SIZE = (72, 80)
 _SPRITE_PATHS = {
     kind: Path(__file__).with_name(f"{kind}.png") for kind in ENEMY_IDS
+}
+
+# The Drowned Temple ghosts are the delivered Water Spirit set; the atlas strip
+# replaces the single supplied pose for every archetype that shares the key.
+ILLUSTRATED_IDS = ("temple_shade",)
+_ILLUSTRATED_PATHS = {
+    "temple_shade": Path(__file__).with_name("water_spirit_v2.png"),
 }
 
 _PALETTES = {
@@ -53,6 +63,19 @@ def _load_sprite(kind: str) -> pygame.Surface | None:
     except (pygame.error, OSError):
         return None
     return sprite if sprite.get_size() == FRAME_SIZE else None
+
+
+@lru_cache(maxsize=5)
+def _illustrated_frames(kind: str) -> tuple[pygame.Surface, ...]:
+    """The delivered three-pose strip for ``kind``, or empty when it has none."""
+    path = _ILLUSTRATED_PATHS.get(kind)
+    if path is None:
+        return ()
+    try:
+        sheet = pygame.image.load(str(path)).convert_alpha()
+    except (pygame.error, OSError):
+        return ()
+    return strip_frames(sheet)
 
 
 @lru_cache(maxsize=5)
@@ -119,7 +142,9 @@ def common_enemy_frame(kind: str, direction: str, frame: int) -> pygame.Surface:
     """Return a cached native-size common-enemy pose."""
     kind = _kind(kind)
     direction = _direction(direction)
-    sprite = _load_sprite(kind)
+    sprite = fitted(_illustrated_frames(kind), frame, FRAME_SIZE)
+    if sprite is None:
+        sprite = _load_sprite(kind)
     if sprite is None:
         sprite = _procedural_enemy_frame(kind)
     return pygame.transform.flip(sprite, True, False) if direction == "left" else sprite

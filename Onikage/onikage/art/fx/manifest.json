@@ -1,0 +1,44 @@
+{
+  "directory": "onikage/art/fx",
+  "keyed_from_character_atlas": {
+    "source": {
+      "file": "ONIKAGE_Complete_Art_Workpack/onikage/art/production_reference/character_world_combat_atlas_reference.png",
+      "status": "opaque painted concept sheet; never grid-sliced"
+    },
+    "assets": {
+      "slash_arc.png": {
+        "sheet_box": [360, 410, 120, 100],
+        "method": "saturated-red colour filter (R - max(G, B) >= 80) that drops the pose's pink radial haze, then the largest connected piece; the loose red-family rule kept the haze as a hard-edged wash, margins of 90 and 100 eroded the stroke body",
+        "cut_size": [49, 55],
+        "component": 973,
+        "note": "the red crescent riding Akihiro's attack pose; it rides the katana and Wrath swings in game"
+      },
+      "burst_ring.png": {
+        "sheet_box": [1180, 576, 82, 76],
+        "method": "border-seeded backdrop flood at tolerance 64 plus the sub-40-pixel speck filter",
+        "cut_size": [71, 64],
+        "component": 2607,
+        "note": "the spiked red ring burst; pops on Wrath finishers"
+      },
+      "burst_spark.png": {
+        "sheet_box": [1089, 578, 64, 66],
+        "method": "backdrop flood at tolerance 64 plus the speck filter; the detached 77-pixel ember below the starburst is kept as real silhouette",
+        "cut_size": [51, 59],
+        "components": [863, 77],
+        "note": "cut and kept for later use; not wired this pass"
+      }
+    },
+    "unassigned_atlas_fx": {
+      "spark_vert": [1152, 587, 20, 54],
+      "petal_puff": [1350, 659, 79, 20],
+      "framed_icon_grid": "the 3x4 ability icons at (1288, 450) through (1523, 627) are framed UI art reserved for the inventory pass",
+      "note": "cut only what a loader consumes; the rest stays inventoried in the sheet"
+    }
+  },
+  "loaders": {
+    "game.py": "_fx_art loads <name>.png from this directory and _fx_rotated caches the four directional rotations; both fall back to None, which leaves _draw_slash_effects on its procedural language"
+  },
+  "wiring": "the slash arc layers over the unmasked katana and Wrath slash trails with per-direction rotation and a progress fade; the burst ring pops under the arc on heavy Wrath hits; the other masks keep their procedural language because the delivered sheet holds no blue, green, gold or violet slash shapes outside the framed icon grid",
+  "transparency": "every piece is saved with a 2px transparent margin around its tight content box, so the corners are clear and pygame.transform.rotate never clips",
+  "scaling": "pygame.transform.smoothscale for in-game sizing, pygame.transform.rotate for direction"
+}

@@ -747,3 +747,206 @@ Requested as "find bugs and finalize everything implement every asset on to ever
   sizes, five masks, plain/equipped/locked - were asserted square with a filled silhouette.
 - Not verified: nobody has looked at these on a real display mid-play, and the frozen
   `dist/ONIKAGE` build predates the cuts.
+
+
+## The delivered spirits and guardians took over their enemies (2026-12-07)
+
+- Asked for: the Water Spirit three frames, the Shadow Wraith three frames and the
+  Ashen Oni / Weeping Bride / Fallen Shogun guardian illustrations, all from the
+  character atlas that had already supplied the five masks. The atlas is still
+  labelled `concept_reference_not_sliced` in the workpack manifest, because it is one
+  opaque painted sheet and nothing about it is a grid.
+- Finding the frames, not assuming them: the artwork in a band was located by flooding
+  its backdrop and reading the connected components. The Shadow Wraith row split into
+  three clean components at x 869..931, 937..991 and 998..1051. The Water Spirit row
+  came back as one 178x73 blob because the three figures' hair touches, so the row was
+  measured by column occupancy and split at the gaps that occupancy showed at x=933 and
+  x=994 - not at a pitch guessed from the first frame.
+- The tolerance is not one number. The wraith is dark on a dark vignette: the backdrop
+  at the corners of its crop is (71,74,85) and (81,66,71) while its torso centre is
+  (61,55,64), only 50 summed-RGB from a corner, so the tolerance of 64 that worked for
+  the masks walked straight through the body and left a floating head, two hands and a
+  skirt of purple flame. A sweep at 16/24/32/40/52 was rendered for every frame: 16
+  leaves a grey plaque, 24 is clean and complete, 40 starts eating outer hair, 52 eats
+  the silhouette. The wraith was cut at 24, the pale Water Spirit at 40, and the three
+  guardians at 64 where the backdrop is warm and far from the art.
+- The enclosed-grey pass stayed honest: it removed 17, 21 and 11 pixels from the three
+  water frames, 0 from all three wraith frames, and 1, 0 and 21 from the guardians. On
+  artwork that is not grey it is a near-no-op, which is the check that it is not chewing.
+- Ink flecks are dropped below 40 connected pixels, measured rather than guessed. After
+  the filter all six spirit frames are a single connected piece with only 1 to 4 pixel
+  specks removed, so nothing that reads as silhouette was lost. On the guardians the
+  threshold keeps the detached but real parts - the oni's 32x60 club and a 51 pixel
+  ember at its shoulder, the bride's two ribbon tips at 85 and 58 pixels, the shogun's
+  15x19 flame - and removes only splatter of 22 pixels and under.
+- Nothing was added to the roster. There is no Water Spirit or Shadow Wraith archetype
+  in `encounters.py`, and inventing one would be Phase 2 content, so the delivered art
+  replaced the sprite keys that were already standing in for them: `temple_shade` - one
+  supplied static pose shared by ten archetypes including Tide Warden, Flood Confessor,
+  Memory Jailer and Mirror Without a Face - and `shadow_assassin` - one pack pose shared
+  by Shade Stalker, Hollow Watcher, Faceless Twin and Undertide Matron. Both were
+  single-pose placeholders shifted by a motion offset; both now animate for real.
+- The frames are fitted into the footprint each kind already occupied rather than
+  resized into the world. `illustrated_frames.fitted` slices the strip, trims a cell to
+  its own content, scales it into the kind's existing box preserving aspect and stands
+  it on the box's bottom edge. Drawn heights are unchanged through the real `Enemy.draw`
+  path: Temple Shade 61, Shade Stalker 89 next to Cursed Samurai 89, and all four bosses
+  71. No caller's positioning math moved.
+- Animation timing follows the art. `enemy.draw` now takes three phases for an
+  illustrated sprite key and four everywhere else, so the fourth beat wraps to frame 0
+  instead of repeating a pose back to itself.
+- The guardians stay what they are: static illustrations with the existing hover
+  (`round(sin(animation_time * 1.7))`), not an animated sheet and not presented as one.
+  `_boss_sprite` prefers `<key>_v2.png` when it exists and pulls any taller source down
+  to the 80px master height, so the painted Ashen Oni (136x119), Weeping Bride (102x122)
+  and Fallen Shogun (196x152) draw at the same height as the pixel Hollow Stalker.
+  Hollow Stalker and Nameless One have no delivered illustration and are untouched.
+- Two further delivered figures in that atlas column - an armoured horned warrior at
+  (1301,10,110,136) and a full-body water spirit at (1423,10,106,129) - were measured,
+  recorded in the manifest and left in the sheet. Nothing in the brief owns them, and
+  giving them a home would have meant inventing an enemy.
+- Files added: `onikage/art/enemies/water_spirit_v2.png` (165x70, three 55x70 cells),
+  `shadow_wraith_v2.png` (180x78, three 60x78 cells), `ashen_oni_v2.png`,
+  `weeping_bride_v2.png`, `fallen_shogun_v2.png`, `illustrated_frames.py` and a new
+  `onikage/art/enemies/manifest.json` in the style of the tiles and UI manifests,
+  recording the source sheet, the method, the per-asset tolerances and boxes, the cut
+  sizes, the island pixel counts and the fallback rule. Every pose that was replaced is
+  still on disk and is used unchanged if its strip is missing.
+- Files changed: `common_enemy_sprites.py` and `pack_enemy_sprites.py` each gained an
+  `ILLUSTRATED_IDS` list, a strip loader and one line in their frame function;
+  `enemy.py` gained `_ENEMY_ART`, `_BOSS_MASTER_HEIGHT`, `_ILLUSTRATED_SPRITE_KEYS`, a
+  sprite-key-based `_boss_sprite` and the three-phase frame count.
+- Tests changed on purpose: six added as `DeliveredIllustrationTests` in
+  `test_supplied_assets.py` - the strips slice into three distinct poses, the loaders
+  cycle on three and wrap on the fourth, the illustrated keys are exactly the two that
+  exist, the replaced poses stay on disk, both loaders fall back when their strip is
+  missing, and each guardian illustration is taller than the master height while the
+  sprite that reaches the screen is exactly it. No existing test was edited.
+- Verification: `py -3.13 -m compileall -q onikage tests` clean;
+  `py -3.13 -m unittest discover -s tests -q` reports 411 tests OK, up from 405, with
+  all 405 previous tests passing unchanged. A headless probe drove the real
+  `Enemy.draw` for both spirits across their three walk phases and for all four bosses,
+  and the capture was inspected: no backdrop plaque, no vignette halo, no ink fleck,
+  every cycle visibly moving between the delivered poses.
+- Not verified: nobody has looked at these on a real display mid-play. The painted
+  figures sit beside flat pixel-art enemies and the difference is visible in the probe -
+  it is the delivered art doing what it was asked to do, but it is the owner's call, not
+  a decision to lock in silently. The frozen `dist/ONIKAGE` build predates all of it.
+
+
+### Character consistency check (2026-12-07)
+
+- Section 5 also asks the named characters to be checked against each other. They were
+  rendered through their real loaders at native size on one background: Akihiro's four
+  facings idle and walking, the four NPCs' four facings, and the five portraits. The
+  capture was inspected; nothing was changed as a result of it.
+- Finding, verified byte-for-byte: Hana has no back or side view. Her `up` frame is
+  identical to her `down` frame and her `right` to her `down`, while Jin, Masanori and
+  Yurei all carry four genuinely different facings. Her delivered sheet is also a
+  different shape from theirs (121x162 against 105x216), so her loader has less to work
+  with than the others do. Left alone - it is delivered art, and giving her a real back
+  view means finding a sheet to cut it from, which is a decision about what to redraw,
+  not a bug in a loader.
+- Finding: the five 64x64 portrait crops carry near-white keying residue, most visible
+  as speckling in the top-left corner of Akihiro's and Hana's. Not touched, for the same
+  reason: re-cutting a portrait changes a delivered asset that currently passes, and the
+  residue is faint at dialogue size.
+- What is consistent: Akihiro's twenty poses read as one character across all four
+  facings at 48x64, the three male NPCs' sheets all carry the same four-facings-at-35x54
+  grid, and every portrait is a 64x64 slot. The village NPC standing poses are drawn
+  from the same pack art as the roster, so nothing clashes there.
+
+
+## The Nameless One took his delivered warlord (2026-12-07)
+
+- Asked for: the two remaining atlas figures cut and given to the two bosses still
+  standing on pixel art, closing the "three painted guardians, two pixel guardians"
+  inconsistency.
+- The atlas was inventoried end to end first, every unviewed region rendered at 2x and
+  read: Akihiro action rows and FX slashes on the left, five mask figures and the NPC
+  front figures in the middle band, item icons, red FX bursts, a 3x4 grid of framed
+  ability icons and cherry trees lower right, terrain tiles and village buildings in the
+  left tail, shrine, torii, bridge, trees, rocks, cave mouths and water tiles in the
+  right tail, and pixel villagers in the middle lower strip. The verdict: the atlas holds
+  no painted forest or shadow hunter, so the Hollow Stalker - the Cedar Forest guardian
+  whose phases say "the forest closes around its hunter" - has no fitting illustration in
+  the delivered art and keeps its supplied pixel master.
+- The horned oni warlord (red oni mask, gold-trimmed armour, twin swords, purple flame
+  aura) is the one genuine fit, and it went to the Nameless One: the Realm Between Worlds
+  guardian whose phases say "the last mask opens" and whose region palette is exactly
+  that purple. The pale water ghost at (1423, 10) still has no home - it does not fit the
+  forest stalker, and giving it to the water-themed Undertide Matron would need a
+  sprite-key split, so that stays an owner decision rather than something done silently.
+- The re-measure caught a stale number. The warlord had been inventoried as
+  (1301, 10, 110, 136) back when it was listed as unused atlas art, and that box is
+  wrong twice: its bottom edge ran into the Ashen Oni row below, and its width was
+  clipped by the region the original survey used. Flooding the full top-right column
+  measures the true component at (1287, 10, 124, 128) with 9,589 pixels, and the cut was
+  made from that.
+- The cut used the same two-pass keyer, tolerance 64, island pass and sub-40-pixel speck
+  filter as the other guardians. The island pass removed 0 pixels. The figure survives
+  as 119x125 with its two detached purple embers kept at 69 and 56 pixels - the same
+  treatment as the oni's shoulder ember - and only 139 pixels of splatter in 29 flecks
+  dropped, the largest 31 pixels.
+- No code changed. `enemy.py`'s `_boss_sprite` has preferred `<key>_v2.png` since the
+  first three guardians were wired, so the new file on disk is the whole integration; the
+  80px master-height normalization applies to it like the others (119x125 draws at
+  69x73 at the boss's 1.08 sprite scale).
+- Verification, modeled and live: the suite went from 411 passing before to 411 passing
+  after, with the existing guardian tests extended to cover the fourth illustration
+  (source taller than the 80px master height, rendered at exactly that height, supplied
+  `nameless_one.png` still on disk as the fallback) and compilation clean. A live probe
+  drew the boss through the real Realm Between Worlds path - `world.draw`, `enemy.draw`,
+  `world.draw_foreground` - at three animation times: the warlord composites over the
+  purple tiles and lantern foreground with no backdrop plaque or halo, horns, mask and
+  flames legible at boss size. `manifest.json` now records the true box, the two kept
+  embers in the speck rule, and why the water ghost and the Hollow Stalker stay where
+  they are.
+
+
+### The delivered red slash art took over the katana and Wrath trails (2026-12-07)
+
+- Asked for: section 6 - the atlas's combat FX extracted and wired into
+  `_draw_slash_effects`, which until now drew only procedural lines and arcs.
+- Inventory first: a flood over the atlas's two lower bands listed every component of
+  250 pixels and up, rendered as a labelled contact sheet. The findings: Akihiro's
+  attack poses carry painted red slash crescents merged with the figures, three
+  standalone red burst pieces sit near the bottom right (a spiked ring, a starburst,
+  a narrow vertical spark), a sakura petal puff sits under them, and the 3x4 grid of
+  framed ability icons is UI art for the inventory pass rather than world FX.
+- Cut three pieces, each by the method its art demanded. The crescent came out of
+  Akihiro's attack pose with a saturated-red colour filter - R minus max(G, B) of at
+  least 80 - because the pose's radial haze is pink and every backdrop flood either
+  kept that haze as a hard-edged wash or, at the loose red-family rule first tried,
+  glued the whole wash to the crescent. The margin was swept at 70/80/90/100 and
+  judged on renders: 70 keeps the wash, 90 and 100 erode the stroke body, 80 keeps the
+  full crescent as one 973-pixel piece. The ring and the starburst keyed with the
+  standard backdrop flood at tolerance 64 plus the sub-40-pixel speck filter; the
+  starburst's detached 77-pixel ember below it is kept as real silhouette, the same
+  call the guardians made.
+- Every piece is saved with a 2px transparent margin around its tight content box,
+  because the crescent's tip legitimately touches its own bounding-box corner and a
+  padded sprite rotates without clipping.
+- The wiring is additive and hybrid: the painted crescent layers over the existing
+  procedural language for the unmasked katana and Wrath swings, rotated per direction,
+  scaled up 15% on heavy hits and faded with the effect's progress; the spiked ring
+  pops under it on heavy Wrath hits. The first direction mapping was wrong - the
+  up and down crescents bulged into the swing instead of trailing it - caught by
+  rendering all four directions and fixed by swapping their rotation angles. The other
+  masks keep their procedural language untouched, because the delivered sheet holds no
+  blue, green, gold or violet slash shapes outside the framed icon grid; tinting the
+  red art would be inventing, not extracting.
+- No asset was invented: the vertical spark and the petal puff stay inventoried in
+  `onikage/art/fx/manifest.json` as unassigned, the icon grid is recorded as reserved
+  for the inventory pass.
+- Verification, modeled and live: compilation clean, the suite went from 411 to 415
+  tests with four new ones (each piece exists with clean corners and predominantly
+  red content; the loader returns None for a missing file; the katana and Wrath slash
+  frames change when the painted layer is patched off; the GRIEF frame is bit-identical
+  with the layer on or off, proving the other masks are untouched). The live probe
+  rendered the effect for all four katana directions plus Wrath normal and heavy in a
+  real Game instance: the crescent trails the swing in every direction, the ring burst
+  reads on finishers, and the procedural accents survive underneath. First cut note:
+  the test's own first two failures were harness bugs, not asset bugs - a tight crop
+  legitimately touches its bounding-box corners, and the probe's player stood outside
+  the 320x240 capture surface with the camera unzeroed.

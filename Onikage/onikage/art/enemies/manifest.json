@@ -1,0 +1,94 @@
+{
+  "directory": "onikage/art/enemies",
+  "supplied": [
+    "cursed_samurai.png",
+    "bandit.png",
+    "oni_brute.png",
+    "forest_spirit.png",
+    "temple_shade.png",
+    "wraith_pack.png",
+    "cursed_villager.png",
+    "ronin_spirit.png",
+    "oni_minion.png",
+    "bandit_pack.png",
+    "shadow_assassin.png",
+    "wraith_sheet.png",
+    "ashen_oni.png",
+    "weeping_bride.png",
+    "hollow_stalker.png",
+    "fallen_shogun.png",
+    "nameless_one.png"
+  ],
+  "keyed_from_character_atlas": {
+    "source": {
+      "file": "ONIKAGE_Complete_Art_Workpack/onikage/art/production_reference/character_world_combat_atlas_reference.png",
+      "size": [1536, 1024],
+      "status": "opaque painted concept sheet; never grid-sliced"
+    },
+    "method": "border-seeded flood in which every candidate pixel is compared to the sheet-edge pixel it was reached from, so the vignette is only ever assumed flat over a short distance; then a second flood seeded from the top rows that may grow only into pixels matching the flat warm mid-grey family, for backdrop patches enclosed by artwork",
+    "island_rows": 10,
+    "island_step": 40,
+    "island_pixels_removed": {
+      "water_spirit_v2": [17, 21, 11],
+      "shadow_wraith_v2": [0, 0, 0],
+      "ashen_oni_v2": 1,
+      "weeping_bride_v2": 0,
+      "fallen_shogun_v2": 21,
+      "nameless_one_v2": 0
+    },
+    "speck_rule": "components below 40 connected pixels are dropped. All six spirit frames then reduce to a single connected piece with only 1 to 4 pixel specks removed; the guardians keep their detached but real silhouette - the oni's 32x60 club and a 51 pixel ember, the bride's two ribbon tips at 85 and 58 pixels, the shogun's 15x19 flame, the nameless one's two purple embers at 69 and 56 pixels - and lose only splatter of 31 pixels and under (22 and under for the other guardians).",
+    "assets": {
+      "water_spirit_v2.png": {
+        "frames": 3,
+        "sheet_boxes": [[871, 111, 62, 78], [934, 111, 60, 78], [995, 111, 58, 78]],
+        "tolerance": 40,
+        "cut_sizes": [[55, 69], [53, 69], [52, 70]],
+        "cell": [55, 70],
+        "note": "the three figures touch, so the row is split at the measured gaps x=933 and x=994 rather than at an assumed pitch"
+      },
+      "shadow_wraith_v2.png": {
+        "frames": 3,
+        "sheet_boxes": [[863, 193, 71, 89], [936, 193, 60, 89], [996, 193, 60, 89]],
+        "tolerance": 24,
+        "cut_sizes": [[60, 78], [53, 77], [52, 77]],
+        "cell": [60, 78],
+        "note": "dark figure on a dark vignette: the backdrop centre sits only 50 summed-RGB from the torso, so the tolerance used for the pale art walks straight through the body"
+      },
+      "ashen_oni_v2.png": {
+        "sheet_box": [1277, 142, 142, 128],
+        "tolerance": 64,
+        "cut_size": [136, 119]
+      },
+      "weeping_bride_v2.png": {
+        "sheet_box": [1419, 142, 114, 133],
+        "tolerance": 64,
+        "cut_size": [102, 122]
+      },
+      "fallen_shogun_v2.png": {
+        "sheet_box": [1298, 262, 232, 162],
+        "tolerance": 64,
+        "cut_size": [196, 152]
+      },
+      "nameless_one_v2.png": {
+        "sheet_box": [1287, 10, 124, 128],
+        "tolerance": 64,
+        "cut_size": [119, 125],
+        "note": "the horned oni warlord: re-measured on the cut, because the box first inventoried in unused_atlas_art ([1301, 10, 110, 136]) had been clipped by its survey region and ran into the oni row below; the flood over the full top-right column finds the true 124 px wide body"
+      }
+    },
+    "unused_atlas_art": {
+      "full_body_water_spirit": [1423, 10, 106, 129],
+      "note": "the pale water ghost has no fitting home yet: Hollow Stalker is the Cedar Forest shadow hunter and the atlas holds no painted forest figure for it, so hollow_stalker keeps its supplied pixel art; giving the ghost to the Undertide Matron would need a sprite-key split, which stays an owner decision"
+    }
+  },
+  "loaders": {
+    "illustrated_frames.py": "slices a three-cell strip and fits one frame into the footprint the kind already occupied, bottom-centred, so no caller's positioning math moves",
+    "common_enemy_sprites.py": "temple_shade draws from water_spirit_v2.png; the other four kinds keep their single supplied 72x80 pose",
+    "pack_enemy_sprites.py": "shadow_assassin draws from shadow_wraith_v2.png; the other five kinds keep the pose-plus-motion-offset behaviour",
+    "enemy.py": "_BOSS_SPRITES keys prefer <key>_v2.png when it exists and normalize any taller source down to the 80px master height; four of the five guardians have illustrations, hollow_stalker stays as supplied"
+  },
+  "animation": "the two strips are three frames, so enemy.draw cycles three phases for those sprite keys and four everywhere else; frame 3 wraps to frame 0 instead of repeating a pose back to itself",
+  "fallback_rule": "every replaced pose stays on disk and is used unchanged if its strip is missing or fails to load",
+  "transparency": "fully keyed; no backdrop, vignette or ink fleck survives, and each frame is trimmed to its own content box",
+  "scaling": "pygame.transform.smoothscale for the illustration fits; the supplied pixel masters keep pygame.transform.scale"
+}

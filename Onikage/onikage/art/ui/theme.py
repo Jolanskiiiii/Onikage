@@ -16,6 +16,7 @@ PANEL_DIR = UI_DIR / "panels"
 BUTTON_DIR = UI_DIR / "buttons"
 ICON_DIR = UI_DIR / "icons"
 MASK_DIR = UI_DIR / "masks"
+ABILITY_DIR = UI_DIR / "abilities"
 DECOR_DIR = UI_DIR / "decorations"
 TEXTURE_DIR = UI_DIR / "textures"
 
@@ -323,6 +324,30 @@ def mask_icon(kind: str, size: int = 48) -> pygame.Surface | None:
     """
     normalized = str(getattr(kind, "value", kind)).lower()
     source = _mask_master(normalized)
+    if source is None or size <= 0:
+        return None
+    scale = min(size / source.get_width(), size / source.get_height())
+    width = max(1, round(source.get_width() * scale))
+    height = max(1, round(source.get_height() * scale))
+    out = pygame.Surface((size, size), pygame.SRCALPHA)
+    out.blit(pygame.transform.smoothscale(source, (width, height)),
+             ((size - width) // 2, (size - height) // 2))
+    return out
+
+
+@lru_cache(maxsize=24)
+def _ability_master(kind: str) -> pygame.Surface | None:
+    return artwork(ABILITY_DIR, "ability_%s.png" % kind)
+
+
+def ability_icon(kind: str, size: int = 40) -> pygame.Surface | None:
+    """One of the five atlas-cut ability seals, or None if its art is absent.
+
+    The framed squares are near-square, so like the mask masters they are
+    fitted into the slot instead of stretched to it.
+    """
+    normalized = str(getattr(kind, "value", kind)).lower()
+    source = _ability_master(normalized)
     if source is None or size <= 0:
         return None
     scale = min(size / source.get_width(), size / source.get_height())

@@ -1,5 +1,7 @@
 import math
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 import pygame
 
@@ -8,7 +10,13 @@ from onikage.art.audio.settings import AudioSettings
 from onikage.art.audio.settings import AudioSettingsStore
 from onikage.art.fonts.ui import create_ui_fonts
 from onikage.art.ui import theme
-from onikage.art.ui.panels import draw_frame, item_icon, mask_icon, mask_slot_icon
+from onikage.art.ui.panels import (
+    ability_icon,
+    draw_frame,
+    item_icon,
+    mask_icon,
+    mask_slot_icon,
+)
 from onikage.game_state import GameManager, GameState
 from onikage.combat import RealtimeCombat
 from onikage.campaign import CampaignProgress, LORE_FRAGMENTS
@@ -44,6 +52,29 @@ from onikage.weapons import (
     WeaponInventory,
     WeaponType,
 )
+
+
+_FX_ART = Path(__file__).resolve().parent / "art" / "fx"
+_SLASH_ARC_ANGLES = {"right": 0.0, "down": 90.0, "left": 180.0, "up": 270.0}
+
+
+@lru_cache(maxsize=8)
+def _fx_art(name: str) -> pygame.Surface | None:
+    path = _FX_ART / f"{name}.png"
+    if not path.is_file():
+        return None
+    try:
+        return pygame.image.load(str(path)).convert_alpha()
+    except (pygame.error, OSError):
+        return None
+
+
+@lru_cache(maxsize=8)
+def _fx_rotated(name: str, angle: float) -> pygame.Surface | None:
+    sprite = _fx_art(name)
+    if sprite is None or angle == 0.0:
+        return sprite
+    return pygame.transform.rotate(sprite, angle)
 
 
 @dataclass(frozen=True)
@@ -2365,6 +2396,9 @@ class Game:
                 mask_type.value, 42, equipped=equipped, locked=not owned
             )
             self.screen.blit(icon, (card.x + 8, card.y + 8))
+            seal = ability_icon(mask_type.value, 40, locked=not owned)
+            if seal is not None:
+                self.screen.blit(seal, (card.right - 50, card.y + 9))
             title_color = (
                 (232, 199, 143) if equipped
                 else (207, 194, 213) if owned
@@ -2383,10 +2417,10 @@ class Game:
             self.screen.blit(mask_detail, (card.x + 60, card.y + 31))
             if equipped:
                 badge = self.small_font.render("EQUIPPED", True, (232, 194, 132))
-                self.screen.blit(badge, (card.right - badge.get_width() - 12, card.y + 5))
+                self.screen.blit(badge, (card.right - badge.get_width() - 56, card.y + 5))
             elif not owned:
                 badge = self.small_font.render("SEALED", True, (130, 119, 119))
-                self.screen.blit(badge, (card.right - badge.get_width() - 12, card.y + 5))
+                self.screen.blit(badge, (card.right - badge.get_width() - 56, card.y + 5))
             if owned:
                 level_track = pygame.Rect(card.x + 60, card.bottom - 9, 150, 5)
                 theme.bar(
@@ -2698,6 +2732,42 @@ class Game:
             # Unmasked katana: clean steel arc.
             glow_line(start, end, primary, alpha_width + 1)
             glow_line(start + forward * 5, end + forward * 5, highlight, 1)
+
+        # The delivered painted slash art rides the katana and Wrath swings: the
+        # red crescent over the procedural language, and the burst ring on Wrath
+        # finishers. Other masks keep their own procedural language; a missing
+        # or unreadable asset leaves this layer out entirely.
+        if mask in (None, MaskType.WRATH):
+            arc = _fx_rotated(
+                "slash_arc", _SLASH_ARC_ANGLES.get(self._slash_effect_direction, 0.0)
+            )
+            if arc is not None:
+                scale = 1.15 if self._slash_effect_heavy else 1.0
+                if scale != 1.0:
+                    arc = pygame.transform.smoothscale(
+                        arc,
+                        (round(arc.get_width() * scale), round(arc.get_height() * scale)),
+                    )
+                arc = arc.copy()
+                arc.set_alpha(int(235 * (1.0 - progress)))
+                anchor = center + forward * 3
+                self.screen.blit(
+                    arc, arc.get_rect(center=(round(anchor.x), round(anchor.y)))
+                )
+                if mask == MaskType.WRATH and self._slash_effect_heavy:
+                    ring = _fx_art("burst_ring")
+                    if ring is not None:
+                        grow = 0.75 + 0.55 * math.sin(progress * math.pi)
+                        size = (
+                            max(1, round(ring.get_width() * grow)),
+                            max(1, round(ring.get_height() * grow)),
+                        )
+                        ring = pygame.transform.smoothscale(ring, size).copy()
+                        ring.set_alpha(int(210 * (1.0 - progress)))
+                        self.screen.blit(
+                            ring,
+                            ring.get_rect(center=(round(center.x), round(center.y))),
+                        )
 
     def _draw_realtime_combat(self) -> None:
         if self.combat is None or self.player is None:

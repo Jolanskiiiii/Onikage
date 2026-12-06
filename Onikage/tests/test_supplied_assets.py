@@ -20,13 +20,20 @@ from onikage.art.characters.npc_sprites import (
     npc_frame,
     portrait_frame,
 )
+from onikage.art.enemies import illustrated_frames
 from onikage.art.enemies.common_enemy_sprites import (
     ENEMY_IDS,
+    FRAME_SIZE as COMMON_FRAME_SIZE,
     common_enemy_frame,
 )
 from onikage.art.enemies.pack_enemy_sprites import (
     PACK_ENEMY_IDS,
     pack_enemy_frame,
+)
+from onikage.enemy import (
+    _BOSS_MASTER_HEIGHT as BOSS_MASTER_HEIGHT,
+    _ILLUSTRATED_SPRITE_KEYS as ILLUSTRATED_SPRITE_KEYS,
+    _boss_sprite as boss_sprite,
 )
 
 
@@ -414,6 +421,102 @@ class PackEnemyAssetsTests(unittest.TestCase):
             pack_enemy_sprites._load_sprite.cache_clear()
 
 
+class DeliveredIllustrationTests(unittest.TestCase):
+    """The atlas-cut Water Spirit, Shadow Wraith and guardian illustrations."""
+
+    STRIPS = {
+        "water_spirit_v2.png": "temple_shade",
+        "shadow_wraith_v2.png": "shadow_assassin",
+    }
+    GUARDIANS = ("ashen_oni", "weeping_bride", "fallen_shogun", "nameless_one")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+
+    def assert_opaque_content(self, surface: pygame.Surface) -> None:
+        bounds = surface.get_bounding_rect()
+        self.assertGreater(bounds.width, 0)
+        self.assertGreater(bounds.height, 0)
+
+    def test_each_strip_slices_into_three_distinct_poses(self) -> None:
+        for name, kind in self.STRIPS.items():
+            with self.subTest(strip=name):
+                sheet = pygame.image.load(str(ENEMIES / name)).convert_alpha()
+                frames = illustrated_frames.strip_frames(sheet)
+                self.assertEqual(len(frames), 3)
+                self.assertEqual(
+                    len({pygame.image.tobytes(frame, "RGBA") for frame in frames}), 3
+                )
+                for frame in frames:
+                    self.assert_opaque_content(frame)
+
+    def test_illustrated_poses_cycle_on_three_frames(self) -> None:
+        for kind in ("temple_shade", "shadow_assassin"):
+            with self.subTest(kind=kind):
+                poses = [self._pose(kind, index) for index in range(3)]
+                self.assertEqual(len({pygame.image.tobytes(p, "RGBA") for p in poses}), 3)
+                self.assertEqual(
+                    pygame.image.tobytes(self._pose(kind, 3), "RGBA"),
+                    pygame.image.tobytes(poses[0], "RGBA"),
+                )
+
+    def _pose(self, kind: str, index: int) -> pygame.Surface:
+        if kind in ENEMY_IDS:
+            return common_enemy_frame(kind, "down", index)
+        return pack_enemy_frame(kind, "idle", "down", index)
+
+    def test_the_illustrated_keys_are_the_only_three_frame_families(self) -> None:
+        self.assertEqual(set(ILLUSTRATED_SPRITE_KEYS), {"temple_shade", "shadow_assassin"})
+
+    def test_the_supplied_poses_stay_on_disk_as_the_fallback(self) -> None:
+        for kind in ("temple_shade", "shadow_assassin"):
+            with self.subTest(kind=kind):
+                self.assertTrue((ENEMIES / f"{kind}.png").is_file(), kind)
+        for guardian in self.GUARDIANS:
+            with self.subTest(guardian=guardian):
+                self.assertTrue((ENEMIES / f"{guardian}.png").is_file(), guardian)
+
+    def test_loaders_fall_back_when_the_strip_is_missing(self) -> None:
+        try:
+            with patch(
+                "onikage.art.enemies.common_enemy_sprites._illustrated_frames",
+                return_value=(),
+            ):
+                common_enemy_frame.cache_clear()
+                sprite = common_enemy_frame("temple_shade", "down", 1)
+                self.assertEqual(sprite.get_size(), COMMON_FRAME_SIZE)
+                self.assertEqual(
+                    pygame.image.tobytes(sprite, "RGBA"),
+                    pygame.image.tobytes(common_enemy_frame("temple_shade", "down", 2), "RGBA"),
+                )
+            with patch(
+                "onikage.art.enemies.pack_enemy_sprites._illustrated_frames",
+                return_value=(),
+            ):
+                pack_enemy_frame.cache_clear()
+                sprite = pack_enemy_frame("shadow_assassin", "idle", "down", 1)
+                self.assertEqual(
+                    pygame.image.tobytes(sprite, "RGBA"),
+                    pygame.image.tobytes(
+                        pack_enemy_frame("shadow_assassin", "idle", "down", 2), "RGBA"
+                    ),
+                )
+        finally:
+            common_enemy_frame.cache_clear()
+            pack_enemy_frame.cache_clear()
+
+    def test_guardian_illustrations_replace_the_masters_at_a_shared_height(self) -> None:
+        for guardian in self.GUARDIANS:
+            with self.subTest(guardian=guardian):
+                source = pygame.image.load(str(ENEMIES / f"{guardian}_v2.png"))
+                self.assertGreater(source.get_height(), BOSS_MASTER_HEIGHT)
+                sprite = boss_sprite(guardian, 1.0)
+                self.assertEqual(sprite.get_height(), BOSS_MASTER_HEIGHT)
+                self.assertGreater(sprite.get_width(), 40)
+                self.assert_opaque_content(sprite)
+
+
 class ArchetypeSpriteKeyTests(unittest.TestCase):
     BOSS_SPRITE_KEYS = {
         "ashen_oni",
@@ -430,6 +533,100 @@ class ArchetypeSpriteKeyTests(unittest.TestCase):
         for archetype_id, archetype in ARCHETYPES.items():
             with self.subTest(archetype=archetype_id):
                 self.assertIn(archetype.sprite_key, valid)
+
+
+class DeliveredFxTests(unittest.TestCase):
+    """The atlas-cut combat FX and the slash-effect loader that consumes it."""
+
+    FX = ART / "fx"
+    PIECES = ("slash_arc", "burst_ring", "burst_spark")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+
+    def test_each_piece_exists_with_clean_corners_and_red_content(self) -> None:
+        for name in self.PIECES:
+            with self.subTest(piece=name):
+                path = self.FX / f"{name}.png"
+                self.assertTrue(path.is_file(), name)
+                sprite = pygame.image.load(str(path)).convert_alpha()
+                width, height = sprite.get_size()
+                self.assertGreater(width, 8)
+                self.assertGreater(height, 8)
+                for x, y in ((0, 0), (width - 1, 0), (0, height - 1), (width - 1, height - 1)):
+                    self.assertEqual(sprite.get_at((x, y)).a, 0, (name, x, y))
+                opaque = [
+                    sprite.get_at((x, y))
+                    for y in range(height)
+                    for x in range(width)
+                    if sprite.get_at((x, y)).a > 0
+                ]
+                self.assertGreater(len(opaque), 400, name)
+                red_dominant = sum(1 for p in opaque if p.r > p.g and p.r > p.b)
+                self.assertGreater(red_dominant / len(opaque), 0.6, name)
+
+    def test_fx_loader_returns_none_without_the_file(self) -> None:
+        from onikage import game as game_module
+
+        self.assertIsNone(game_module._fx_art("no_such_piece"))
+        self.assertIsNone(game_module._fx_rotated("no_such_piece", 90.0))
+
+    def test_slash_effect_layers_the_painted_arc_for_katana_and_wrath(self) -> None:
+        from onikage.game import Game
+        from onikage.masks import MaskType
+
+        for mask in (None, MaskType.WRATH):
+            with self.subTest(mask=mask):
+                game = Game()
+                game._start_new_game()
+                game.player.rect.center = (160, 120)
+                game.camera = pygame.Vector2(0, 0)
+                game.screen = pygame.Surface((320, 240))
+                game._slash_effect_mask = mask
+                game._slash_effect_direction = "right"
+                game._slash_effect_heavy = False
+                game._slash_effect_started = 5.0
+                game.visual_time = 5.1
+
+                game._draw_slash_effects()
+                with_fx = pygame.image.tobytes(game.screen, "RGBA")
+
+                game.screen.fill((0, 0, 0))
+                with patch("onikage.game._fx_art", return_value=None), patch(
+                    "onikage.game._fx_rotated", return_value=None
+                ):
+                    game._draw_slash_effects()
+                without_fx = pygame.image.tobytes(game.screen, "RGBA")
+
+                self.assertNotEqual(with_fx, without_fx)
+
+    def test_other_masks_keep_their_procedural_language(self) -> None:
+        from onikage.game import Game
+        from onikage.masks import MaskType
+
+        game = Game()
+        game._start_new_game()
+        game.player.rect.center = (160, 120)
+        game.camera = pygame.Vector2(0, 0)
+        game.screen = pygame.Surface((320, 240))
+        game._slash_effect_mask = MaskType.GRIEF
+        game._slash_effect_direction = "down"
+        game._slash_effect_heavy = False
+        game._slash_effect_started = 5.0
+        game.visual_time = 5.1
+
+        game._draw_slash_effects()
+        with_fx = pygame.image.tobytes(game.screen, "RGBA")
+
+        game.screen.fill((0, 0, 0))
+        with patch("onikage.game._fx_rotated", return_value=None), patch(
+            "onikage.game._fx_art", return_value=None
+        ):
+            game._draw_slash_effects()
+        without_fx = pygame.image.tobytes(game.screen, "RGBA")
+
+        self.assertEqual(with_fx, without_fx)
 
 
 if __name__ == "__main__":

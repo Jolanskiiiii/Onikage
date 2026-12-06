@@ -4,8 +4,16 @@ from pathlib import Path
 
 import pygame
 
-from onikage.art.enemies.common_enemy_sprites import ENEMY_IDS, common_enemy_frame
-from onikage.art.enemies.pack_enemy_sprites import PACK_ENEMY_IDS, pack_enemy_frame
+from onikage.art.enemies.common_enemy_sprites import (
+    ENEMY_IDS,
+    ILLUSTRATED_IDS as COMMON_ILLUSTRATED_IDS,
+    common_enemy_frame,
+)
+from onikage.art.enemies.pack_enemy_sprites import (
+    PACK_ENEMY_IDS,
+    ILLUSTRATED_IDS as PACK_ILLUSTRATED_IDS,
+    pack_enemy_frame,
+)
 from onikage.art.enemies.wraith_sprite import wraith_animation_frame
 from onikage.art.effects.ground_shadows import draw_ground_shadow
 from onikage.art.fonts.ui import load_pixel_font
@@ -29,6 +37,8 @@ from onikage.enemy_ai import (
 )
 
 
+_ENEMY_ART = Path(__file__).resolve().parent / "art" / "enemies"
+
 _BOSS_SPRITES = {
     "ashen_oni": "ashen_oni.png",
     "weeping_bride": "weeping_bride.png",
@@ -37,12 +47,29 @@ _BOSS_SPRITES = {
     "nameless_one": "nameless_one.png",
 }
 
+# The supplied boss masters are 64x80; the delivered guardian illustrations are
+# painted at about twice that scale and come back down to it, so a guardian
+# never towers over the pixel-art bosses that share its roster.
+_BOSS_MASTER_HEIGHT = 80
+
+# Sprite keys whose animation runs on delivered three-pose strips.
+_ILLUSTRATED_SPRITE_KEYS = frozenset(COMMON_ILLUSTRATED_IDS) | frozenset(PACK_ILLUSTRATED_IDS)
+
 
 @lru_cache(maxsize=16)
-def _boss_sprite(filename: str, scale: float) -> pygame.Surface:
-    path = Path(__file__).resolve().parent / "art" / "enemies" / filename
+def _boss_sprite(sprite_key: str, scale: float) -> pygame.Surface:
+    filename = f"{sprite_key}_v2.png"
+    path = _ENEMY_ART / filename
+    if not path.is_file():
+        path = _ENEMY_ART / _BOSS_SPRITES[sprite_key]
     image = pygame.image.load(str(path)).convert_alpha()
-    size = (round(image.get_width() * scale), round(image.get_height() * scale))
+    fit = min(1.0, _BOSS_MASTER_HEIGHT / image.get_height())
+    size = (
+        max(1, round(image.get_width() * scale * fit)),
+        max(1, round(image.get_height() * scale * fit)),
+    )
+    if fit < 1.0:
+        return pygame.transform.smoothscale(image, size)
     return pygame.transform.scale(image, size)
 
 
@@ -529,14 +556,14 @@ class Enemy:
         y = self.sprite_position[1] - round(camera.y)
         draw_ground_shadow(surface, (x + 1, y + 39, 28, 7), opacity=54)
         frame_duration = self.ANIMATION_SECONDS[self.animation]
-        frame = min(3, int(self.animation_time / frame_duration))
+        frame_count = 3 if self.sprite_key in _ILLUSTRATED_SPRITE_KEYS else 4
+        frame = min(frame_count - 1, int(self.animation_time / frame_duration))
         if self.animation not in ("hurt", "death"):
-            frame = int(self.animation_time / frame_duration) % 4
-        filename = _BOSS_SPRITES.get(self.sprite_key)
-        if filename is not None:
+            frame = int(self.animation_time / frame_duration) % frame_count
+        if self.sprite_key in _BOSS_SPRITES:
             # Guardians remain imposing, but share the same grounded pixel scale
-            # as Akihiro instead of rendering at the raw 64x80 source dimensions.
-            sprite = _boss_sprite(filename, self.sprite_scale * 0.84)
+            # as Akihiro instead of rendering at the raw illustration dimensions.
+            sprite = _boss_sprite(self.sprite_key, self.sprite_scale * 0.84)
             hover = round(math.sin(self.animation_time * 1.7))
         elif self.sprite_key in ENEMY_IDS:
             sprite = common_enemy_frame(self.sprite_key, self.direction, frame)
