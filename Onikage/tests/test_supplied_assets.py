@@ -629,5 +629,63 @@ class DeliveredFxTests(unittest.TestCase):
         self.assertEqual(with_fx, without_fx)
 
 
+class DeliveredAbilitySealTests(unittest.TestCase):
+    """The atlas-cut mask-ability seals and the inventory that consumes them."""
+
+    KINDS = ("wrath", "grief", "fear", "pride", "deception")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+
+    def test_each_seal_exists_and_fits_a_square_slot(self) -> None:
+        from onikage.art.ui.panels import ability_icon
+
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                path = ART / "ui" / "abilities" / f"ability_{kind}.png"
+                self.assertTrue(path.is_file(), kind)
+                master = pygame.image.load(str(path)).convert_alpha()
+                self.assertGreaterEqual(min(master.get_size()), 40, kind)
+                icon = ability_icon(kind, 40)
+                self.assertIsNotNone(icon, kind)
+                self.assertEqual(icon.get_size(), (40, 40))
+                opaque = sum(
+                    1 for y in range(40) for x in range(40) if icon.get_at((x, y)).a > 0
+                )
+                self.assertGreater(opaque, 800, kind)
+
+    def test_a_sealed_mask_dims_its_seal(self) -> None:
+        from onikage.art.ui.panels import ability_icon
+
+        open_seal = ability_icon("pride", 40)
+        sealed = ability_icon("pride", 40, locked=True)
+        self.assertIsNotNone(open_seal)
+        self.assertIsNotNone(sealed)
+        self.assertIn(open_seal.get_alpha(), (None, 255))
+        self.assertEqual(sealed.get_alpha(), 84)
+
+    def test_missing_seal_art_returns_none(self) -> None:
+        from onikage.art.ui.panels import ability_icon
+
+        self.assertIsNone(ability_icon("no_such_mask", 40))
+
+    def test_inventory_cards_draw_the_seals(self) -> None:
+        from onikage.game import Game
+
+        game = Game()
+        game._start_new_game()
+        game.screen = pygame.Surface((1280, 720))
+        game._draw_inventory()
+        with_seals = pygame.image.tobytes(game.screen, "RGBA")
+
+        game.screen.fill((0, 0, 0))
+        with patch("onikage.game.ability_icon", return_value=None):
+            game._draw_inventory()
+        without_seals = pygame.image.tobytes(game.screen, "RGBA")
+
+        self.assertNotEqual(with_seals, without_seals)
+
+
 if __name__ == "__main__":
     unittest.main()

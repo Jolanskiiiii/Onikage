@@ -104,6 +104,24 @@
       "colour_note": "the generated set drifts from canon - its grief is a pale serene face and its deception fox is purple, while the atlas gives a blue oni and a white kitsune"
     }
   },
+  "abilities": {
+    "directory": "abilities",
+    "origin": "the five mask-ability seals cut from the 3x4 framed ability-icon grid in character_world_combat_atlas_reference.png (lower right, (1288, 450) through (1523, 627)); each icon kept with its painted frame",
+    "method": "border-seeded backdrop flood at summed-RGB tolerance 64 plus the sub-40-pixel speck filter, trimmed to the bounding box; every cut is a single connected piece of 2640 pixels and up",
+    "mapping": {
+      "wrath": "ability_wrath.png - the red flame slash, for Inferno Slash",
+      "grief": "ability_grief.png - the blue spirit swirl, for Spirit Veil",
+      "fear": "ability_fear.png - the leaping figure, for Shadow Step",
+      "pride": "ability_pride.png - the gold oni bust in heavenly rays, for Heavenly Judgment",
+      "deception": "ability_deception.png - the purple shadow swirl, for Phantom Double"
+    },
+    "mapping_note": "mapped by what each ability does, not by mask colour alone; the sheet has no green icon, so Fear takes the leaping figure that reads as its dash",
+    "sheet_boxes": {"wrath": [1348, 450, 54, 53], "grief": [1288, 506, 55, 58], "fear": [1348, 570, 54, 56], "pride": [1468, 509, 55, 55], "deception": [1348, 509, 55, 56]},
+    "cut_sizes": {"wrath": [52, 51], "grief": [52, 53], "fear": [52, 54], "pride": [53, 53], "deception": [53, 54]},
+    "unassigned_grid_icons": "the other seven framed icons (three red fire swirls, the gold lotus, the red burning figure, the gold standing figure, the second red slash) stay inventoried in the sheet",
+    "loaders": "theme.ability_icon fits the master into a square slot like the mask masters; panels.ability_icon dims a sealed mask's seal to alpha 84 and returns None when the file is missing, which leaves the inventory card text-only",
+    "wiring": "_draw_inventory draws each mask card's ability seal at the card's right edge and shifts the EQUIPPED/SEALED badge left so the two never overlap"
+  },
   "decorations": {
     "directory": "decorations",
     "origin": "authored procedurally; kept as separate files so no ornament is baked into a sliceable frame",
