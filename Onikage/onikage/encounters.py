@@ -291,7 +291,9 @@ ARCHETYPES: dict[str, EnemyArchetype] = {
     "undertide_matron": EnemyArchetype(
         "undertide_matron", "Undertide Matron", 520, 33, 58, 240, 370, 70,
         _attack("Undertide Lament", 33, 28, 12, 42, 132, 86, 390, .55, 29),
-        235, "shadow_assassin", 1.85,
+        # 1.5 on the boss path lands the painted ghost at the ~100px height
+        # the shared wraith strip used to render at.
+        235, "undertide_matron", 1.5,
     ),
     "widow_of_thorns": EnemyArchetype(
         "widow_of_thorns", "Widow of Thorns", 600, 35, 66, 245, 375, 72,

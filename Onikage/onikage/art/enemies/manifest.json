@@ -74,18 +74,20 @@
         "tolerance": 64,
         "cut_size": [119, 125],
         "note": "the horned oni warlord: re-measured on the cut, because the box first inventoried in unused_atlas_art ([1301, 10, 110, 136]) had been clipped by its survey region and ran into the oni row below; the flood over the full top-right column finds the true 124 px wide body"
+      },
+      "undertide_matron_v2.png": {
+        "sheet_box": [1421, 10, 109, 129],
+        "tolerance": 24,
+        "cut_size": [109, 129],
+        "note": "the pale water ghost, given a home as the Undertide Matron's dedicated sprite key; one connected 10519 px piece with no detached flecks, so it keeps the fullest silhouette"
       }
-    },
-    "unused_atlas_art": {
-      "full_body_water_spirit": [1423, 10, 106, 129],
-      "note": "the pale water ghost has no fitting home yet: Hollow Stalker is the Cedar Forest shadow hunter and the atlas holds no painted forest figure for it, so hollow_stalker keeps its supplied pixel art; giving the ghost to the Undertide Matron would need a sprite-key split, which stays an owner decision"
     }
   },
   "loaders": {
     "illustrated_frames.py": "slices a three-cell strip and fits one frame into the footprint the kind already occupied, bottom-centred, so no caller's positioning math moves",
     "common_enemy_sprites.py": "temple_shade draws from water_spirit_v2.png; the other four kinds keep their single supplied 72x80 pose",
     "pack_enemy_sprites.py": "shadow_assassin draws from shadow_wraith_v2.png; the other five kinds keep the pose-plus-motion-offset behaviour",
-    "enemy.py": "_BOSS_SPRITES keys prefer <key>_v2.png when it exists and normalize any taller source down to the 80px master height; four of the five guardians have illustrations, hollow_stalker stays as supplied"
+    "enemy.py": "_BOSS_SPRITES keys prefer <key>_v2.png when it exists and normalize any taller source down to the 80px master height; four of the five guardians have illustrations, hollow_stalker stays as supplied, and the Undertide Matron draws the pale water ghost on her own undertide_matron key with the shared wraith pose kept as her fallback"
   },
   "animation": "the two strips are three frames, so enemy.draw cycles three phases for those sprite keys and four everywhere else; frame 3 wraps to frame 0 instead of repeating a pose back to itself",
   "fallback_rule": "every replaced pose stays on disk and is used unchanged if its strip is missing or fails to load",

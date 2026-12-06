@@ -31,8 +31,8 @@
     "unassigned_atlas_fx": {
       "spark_vert": [1152, 587, 20, 54],
       "petal_puff": [1350, 659, 79, 20],
-      "framed_icon_grid": "the 3x4 ability icons at (1288, 450) through (1523, 627) are framed UI art reserved for the inventory pass",
-      "note": "cut only what a loader consumes; the rest stays inventoried in the sheet"
+      "framed_icon_grid": "the 3x4 framed grid at (1288, 450) through (1523, 627) is now partly consumed: five seals went to the mask abilities and three ending seals (gold lotus, red burning figure, gold standing figure) to the Final Choice cards, both recorded in the ui manifest; the three red fire swirls and the second red slash stay spare in the sheet",
+      "note": "cut only what a loader consumes; the vertical spark and the canopy-top petal puff stay inventoried in the sheet until a loader needs them"
     }
   },
   "loaders": {

@@ -524,7 +524,12 @@ class ArchetypeSpriteKeyTests(unittest.TestCase):
         "hollow_stalker",
         "fallen_shogun",
         "nameless_one",
+        "undertide_matron",
     }
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
 
     def test_every_archetype_sprite_key_resolves_to_a_loader_family(self) -> None:
         from onikage.encounters import ARCHETYPES
@@ -533,6 +538,20 @@ class ArchetypeSpriteKeyTests(unittest.TestCase):
         for archetype_id, archetype in ARCHETYPES.items():
             with self.subTest(archetype=archetype_id):
                 self.assertIn(archetype.sprite_key, valid)
+
+    def test_matron_ghost_illustration_replaces_the_wraith_pose(self) -> None:
+        source = pygame.image.load(str(ENEMIES / "undertide_matron_v2.png"))
+        self.assertGreater(source.get_height(), BOSS_MASTER_HEIGHT)
+        sprite = boss_sprite("undertide_matron", 1.0)
+        self.assertEqual(sprite.get_height(), BOSS_MASTER_HEIGHT)
+        bounds = sprite.get_bounding_rect()
+        self.assertGreater(bounds.width, 40)
+
+    def test_matron_falls_back_to_the_wraith_pose(self) -> None:
+        from onikage.enemy import _BOSS_SPRITES
+
+        self.assertEqual(_BOSS_SPRITES["undertide_matron"], "shadow_assassin.png")
+        self.assertTrue((ENEMIES / "shadow_assassin.png").is_file())
 
 
 class DeliveredFxTests(unittest.TestCase):

@@ -45,6 +45,9 @@ _BOSS_SPRITES = {
     "hollow_stalker": "hollow_stalker.png",
     "fallen_shogun": "fallen_shogun.png",
     "nameless_one": "nameless_one.png",
+    # The Matron's painted ghost replaces the shared wraith pose; that pose
+    # stays on disk as her fallback.
+    "undertide_matron": "shadow_assassin.png",
 }
 
 # The supplied boss masters are 64x80; the delivered guardian illustrations are

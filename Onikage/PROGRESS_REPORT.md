@@ -1053,3 +1053,35 @@ Requested as "find bugs and finalize everything implement every asset on to ever
   on your commit decision; `Onikage.zip` on the Desktop was left untouched - when you want to ship,
   zip `dist/ONIKAGE/` yourself or ask for a commit first. The live playtest of the re-dressed
   chapters remains yours; everything above is modeled or headless verification, labelled as such.
+### The parked items: ghost home, ending seals, portrait scrub (2026-12-07)
+
+- Asked for: the four parked items approved after the checkpoint commits - the pale water ghost's
+  home, the unused framed atlas icons, the portrait keying residue, and Hana's missing back view.
+- The pale water ghost now has a home: cut from the atlas at tolerance 24 (one connected 10519-pixel
+  piece, no detached flecks, true sheet box 1421,10,109,129) and saved as
+  `onikage/art/enemies/undertide_matron_v2.png`. The Undertide Matron was split onto her own
+  `undertide_matron` sprite key - the shared `shadow_assassin` key stays with the Hollow Watcher,
+  Faceless Twin and Shade Stalker - and she renders the ghost on the boss path at 1.5 scale, which
+  lands the same ~100px on-screen height the wraith strip held; the wraith pose stays on disk as her
+  fallback via `_BOSS_SPRITES`. Two new tests cover the key and the fallback.
+- Three of the seven unused framed icons became the Final Choice ending seals: the gold lotus
+  (Humanity), the red burning figure (Curse) and the gold standing figure (Exile), each flood-measured
+  in its gutter-safe cell and kept with its painted frame as `ability_humanity.png`,
+  `ability_curse.png` and `ability_exile.png` beside the five ability seals. `_draw_final_choice`
+  draws the ending's seal where the tinted mask icon sat, falling back to that icon when the file is
+  missing. The three red fire swirls and the second red slash stay documented spares, as do the
+  vertical spark and the canopy-top petal puff - no loader consumes them.
+- The five delivered portraits were scrubbed in place: 317 pixels removed in total, all detached
+  paper islands (1-40px each, alpha 247-250, neutral near-white) plus the grey sheet-border strip
+  that rode Jin's right edge and was 8-connected to his hair. A pixel diff against the committed
+  originals shows removals only - every figure pixel is byte-identical, and the portraits render as
+  single components now.
+- Hana's missing back view cannot be fixed from any supplied pack: her sheet is one front-facing
+  illustration while Jin, Masanori and Yurei run 35x54-cell 3x4 directional grids. The exact-spec
+  request (105x216, rows down/left/right/up, three walk frames each) went to you in chat; the loader
+  will be extended when the art lands.
+- Verification: compile clean; the full suite at 421 tests OK (two new Matron tests); headless
+  renders of the rewired Matron beside the wraith pose she replaced (same height, ghost silhouette),
+  the Final Choice screen with all three seals, and the cleaned portraits at 4x; a boot harness
+  driving the real Game loop through the menu and all six chapters. Not verified: no packaged rebuild
+  was made this pass - dist/ still holds the previous build - and nothing has been played.
