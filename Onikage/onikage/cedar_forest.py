@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+
 import pygame
 from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
+from onikage.art.objects.region_props import prop_surface
 
 
 class CedarForestWorld(VillageWorld):
@@ -91,6 +94,8 @@ class CedarForestWorld(VillageWorld):
         player_y: int | None,
         foreground: bool,
     ) -> None:
+        big = _big_bush()
+        bush = prop_surface("cedar_forest_bush_v2.png")
         for index, area in enumerate(self.thickets):
             is_foreground = player_y is not None and area.bottom > player_y
             if is_foreground != foreground:
@@ -98,16 +103,15 @@ class CedarForestWorld(VillageWorld):
             rect = area.move(-round(camera.x), -round(camera.y))
             if not surface.get_rect().colliderect(rect):
                 continue
-            crown = pygame.Rect(rect.x - 12, rect.y - 20, rect.width + 24, rect.height + 34)
-            pygame.draw.ellipse(surface, (11, 23, 21), crown)
-            pygame.draw.ellipse(surface, (22, 39, 31), crown.inflate(-18, -18), 5)
-            for n in range(7):
-                px = rect.x + 12 + ((index * 31 + n * 47) % max(1, rect.width - 24))
-                py = rect.y + 8 + ((index * 17 + n * 29) % max(1, rect.height - 16))
-                pygame.draw.circle(surface, (29, 48, 35), (px, py), 9 + n % 4)
-            trunk_x = rect.centerx
-            pygame.draw.line(surface, (35, 31, 25), (trunk_x, rect.bottom - 12),
-                             (trunk_x + (index % 3 - 1) * 13, rect.centery), 7)
+            if area.width < big.get_width():
+                surface.blit(bush, (rect.centerx - bush.get_width() // 2,
+                                    rect.bottom - bush.get_height()))
+                continue
+            count = -(-area.width // big.get_width())
+            step = (rect.width - big.get_width()) // (count - 1)
+            for k in range(count):
+                img = pygame.transform.flip(big, True, False) if (index + k) % 2 else big
+                surface.blit(img, (rect.x + k * step, rect.bottom - big.get_height()))
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(
@@ -128,3 +132,9 @@ class CedarForestWorld(VillageWorld):
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
         return self.RETURN_GATE.collidepoint(point)
+
+
+@lru_cache(maxsize=1)
+def _big_bush() -> pygame.Surface:
+    """Thicket foliage doubled once so the packed bush sprite fills the rects."""
+    return pygame.transform.scale2x(prop_surface("cedar_forest_bush_v2.png"))

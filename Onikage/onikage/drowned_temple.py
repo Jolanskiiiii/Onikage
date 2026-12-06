@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+
 import pygame
 from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
+from onikage.art.objects.region_props import prop_surface
 
 
 class DrownedTempleWorld(VillageWorld):
@@ -69,23 +72,6 @@ class DrownedTempleWorld(VillageWorld):
              player_y: int | None = None) -> None:
         surface.fill((13, 22, 29))
         super().draw(surface, camera, player_y)
-        # Dedicated drowned sanctuary: raised stone plinth, teal roof tiers,
-        # dark timber pillars and a luminous sealed doorway.
-        hx, hy = 760 - round(camera.x), 115 - round(camera.y)
-        hall = pygame.Rect(hx, hy, 360, 190)
-        if surface.get_rect().colliderect(hall.inflate(70, 70)):
-            pygame.draw.ellipse(surface, (5, 15, 19), (hx - 18, hy + 150, 396, 52))
-            pygame.draw.rect(surface, (45, 63, 65), (hx + 24, hy + 116, 312, 58))
-            pygame.draw.rect(surface, (95, 119, 112), (hx + 24, hy + 116, 312, 7))
-            pygame.draw.rect(surface, (24, 39, 43), (hx + 48, hy + 55, 264, 72))
-            for px in (hx + 62, hx + 118, hx + 242, hx + 298):
-                pygame.draw.rect(surface, (91, 65, 49), (px, hy + 52, 10, 83))
-                pygame.draw.line(surface, (148, 111, 76), (px + 2, hy + 55), (px + 2, hy + 126), 1)
-            pygame.draw.polygon(surface, (14, 33, 39), [(hx + 8, hy + 65), (hx + 180, hy + 4), (hx + 352, hy + 65)])
-            pygame.draw.polygon(surface, (45, 83, 85), [(hx + 28, hy + 61), (hx + 180, hy + 13), (hx + 332, hy + 61)])
-            pygame.draw.line(surface, (105, 158, 151), (hx + 34, hy + 60), (hx + 326, hy + 60), 3)
-            pygame.draw.rect(surface, (8, 22, 28), (hx + 151, hy + 72, 58, 62))
-            pygame.draw.ellipse(surface, (41, 132, 139), (hx + 169, hy + 84, 22, 35), 2)
         # Cool mist softens the far edges without obscuring collision routes.
         mist = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         for i in range(5):
@@ -106,7 +92,7 @@ class DrownedTempleWorld(VillageWorld):
             rect = pool.move(-round(camera.x), -round(camera.y))
             if not surface.get_rect().colliderect(rect):
                 continue
-            pygame.draw.rect(surface, (13, 39, 49), rect)
+            surface.blit(_tiled_water(rect.width, rect.height), rect.topleft)
             pygame.draw.rect(surface, (38, 78, 86), rect, 2)
             for line in range(5):
                 y = rect.y + 12 + line * 21
@@ -120,10 +106,29 @@ class DrownedTempleWorld(VillageWorld):
         west = 0 <= column <= 17 and 17 <= row <= 20
         central = 15 <= column <= 40 and 17 <= row <= 19
         east = 38 <= column <= 55 and 17 <= row <= 20
-        north_bridge = 28 <= column <= 29 and 7 <= row <= 18
+        # The bridge stops at the sanctuary's south face; its old northern rows
+        # only ever painted path under the blocked hall footprint.
+        north_bridge = 28 <= column <= 29 and 10 <= row <= 18
         south_bridge = 30 <= column <= 35 and 18 <= row <= 33
         inner_walk = 20 <= column <= 30 and 10 <= row <= 13
         return west or central or east or north_bridge or south_bridge or inner_walk
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
         return self.RETURN_GATE.collidepoint(point)
+
+
+@lru_cache(maxsize=16)
+def _tiled_water(width: int, height: int) -> pygame.Surface:
+    """Mirror-tiled flooded-water sheet sized to one pool, cached per pool size."""
+    tile = prop_surface("drowned_temple_water_v2.png")
+    out = pygame.Surface((width, height))
+    tw, th = tile.get_size()
+    for row in range((height + th - 1) // th):
+        for col in range((width + tw - 1) // tw):
+            piece = tile
+            if col % 2:
+                piece = pygame.transform.flip(piece, True, False)
+            if row % 2:
+                piece = pygame.transform.flip(piece, False, True)
+            out.blit(piece, (col * tw, row * th))
+    return out

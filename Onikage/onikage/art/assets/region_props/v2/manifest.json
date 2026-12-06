@@ -1,5 +1,5 @@
 {
-  "asset_count": 133,
+  "asset_count": 137,
   "assets": {
     "burning_village_banner_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
@@ -969,6 +969,23 @@
       ],
       "source_index": 49,
       "source_sheet": "drowned_temple_props.png"
+    },
+    "drowned_temple_water_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "deep flooded-water texture, mirror-tiled for pool fills",
+      "role": "prop",
+      "size": [
+        108,
+        104
+      ],
+      "source_box": [
+        26,
+        166,
+        134,
+        270
+      ],
+      "source_index": 12,
+      "source_sheet": "drowned_temple_reference_atlas.png"
     },
     "drowned_temple_well_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
@@ -2058,6 +2075,57 @@
       "source_index": 58,
       "source_sheet": "realm_between_worlds_props.png"
     },
+    "realm_between_worlds_island_v2.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "floating island cluster over glowing under-rock",
+      "role": "rock",
+      "size": [
+        138,
+        95
+      ],
+      "source_box": [
+        570,
+        292,
+        710,
+        390
+      ],
+      "source_index": 28,
+      "source_sheet": "realm_between_worlds_reference_atlas.png"
+    },
+    "realm_between_worlds_island_v2b.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "low trio of floating rock clusters",
+      "role": "rock",
+      "size": [
+        136,
+        83
+      ],
+      "source_box": [
+        698,
+        292,
+        836,
+        390
+      ],
+      "source_index": 29,
+      "source_sheet": "realm_between_worlds_reference_atlas.png"
+    },
+    "realm_between_worlds_island_v2c.png": {
+      "anchor": "bottom-centre via region_props._grounded_origin",
+      "note": "dark dome rock with two satellites",
+      "role": "rock",
+      "size": [
+        113,
+        85
+      ],
+      "source_box": [
+        826,
+        292,
+        966,
+        390
+      ],
+      "source_index": 30,
+      "source_sheet": "realm_between_worlds_reference_atlas.png"
+    },
     "realm_between_worlds_lantern_v2.png": {
       "anchor": "bottom-centre via region_props._grounded_origin",
       "note": "lamp post",
@@ -2265,7 +2333,9 @@
   },
   "composite_rule": "reference groups whose silhouettes overlap are shipped whole and labelled composite instead of being faked apart into single buildings. The Kagehama home row is the exception: its buildings never share a wall, so each home was re-cut at the sheet x boundaries read off the roof, wall and ground gaps of the row, then trimmed to its own opaque silhouette. The v2 cuts used boundaries taken from the gridded preview that fell mid-object, so every v2 home carried part of its neighbour; those files are retired.",
   "delivered_sheets": {
-    "market_stall_and_cart_props.png": "delivered 2026-12-06 as 42044d04-a399-46ef-9ae4-69c4807298c5.png: a 1774x887 transparent sheet holding one market stall left of x=878 and one abandoned hand cart right of it, each near 790px tall. Both were knocked out with a thresholded mask (which also drops the sub-8 alpha halo the sheet carries), split on the gap between them and downscaled once to landmark size, so unlike the reference cuts these two are rescaled and their source_box is measured in the delivered sheet."
+    "drowned_temple_reference_atlas.png": "delivered with the 32px starter pack reference_art/: a 1536x1024 painted reference sheet for the drowned temple; the deep-water cell was cut 10px inside its shaded edges so mirror tiling stays seamless.",
+    "market_stall_and_cart_props.png": "delivered 2026-12-06 as 42044d04-a399-46ef-9ae4-69c4807298c5.png: a 1774x887 transparent sheet holding one market stall left of x=878 and one abandoned hand cart right of it, each near 790px tall. Both were knocked out with a thresholded mask (which also drops the sub-8 alpha halo the sheet carries), split on the gap between them and downscaled once to landmark size, so unlike the reference cuts these two are rescaled and their source_box is measured in the delivered sheet.",
+    "realm_between_worlds_reference_atlas.png": "delivered with the 32px starter pack reference_art/: a 1536x1024 painted reference sheet for the realm between worlds; island clusters are keyed from its near-black gutters by border flood with the sea-texture band above the island row excluded from the crop."
   },
   "generated": "2026-12-06",
   "grid_note": "sizes are native reference pixels, not multiples of the 32px tile grid",

@@ -950,3 +950,106 @@ Requested as "find bugs and finalize everything implement every asset on to ever
   the test's own first two failures were harness bugs, not asset bugs - a tight crop
   legitimately touches its bounding-box corners, and the probe's player stood outside
   the 320x240 capture surface with the camera unzeroed.
+
+
+### The arsenal's mask cards show their delivered ability seals (2026-12-07)
+
+- Asked for: the inventory/equipment/mask UI pass, fed by the atlas's 3x4 framed
+  ability-icon grid that the FX pass had reserved for exactly this.
+- Mapping by meaning, not by colour alone. The sheet has no green icon, so Fear does
+  not get a colour match - it gets the leaping figure, which reads as Shadow Step's
+  dash. Wrath's Inferno Slash takes the red flame slash, Grief's Spirit Veil the blue
+  spirit swirl, Pride's Heavenly Judgment the gold oni bust standing in heavenly rays,
+  and Deception's Phantom Double the purple shadow swirl. The other seven framed icons
+  (three more fire swirls, the lotus, the burning figure, the standing figure and the
+  second red slash) stay inventoried in the sheet, unassigned.
+- The cut is the standard recipe: border-seeded backdrop flood at summed-RGB tolerance
+  64 plus the sub-40-pixel speck filter, trimmed to the bounding box. Each framed icon
+  came out as one connected piece of 2,640 pixels and up, frame intact; the first grief
+  cut carried a one-pixel speck because this harness had skipped the filter, and the
+  filter run removed it. Unlike the slash FX, no padding was added - these are framed
+  squares whose corners are legitimately content, and nothing rotates them.
+- The wiring follows the mask-master pattern exactly: `theme.ability_icon` loads
+  `abilities/ability_<kind>.png` and fits the near-square master into the square slot
+  rather than stretching it, and `panels.ability_icon` dims a sealed mask's seal to
+  alpha 84 (the same level `mask_locked` uses) and returns None when the art is
+  missing, which leaves the card text-only instead of raising. `_draw_inventory` draws
+  each card's seal at the card's right edge and shifts the EQUIPPED/SEALED badge left
+  so badge and seal never overlap.
+- Two test contracts were corrected by measurement before they shipped, the same two
+  lessons the FX pass taught: a framed square legitimately carries content at its
+  corners, so the corner-transparency assertion was dropped in favour of the opaque
+  count; and `set_alpha` is surface-level modulation that `get_at` does not reflect,
+  so the dimming check reads `get_alpha()` instead of pixels.
+- Verification, modeled and live: compilation clean, the suite went from 415 to 419
+  tests (each seal exists and fits a square slot; a sealed mask's seal reports alpha
+  84; a missing seal returns None; the inventory renders differently with the seals
+  patched off, proving the cards consume them). The arsenal screen was rendered
+  headless in both states: on a fresh save every seal shows dimmed beside its SEALED
+  badge, and with all five masks owned the seals show vivid with the level bars, and
+  the equipped mask's gold-ringed icon and shifted EQUIPPED badge sit clear of its
+  seal.
+
+### The four chapter grounds lost their procedural patches (2026-12-07)
+
+- Asked for: #36, the visual audit of all six chapter maps, promised after the region-pack wiring.
+- Method first: full-map mosaics (3x3 chunk stitches at 0.45 scale) instead of single-viewport
+  entry renders - an entry render only shows the southern slice of a map, which had made the
+  illustrated hall and keep look "missing" when they were simply blitting above the camera.
+  Kagehama and the Burning Village passed clean; the four bespoke regions carried procedural
+  patches the illustrated pack should own: cedar ellipse thickets, temple flat pools plus a drawn
+  hall, castle flat rubble plus a drawn keep, realm flat shards with a diagonal stripe.
+- Fixes, all gameplay-preserving (footprints, obstacles and routes untouched):
+  - Cedar: `_draw_thickets` now composes the pack bush sprite doubled once (scale2x), mirrored
+    alternately and bottom-anchored per thicket rect; the narrow 86px thicket takes the native bush.
+  - Temple: pools fill with a cut of the atlas's deep-water cell (10px inset so mirror tiling stays
+    seamless), keeping the animated ripples and the dark rim; the drawn hall is gone - the
+    illustrated flooded hall (`drowned_temple_range_v2`) moved from its old skyline anchor onto the
+    hall's ground line (940, 305), covering the obstacle zone it always guarded, and the fluted
+    pillar moved out from under it to (1160, 300).
+  - Castle: `_draw_ruins` builds each rubble rect from the pack's four roofed wall segments,
+    smoothscaled to the footprint and stacked where the ruin is tall; the drawn keep is gone - the
+    illustrated keep (`kurogane_castle_keep_v2`) moved onto the keep's ground line (975, 290), the
+    roofline wall became a northwest backdrop at (220, 160), the spare wall segment moved to
+    (595, 288), and the lion statue now flanks the keep's right side (1255, 310).
+  - Realm: `_draw_fragments` composes floating-rock clusters cut from the reference atlas's island
+    row (138x95, 136x83, 113x85), spread across each shard rect and hung 6px below its bottom edge;
+    the tall fragment stacks two clusters. Three more clusters float as scenery slots at (890,150),
+    (1660,190) and (400,930).
+- Two road predicates were shortened where they only ever painted path under blocked buildings:
+  the temple's north bridge and the castle's north gate now start at row 10 - rows 7-9 sat inside
+  obstacle footprints, unwalkable since they shipped.
+- New pack files (four, versioned, manifest now 137 assets with both reference atlases registered
+  as delivered sheets): the three island clusters and the water tile. The island cuts come from
+  fixed boxes starting below the sea-texture band above the island row; an earlier attempt that
+  trusted the atlas vignette glow for automatic bbox measurement produced boxes that clipped
+  artwork, so landmark cuts now start from a manually read cell band.
+- Verification: compile clean, 419 tests green (the layout road-clearance and depth-renderer
+  contracts validated every moved anchor and every new slot), and full-map mosaics re-rendered for
+  all six chapters - the castle now reads as a castle around its illustrated keep, the temple's
+  hall stands on its own ground line, thickets and shard fields are foliage and rock instead of
+  flat rectangles, and the pools show current-driven water texture.
+
+### #51 final verify, document, package (2026-12-07)
+
+- Asked for: the closing item of the art+UI mandate - verify the finished tree, complete the
+  documentation, and produce the distributable.
+- Verification, all green on the finished tree: compilation clean; the full suite at 419 tests OK;
+  a boot harness driving the real `Game` loop (menu.update / audio.update / _update / _draw per
+  frame) through the main menu and all six chapters in EXPLORATION state without an exception;
+  asset manifests consistent (region_props manifest 137 assets, exactly the PNGs on disk, sizes
+  measured); no shipped code references temp or absolute harness paths; `git status` shows only the
+  expected ten modified files plus the four new region-prop PNGs.
+- Documentation: README's verification paragraph now counts 419 tests and carries the chapter-ground
+  audit clause; PROGRESS_REPORT holds the per-pass sections through this one. The per-pass reports
+  remain the detailed record; this section only closes the mandate.
+- Packaging: rebuilt the distributable from `ONIKAGE.spec` (PyInstaller 6.22.3, one-dir COLLECT).
+  Build completed clean in about 12 seconds of tool time; all four new region-prop PNGs are bundled
+  under `dist/ONIKAGE/`; the packaged `ONIKAGE.exe` was smoke-tested headless - it launched, ran
+  twelve seconds past boot without crashing, and was then terminated. That is a boot smoke test,
+  not a played session: the exe has not been exercised beyond reaching and holding the menu under
+  the dummy video driver.
+- Deliberately not done here: the distributable was built from the working tree, which still waits
+  on your commit decision; `Onikage.zip` on the Desktop was left untouched - when you want to ship,
+  zip `dist/ONIKAGE/` yourself or ask for a commit first. The live playtest of the re-dressed
+  chapters remains yours; everything above is modeled or headless verification, labelled as such.

@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+
 import pygame
 from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
+from onikage.art.objects.region_props import prop_surface
 
 
 class KuroganeCastleWorld(VillageWorld):
@@ -98,28 +101,19 @@ class KuroganeCastleWorld(VillageWorld):
             rect = area.move(-round(camera.x), -round(camera.y))
             if not surface.get_rect().colliderect(rect):
                 continue
-            pygame.draw.rect(surface, (29, 30, 37), rect)
-            pygame.draw.rect(surface, (65, 62, 65), rect, 3)
-            for n in range(max(2, rect.width // 38)):
-                x = rect.x + 12 + n * 36
-                pygame.draw.line(surface, (83, 77, 77), (x, rect.y + 8),
-                                 (x + (n % 3 - 1) * 7, rect.bottom - 8), 2)
-        is_foreground = player_y is not None and 290 > player_y
-        if is_foreground != foreground:
-            return
-        keep = pygame.Rect(760 - round(camera.x), 100 - round(camera.y), 430, 190)
-        if not surface.get_rect().colliderect(keep.inflate(70, 70)):
-            return
-        pygame.draw.rect(surface, (25, 24, 31), keep)
-        pygame.draw.rect(surface, (78, 69, 69), keep, 5)
-        pygame.draw.polygon(surface, (18, 19, 27), [
-            (keep.x - 24, keep.y + 28), (keep.centerx, keep.y - 48),
-            (keep.right + 24, keep.y + 28)])
-        door = pygame.Rect(952 - round(camera.x), 200 - round(camera.y), 64, 90)
-        pygame.draw.rect(surface, (12, 12, 18), door)
-        pygame.draw.rect(surface, (111, 81, 65), door, 3)
-        pygame.draw.line(surface, (78, 69, 69), (door.centerx, keep.y + 30),
-                         (door.centerx, door.top), 5)
+            columns = 2 if area.width >= 190 else 1
+            scale = min(1.0, (area.width + 24) / (columns * 206))
+            imgs = [_scaled_wall((index + col) % 4, round(scale, 2),
+                                 (index + col) % 2 == 1) for col in range(columns)]
+            total = sum(img.get_width() for img in imgs)
+            x = rect.centerx - total // 2
+            for img in imgs:
+                surface.blit(img, (x, rect.bottom - img.get_height()))
+                x += img.get_width()
+            if area.height > 130:
+                x = rect.centerx - imgs[0].get_width() // 2
+                img = pygame.transform.flip(imgs[0], True, False)
+                surface.blit(img, (x, rect.bottom - 2 * img.get_height() + 14))
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(
@@ -136,8 +130,23 @@ class KuroganeCastleWorld(VillageWorld):
         bailey_east = 37 <= column <= 42 and 12 <= row <= 26
         keep_avenue = 39 <= column <= 55 and 17 <= row <= 20
         inner_court = 23 <= column <= 37 and 15 <= row <= 20
-        north_gate = 26 <= column <= 32 and 7 <= row <= 16
+        # The gate road ends at the keep's south face; its old northern rows
+        # only ever painted path under the blocked keep footprint.
+        north_gate = 26 <= column <= 32 and 10 <= row <= 16
         return approach or bailey_west or bailey_south or bailey_east or keep_avenue or inner_court or north_gate
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
         return self.RETURN_GATE.collidepoint(point)
+
+
+_WALL_NAMES = ("kurogane_castle_wall_v2.png", "kurogane_castle_wall_v2b.png",
+               "kurogane_castle_wall_v2c.png", "kurogane_castle_wall_v2d.png")
+
+
+@lru_cache(maxsize=32)
+def _scaled_wall(index: int, scale: float, flip: bool) -> pygame.Surface:
+    """Rubble wall segment scaled to its ruin footprint, cached per variant."""
+    img = prop_surface(_WALL_NAMES[index])
+    size = (int(img.get_width() * scale), int(img.get_height() * scale))
+    out = pygame.transform.smoothscale(img, size)
+    return pygame.transform.flip(out, True, False) if flip else out

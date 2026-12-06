@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import math
+from functools import lru_cache
+
 import pygame
 from onikage.art.ui.chapter_banner import draw_banner
 
 from onikage.village import VillageWorld
 from onikage.art.tiles.region_tiles import draw_region_tiles
+from onikage.art.objects.region_props import prop_surface
 
 
 class RealmBetweenWorlds(VillageWorld):
@@ -89,16 +92,24 @@ class RealmBetweenWorlds(VillageWorld):
         player_y: int | None,
         foreground: bool,
     ) -> None:
-        for area in self.fragments:
+        for index, area in enumerate(self.fragments):
             is_foreground = player_y is not None and area.bottom > player_y
             if is_foreground != foreground:
                 continue
             rect = area.move(-round(camera.x), -round(camera.y))
             if not surface.get_rect().colliderect(rect):
                 continue
-            pygame.draw.rect(surface, (17, 16, 30), rect)
-            pygame.draw.rect(surface, (75, 57, 91), rect, 2)
-            pygame.draw.line(surface, (107, 69, 132), rect.topleft, rect.bottomright, 1)
+            if area.width <= area.height:
+                _blit_cluster(surface, (index + 1) % 3, (index + 1) % 2 == 1,
+                              rect.centerx, rect.bottom + 6)
+                _blit_cluster(surface, index % 3, index % 2 == 1,
+                              rect.centerx - 14, rect.bottom + 6 - 74)
+                continue
+            count = -(-area.width // 130)
+            step = (rect.width - 130) // (count - 1)
+            for k in range(count):
+                _blit_cluster(surface, (index + k) % 3, (index + k) % 2 == 1,
+                              rect.x + k * step + 69, rect.bottom + 6)
 
     def _draw_tiles(self, surface: pygame.Surface, camera: pygame.Vector2) -> None:
         draw_region_tiles(
@@ -119,3 +130,21 @@ class RealmBetweenWorlds(VillageWorld):
 
     def is_at_return_gate(self, point: tuple[int, int]) -> bool:
         return self.RETURN_GATE.collidepoint(point)
+
+
+_ISLAND_NAMES = ("realm_between_worlds_island_v2.png",
+                 "realm_between_worlds_island_v2b.png",
+                 "realm_between_worlds_island_v2c.png")
+
+
+@lru_cache(maxsize=8)
+def _island_cluster(index: int, flip: bool) -> pygame.Surface:
+    img = prop_surface(_ISLAND_NAMES[index])
+    return pygame.transform.flip(img, True, False) if flip else img
+
+
+def _blit_cluster(surface: pygame.Surface, index: int, flip: bool,
+                  center_x: int, bottom_y: int) -> None:
+    """Paint a floating-rock cluster centred on x with its underside at bottom_y."""
+    img = _island_cluster(index, flip)
+    surface.blit(img, (center_x - img.get_width() // 2, bottom_y - img.get_height()))
