@@ -1085,3 +1085,31 @@ Requested as "find bugs and finalize everything implement every asset on to ever
   the Final Choice screen with all three seals, and the cleaned portraits at 4x; a boot harness
   driving the real Game loop through the menu and all six chapters. Not verified: no packaged rebuild
   was made this pass - dist/ still holds the previous build - and nothing has been played.
+
+
+### Hana walks her own sheet (2026-12-07)
+
+The delivered 105x216 directional sheet landed the same day it was requested, so Hana no longer
+mirrors a single front pose. Two fixes were applied to the delivery before it was saved as
+`onikage/art/characters/hana_sheet.png` (the single-pose `hana_sprite.png` stays on disk as the
+loader's first fallback):
+
+- The wide sub-8 alpha halo the export carried (1,283 pixels at alpha 1-7) was keyed off with the
+  established threshold-8 rule. The sheet's genuine anti-aliasing gradient (alpha 8-254) is
+  untouched - only the invisible tail was dropped, verified by alpha histogram and a byte-exact
+  shift diff.
+- Her feet sat 2px lower in the cell than Jin's ground line (bottom y=50 vs 47-49), which would
+  have floated every other villager relative to her. All twelve cells were re-anchored up 2px so
+  the content bottoms land at 48-49, matching the sheet spread the other villagers use.
+
+`npc_sprites.py` now lists Hana among the grid-sheet NPCs: the loader prefers the 35x54 directional
+sheet, falls back to the downscaled single pose, then to the procedural frame. The direction-row
+regression contract now covers her too (skin target 238/195/169 measured off the delivered art:
+left-face centre x=11.5 vs right 23.2, up row shows zero face pixels), and the old single-pose
+downscale test became a fallback test instead.
+
+Verification: compile clean; the full suite at 422 tests OK (grid, distinct-frames, row-order and
+caching contracts all extended to Hana, plus the new preference and fallback tests); a 3x render of
+all twelve frames; and an in-world probe drawing a real NPC instance through the game's own draw
+path (marker, shadow and up-facing pose all correct). Not verified: no packaged rebuild this pass
+(dist/ still holds the 5d36a2e build) and nothing has been played.

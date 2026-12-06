@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / "onikage" / "art"
 CHARACTERS = ART / "characters"
 ENEMIES = ART / "enemies"
-SHEET_NAMES = ("jin", "masanori", "yurei")
+SHEET_NAMES = ("jin", "masanori", "yurei", "hana")
 
 
 def is_near_white(pixel: tuple[int, int, int, int]) -> bool:
@@ -145,6 +145,7 @@ class SuppliedAssetsTests(unittest.TestCase):
             "jin": (225, 181, 137),
             "masanori": (221, 172, 126),
             "yurei": (239, 207, 190),
+            "hana": (238, 195, 169),
         }
         for name in SHEET_NAMES:
             with self.subTest(name=name):
@@ -250,18 +251,41 @@ class SuppliedAssetsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             npc_frame("unknown", "down", 0)
 
-    def test_hana_loader_uses_existing_asset_with_integer_downscale(self) -> None:
-        right = npc_frame("hana", "right", 0)
-        left = npc_frame("hana", "left", 0)
-        self.assertEqual(right.get_size(), (40, 54))
-        self.assertEqual(
-            pygame.image.tobytes(left, "RGBA"),
-            pygame.image.tobytes(pygame.transform.flip(right, True, False), "RGBA"),
-        )
-        self.assertEqual(
-            pygame.image.tobytes(right, "RGBA"),
-            pygame.image.tobytes(npc_frame("hana", "right", 2), "RGBA"),
-        )
+    def test_hana_loader_prefers_the_directional_sheet(self) -> None:
+        sheet = pygame.image.load(str(CHARACTERS / "hana_sheet.png"))
+        for direction in DIRECTIONS:
+            for frame in range(FRAME_COUNT):
+                expected = sheet.subsurface(
+                    pygame.Rect(
+                        frame * FRAME_SIZE[0],
+                        DIRECTIONS.index(direction) * FRAME_SIZE[1],
+                        FRAME_SIZE[0],
+                        FRAME_SIZE[1],
+                    )
+                )
+                self.assertEqual(
+                    pygame.image.tobytes(npc_frame("hana", direction, frame), "RGBA"),
+                    pygame.image.tobytes(expected, "RGBA"),
+                )
+
+    def test_hana_falls_back_to_the_single_pose_asset(self) -> None:
+        try:
+            with patch(
+                "onikage.art.characters.npc_sprites._load_sheet",
+                return_value=None,
+            ):
+                npc_frame.cache_clear()
+                right = npc_frame("hana", "right", 0)
+                left = npc_frame("hana", "left", 0)
+                self.assertEqual(right.get_size(), (40, 54))
+                self.assertEqual(
+                    pygame.image.tobytes(left, "RGBA"),
+                    pygame.image.tobytes(
+                        pygame.transform.flip(right, True, False), "RGBA"
+                    ),
+                )
+        finally:
+            npc_frame.cache_clear()
 
     def test_portrait_loader_is_cached(self) -> None:
         for name in PORTRAIT_IDS:

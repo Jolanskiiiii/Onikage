@@ -1,9 +1,10 @@
 """Cached supplied-asset NPC frames with a safe procedural fallback.
 
-The Jin, Masanori, and Yurei sheets use 35x54 cells in direction rows
-``down, left, right, up``. Hana delegates to the existing ``hana_sprite.png``
-and is nearest-neighbor downscaled by an integer factor of three. Cached
-surfaces should be treated as read-only by callers.
+The Jin, Masanori, Yurei, and Hana sheets use 35x54 cells in direction rows
+``down, left, right, up``. If Hana's grid sheet is absent she falls back to
+the single-pose ``hana_sprite.png`` (nearest-neighbor downscaled by three)
+before the procedural frame. Cached surfaces should be treated as read-only
+by callers.
 """
 
 from functools import lru_cache
@@ -20,7 +21,7 @@ FRAME_SIZE = (35, 54)
 
 _SHEET_PATHS = {
     name: Path(__file__).with_name(f"{name}_sheet.png")
-    for name in ("jin", "masanori", "yurei")
+    for name in ("hana", "jin", "masanori", "yurei")
 }
 _HANA_PATH = Path(__file__).with_name("hana_sprite.png")
 _PORTRAIT_DIRECTORY = Path(__file__).with_name("portraits")
@@ -64,7 +65,7 @@ def _nearest_integer_downscale(surface: pygame.Surface, divisor: int) -> pygame.
     return result
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def _load_sheet(name: str) -> pygame.Surface | None:
     path = _SHEET_PATHS[name]
     try:
@@ -122,13 +123,11 @@ def npc_frame(name: str, direction: str, frame: int) -> pygame.Surface:
     direction = _direction(direction)
     frame = _frame(frame)
 
-    if name == "hana":
+    sheet = _load_sheet(name)
+    if sheet is None and name == "hana":
         source = _load_hana()
         if source is not None:
             return pygame.transform.flip(source, True, False) if direction == "left" else source
-        return _procedural_npc_frame(name, direction, frame)
-
-    sheet = _load_sheet(name)
     if sheet is None:
         return _procedural_npc_frame(name, direction, frame)
     rectangle = pygame.Rect(
