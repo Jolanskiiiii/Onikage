@@ -1113,3 +1113,65 @@ caching contracts all extended to Hana, plus the new preference and fallback tes
 all twelve frames; and an in-world probe drawing a real NPC instance through the game's own draw
 path (marker, shadow and up-facing pose all correct). Not verified: no packaged rebuild this pass
 (dist/ still holds the 5d36a2e build) and nothing has been played.
+
+
+### Guardians fight on their own poses (2026-12-07)
+
+The five combat strips landed on spec (800x200, four equal 200x200 cells in the order idle, attack,
+hurt, death), so a guardian no longer reuses one standing illustration through an entire fight.
+Three changes went into the delivery before it was saved as `onikage/art/enemies/<key>_combat.png`:
+
+- The sub-8 alpha halo was keyed off on four of the five strips (1,920 / 2,972 / 4,128 / 3,304
+  pixels for the oni, the bride, the nameless one and the shogun; the Hollow Stalker arrived
+  clean). Every pixel at alpha 8 and above is untouched.
+- Nine thin dashes floating above the Weeping Bride's cells were dropped - disconnected from her
+  body, 1-4px tall and up to 74px wide. Compact detached details were measured and kept: her
+  sleeve shards, the oni's club and chain, the stalker's scattered leaves, the shogun's and the
+  nameless one's embers.
+- Each strip was cropped to its own content band so the file's last row is the shared ground line
+  the delivery already used (800x138 / 170 / 157 / 132 / 148). Cropping the empty band above the
+  tallest pose also stops the health plaque from drifting up off the art.
+
+`enemy.py` now picks a pose instead of ignoring the combat state. `_boss_combat_frames` slices the
+strip and scales every cell by the factor that brings the *standing* pose to the 80px master
+height, so a flinch or a collapse stays shorter than the figure that threw it rather than being
+stretched back up to full height. The state map is idle and walk -> the standing pose (guardians
+never leave their arena, so they need no direction rows), attack -> the strike, hurt -> the flinch
+with the shared 12Hz flash, death -> the collapse, which now fades upright instead of tumbling over
+and stops bobbing. Any boss without a strip - the Undertide Matron among them - still draws its
+single illustration exactly as before, and the `<key>_v2.png` masters stay on disk as that
+fallback. The Hollow Stalker's delivered set is painted like the other four, so it now reads as a
+painted guardian in every state; its supplied pixel master stays on disk behind the strip.
+
+Verification: compile clean; the full suite at 429 tests OK (seven new contracts - cell count and
+shared ground line, halo-free alpha, the standing pose landing at master height, the state-to-pose
+map, the Matron's strip-less fallback, the chosen pose actually reaching the blit, cached poses
+surviving the hurt flash and the death fade, and the upright collapse against the tumbling
+fallback); a five-guardian by five-state render probe; and an in-world probe drawing the Ashen Oni
+inside the Burning Village through the world's own depth-sorted draw path, foreground pass
+included. Not verified: no packaged rebuild this pass (dist/ still holds the 7c20689 build) and
+nothing has been played.
+
+A duration audit after that pass counted how long each state actually stays on screen in a real
+duel. Attack and flinch hold long enough to read and the idle bob is fine, but the new art exposed
+a timing bug in the collapse: the corpse was culled after four death frames (0.883s) while the fade
+that dissolves it needed 1.42s, so a guardian vanished still 38% opaque. The hold and the fade now
+come from the same constant - `DEATH_HOLD_FRAMES = 7`, with the fade rate derived from that span -
+so both are 1.54s and a delivered collapse pose always dissolves to nothing before it is removed.
+A five-sample timeline of the Ashen Oni's death (t = 0.0, 0.4, 0.8, 1.2, 1.54) reads as a smooth
+fade rather than a pop. The two wraith tests that encoded the old four-frame timing were rewritten:
+one asserts the extended hold, the other draws the corpse halfway through and at the cull frame and
+counts pixels above the ground anchor - the contact shadow is opaque by design and is excluded - to
+prove nothing visible survives the cull. Suite at 430 tests OK; still no packaged rebuild (dist/
+holds the 7c20689 build) and nothing has been played.
+
+The last open art question - whether the Hollow Stalker should keep its supplied pixel master as its
+standing pose now that its delivered strip is painted like the other four guardians - was settled by
+rendering all three options through the engine's own loaders. Both paths normalize to the same 67px
+height at the boss scale, so the difference is medium and silhouette, not size: the painted standing
+pose carries 78px of content against the pixel master's 45px. A mixed look (pixel at rest, painted
+the moment it strikes) reads as a defect, and the pixel-only option has no strike, flinch or
+collapse at all, which is exactly what the strips were delivered to fix. The painted strip therefore
+stays in every state and `hollow_stalker.png` remains on disk as the strip-less fallback. No engine
+change; the enemies manifest and README now record that choice instead of claiming the stalker keeps
+its pixel pose.

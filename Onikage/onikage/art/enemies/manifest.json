@@ -83,13 +83,26 @@
       }
     }
   },
+  "guardian_combat_strips": {
+    "files": {
+      "ashen_oni_combat.png": [800, 138],
+      "weeping_bride_combat.png": [800, 170],
+      "hollow_stalker_combat.png": [800, 157],
+      "fallen_shogun_combat.png": [800, 132],
+      "nameless_one_combat.png": [800, 148]
+    },
+    "layout": "four equal 200px cells left to right in the order idle, attack, hurt, death; every cell stands on the same ground line, which the crop leaves as the file's last row",
+    "cleanup": "alpha below 8 keyed off (1920, 2972, 4128 and 3304 pixels for the oni, the bride, the nameless one and the shogun; the stalker arrived clean), nine thin dashes that floated above the bride's cells dropped as components disconnected from her body, and the empty band above the tallest pose cropped away so the health plaque does not drift up",
+    "normalisation": "one factor per guardian taken from the standing pose, so a flinch or a collapse stays shorter than the figure that threw it instead of being stretched back to full height",
+    "fallback": "the single illustration stays on disk and is drawn unchanged whenever a strip is missing, which is how the Undertide Matron still renders; the Hollow Stalker's supplied pixel master is that fallback for it - its standing pose is the strip's first cell like the other four painted guardians, a look settled by a painted-versus-pixel side-by-side rather than by default"
+  },
   "loaders": {
     "illustrated_frames.py": "slices a three-cell strip and fits one frame into the footprint the kind already occupied, bottom-centred, so no caller's positioning math moves",
     "common_enemy_sprites.py": "temple_shade draws from water_spirit_v2.png; the other four kinds keep their single supplied 72x80 pose",
     "pack_enemy_sprites.py": "shadow_assassin draws from shadow_wraith_v2.png; the other five kinds keep the pose-plus-motion-offset behaviour",
-    "enemy.py": "_BOSS_SPRITES keys prefer <key>_v2.png when it exists and normalize any taller source down to the 80px master height; four of the five guardians have illustrations, hollow_stalker stays as supplied, and the Undertide Matron draws the pale water ghost on her own undertide_matron key with the shared wraith pose kept as her fallback"
+    "enemy.py": "_BOSS_SPRITES keys prefer <key>_v2.png when it exists and normalize any taller source down to the 80px master height; four of the five guardians have illustrations, hollow_stalker stays as supplied, and the Undertide Matron draws the pale water ghost on her own undertide_matron key with the shared wraith pose kept as her fallback. Guardians prefer <key>_combat.png over both: the strip is sliced into four cells, the cell is chosen by the combat state, and the whole cell is scaled by the standing pose's factor so every pose keeps the ground line the file was cropped to."
   },
-  "animation": "the two strips are three frames, so enemy.draw cycles three phases for those sprite keys and four everywhere else; frame 3 wraps to frame 0 instead of repeating a pose back to itself",
+  "animation": "the two strips are three frames, so enemy.draw cycles three phases for those sprite keys and four everywhere else; frame 3 wraps to frame 0 instead of repeating a pose back to itself. Guardians do not cycle walk frames at all: idle and walk share the standing pose because they never leave their arena, and attack, hurt and death each own a pose.",
   "fallback_rule": "every replaced pose stays on disk and is used unchanged if its strip is missing or fails to load",
   "transparency": "fully keyed; no backdrop, vignette or ink fleck survives, and each frame is trimmed to its own content box",
   "scaling": "pygame.transform.smoothscale for the illustration fits; the supplied pixel masters keep pygame.transform.scale"

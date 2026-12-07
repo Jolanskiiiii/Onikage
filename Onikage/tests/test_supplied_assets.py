@@ -30,10 +30,12 @@ from onikage.art.enemies.pack_enemy_sprites import (
     PACK_ENEMY_IDS,
     pack_enemy_frame,
 )
+from onikage.encounters import SPAWN_BY_ID
 from onikage.enemy import (
     _BOSS_MASTER_HEIGHT as BOSS_MASTER_HEIGHT,
     _ILLUSTRATED_SPRITE_KEYS as ILLUSTRATED_SPRITE_KEYS,
     _boss_sprite as boss_sprite,
+    Enemy,
 )
 
 
@@ -576,6 +578,133 @@ class ArchetypeSpriteKeyTests(unittest.TestCase):
 
         self.assertEqual(_BOSS_SPRITES["undertide_matron"], "shadow_assassin.png")
         self.assertTrue((ENEMIES / "shadow_assassin.png").is_file())
+
+
+class GuardianCombatStripTests(unittest.TestCase):
+    """The delivered four-pose guardian strips and the boss path that consumes them."""
+
+    GUARDIANS = ("ashen_oni", "weeping_bride", "hollow_stalker", "fallen_shogun", "nameless_one")
+    POSES = ("idle", "attack", "hurt", "death")
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+
+    @staticmethod
+    def strip(key: str) -> pygame.Surface:
+        return pygame.image.load(str(ENEMIES / f"{key}_combat.png")).convert_alpha()
+
+    @staticmethod
+    def cells(sheet: pygame.Surface) -> list[pygame.Surface]:
+        cell = sheet.get_width() // 4
+        return [sheet.subsurface((index * cell, 0, cell, sheet.get_height()))
+                for index in range(4)]
+
+    def test_each_guardian_ships_four_poses_on_one_ground_line(self) -> None:
+        for key in self.GUARDIANS:
+            with self.subTest(guardian=key):
+                sheet = self.strip(key)
+                self.assertEqual(sheet.get_width() % 4, 0, key)
+                self.assertFalse(
+                    any(1 <= alpha <= 7 for alpha in pygame.image.tobytes(sheet, "RGBA")[3::4]),
+                    f"{key} kept an unkeyed halo",
+                )
+                boxes = [cell.get_bounding_rect() for cell in self.cells(sheet)]
+                for box in boxes:
+                    self.assertGreater(box.width, 40, key)
+                    self.assertGreater(box.height, 40, key)
+                    self.assertLessEqual(abs(box.bottom - sheet.get_height()), 1, key)
+                self.assertLess(boxes[3].height, boxes[0].height, f"{key} never collapsed")
+
+    def test_combat_frames_keep_the_standing_pose_at_the_master_height(self) -> None:
+        from onikage.enemy import _boss_combat_frames
+
+        for key in self.GUARDIANS:
+            with self.subTest(guardian=key):
+                frames = _boss_combat_frames(key, 1.0)
+                self.assertEqual(len(frames), 4, key)
+                self.assertEqual({frame.get_size() for frame in frames}, {frames[0].get_size()})
+                standing = frames[0].get_bounding_rect().height
+                self.assertTrue(76 <= standing <= 84, (key, standing))
+                self.assertLess(frames[3].get_bounding_rect().height, standing, key)
+
+    def test_the_engine_states_map_onto_the_delivered_poses(self) -> None:
+        from onikage.enemy import _COMBAT_POSES, _COMBAT_POSE_FRAMES
+
+        self.assertEqual(_COMBAT_POSES, self.POSES)
+        self.assertEqual(set(Enemy.ANIMATION_SECONDS), set(_COMBAT_POSE_FRAMES))
+        self.assertTrue(all(0 <= index < 4 for index in _COMBAT_POSE_FRAMES.values()))
+
+    def test_matron_falls_back_without_a_combat_strip(self) -> None:
+        from onikage.enemy import _boss_combat_frames
+
+        self.assertEqual(_boss_combat_frames("undertide_matron", 1.0), ())
+        self.assertEqual(boss_sprite("undertide_matron", 1.0).get_height(), BOSS_MASTER_HEIGHT)
+
+    def test_a_guardian_draws_the_pose_the_combat_state_asked_for(self) -> None:
+        from onikage.enemy import _COMBAT_POSE_FRAMES
+
+        poses = []
+        for index in range(4):
+            pose = pygame.Surface((60, 60), pygame.SRCALPHA)
+            pose.fill((20 + index * 60, 255 - index * 50, 120, 255))
+            poses.append(pose)
+        enemy = Enemy.from_spawn(SPAWN_BY_ID["guardian_ashen_oni"])
+        enemy.place_at(150, 150)
+        with patch("onikage.enemy._boss_combat_frames", return_value=tuple(poses)):
+            for state, index in _COMBAT_POSE_FRAMES.items():
+                with self.subTest(state=state):
+                    canvas = pygame.Surface((300, 300), pygame.SRCALPHA)
+                    enemy.set_animation(state)
+                    # The hurt flash alternates, so sample it between the two halves.
+                    enemy.animation_time = 0.1 if state == "hurt" else 0.0
+                    enemy.draw(canvas, pygame.Vector2(0, 0))
+                    self.assertEqual(canvas.get_at((174, 150)), poses[index].get_at((30, 30)))
+
+    def test_cached_poses_survive_the_hurt_flash_and_the_death_fade(self) -> None:
+        from onikage.enemy import _boss_combat_frames
+
+        frames = _boss_combat_frames("ashen_oni", 0.84)
+        hurt_before = pygame.image.tobytes(frames[2], "RGBA")
+        death_alpha = frames[3].get_alpha()
+        enemy = Enemy.from_spawn(SPAWN_BY_ID["guardian_ashen_oni"])
+        enemy.place_at(150, 150)
+        canvas = pygame.Surface((300, 300), pygame.SRCALPHA)
+        enemy.set_animation("hurt")
+        enemy.draw(canvas, pygame.Vector2(0, 0))
+        enemy.set_animation("death")
+        enemy.animation_time = 0.4
+        enemy.draw(canvas, pygame.Vector2(0, 0))
+        self.assertEqual(pygame.image.tobytes(frames[2], "RGBA"), hurt_before)
+        self.assertEqual(frames[3].get_alpha(), death_alpha)
+
+    def test_the_collapse_pose_stays_upright_while_the_fallback_tumbles(self) -> None:
+        from onikage.enemy import _boss_combat_frames
+
+        poses = []
+        for _ in range(4):
+            pose = pygame.Surface((60, 60), pygame.SRCALPHA)
+            pose.fill((200, 120, 40, 255))
+            poses.append(pose)
+        enemy = Enemy.from_spawn(SPAWN_BY_ID["guardian_ashen_oni"])
+        enemy.place_at(150, 150)
+        enemy.set_animation("death")
+        enemy.animation_time = 0.5
+        canvas = pygame.Surface((300, 300), pygame.SRCALPHA)
+        with patch("onikage.enemy._boss_combat_frames", return_value=tuple(poses)):
+            enemy.draw(canvas, pygame.Vector2(0, 0))
+            self.assertEqual(enemy._sprite_height, 60)
+
+        matron = Enemy.from_spawn(SPAWN_BY_ID["drowned_temple_undertide_matron"])
+        self.assertEqual(_boss_combat_frames("undertide_matron", matron.sprite_scale * 0.84), ())
+        matron.place_at(150, 150)
+        matron.set_animation("idle")
+        matron.draw(canvas, pygame.Vector2(0, 0))
+        standing = matron._sprite_height
+        matron.set_animation("death")
+        matron.animation_time = 0.5
+        matron.draw(canvas, pygame.Vector2(0, 0))
+        self.assertGreater(matron._sprite_height, standing)
 
 
 class DeliveredFxTests(unittest.TestCase):

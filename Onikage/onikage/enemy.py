@@ -9,6 +9,7 @@ from onikage.art.enemies.common_enemy_sprites import (
     ILLUSTRATED_IDS as COMMON_ILLUSTRATED_IDS,
     common_enemy_frame,
 )
+from onikage.art.enemies.illustrated_frames import strip_frames
 from onikage.art.enemies.pack_enemy_sprites import (
     PACK_ENEMY_IDS,
     ILLUSTRATED_IDS as PACK_ILLUSTRATED_IDS,
@@ -58,6 +59,41 @@ _BOSS_MASTER_HEIGHT = 80
 # Sprite keys whose animation runs on delivered three-pose strips.
 _ILLUSTRATED_SPRITE_KEYS = frozenset(COMMON_ILLUSTRATED_IDS) | frozenset(PACK_ILLUSTRATED_IDS)
 
+# Guardians wake, strike, flinch and fall on their own four-pose strips, so the
+# engine's combat states pick a pose outright instead of cycling walk frames.
+# Walking reuses the standing pose because guardians never leave their arena.
+_COMBAT_POSES = ("idle", "attack", "hurt", "death")
+_COMBAT_POSE_FRAMES = {"idle": 0, "walk": 0, "attack": 1, "hurt": 2, "death": 3}
+
+
+@lru_cache(maxsize=8)
+def _boss_combat_frames(sprite_key: str, scale: float) -> tuple[pygame.Surface, ...]:
+    """Slice a guardian's combat strip into poses that share one ground line.
+
+    Every cell is scaled by the factor that brings the *standing* pose to the
+    boss master height, so a flinch or a collapse keeps its real proportions
+    rather than being stretched back up to the height of the idle figure.
+    """
+    path = _ENEMY_ART / f"{sprite_key}_combat.png"
+    if not path.is_file():
+        return ()
+    sheet = pygame.image.load(str(path)).convert_alpha()
+    cells = strip_frames(sheet, len(_COMBAT_POSES))
+    if not cells:
+        return ()
+    fit = min(1.0, _BOSS_MASTER_HEIGHT / cells[0].get_bounding_rect().height)
+    frames = []
+    for cell in cells:
+        size = (
+            max(1, round(cell.get_width() * scale * fit)),
+            max(1, round(cell.get_height() * scale * fit)),
+        )
+        if fit < 1.0:
+            frames.append(pygame.transform.smoothscale(cell, size))
+        else:
+            frames.append(pygame.transform.scale(cell, size))
+    return tuple(frames)
+
 
 @lru_cache(maxsize=16)
 def _boss_sprite(sprite_key: str, scale: float) -> pygame.Surface:
@@ -91,6 +127,11 @@ class Enemy:
     """
 
     ANIMATION_SECONDS = {"idle": 0.42, "walk": 0.16, "attack": 0.105, "hurt": 0.12, "death": 0.22}
+    # A corpse is culled after this many death frames, and the fade is derived
+    # from the same span, so a delivered collapse pose dissolves instead of
+    # disappearing still half-visible.
+    DEATH_HOLD_FRAMES = 7
+    DEATH_FADE_PER_SECOND = 255 / (ANIMATION_SECONDS["death"] * DEATH_HOLD_FRAMES)
     LOOK_AROUND_SECONDS = 0.7
     STUCK_GIVE_UP_SECONDS = 1.5
 
@@ -295,7 +336,9 @@ class Enemy:
     ) -> None:
         dt = max(0.0, dt)
         self.animation_time += dt
-        if self.animation == "death" and self.animation_time >= self.ANIMATION_SECONDS["death"] * 4:
+        if self.animation == "death" and self.animation_time >= (
+            self.ANIMATION_SECONDS["death"] * self.DEATH_HOLD_FRAMES
+        ):
             self.death_animation_finished = True
         if self.health <= 0:
             self._enter(EnemyState.DEFEATED)
@@ -563,11 +606,16 @@ class Enemy:
         frame = min(frame_count - 1, int(self.animation_time / frame_duration))
         if self.animation not in ("hurt", "death"):
             frame = int(self.animation_time / frame_duration) % frame_count
+        poses = ()
         if self.sprite_key in _BOSS_SPRITES:
             # Guardians remain imposing, but share the same grounded pixel scale
             # as Akihiro instead of rendering at the raw illustration dimensions.
-            sprite = _boss_sprite(self.sprite_key, self.sprite_scale * 0.84)
-            hover = round(math.sin(self.animation_time * 1.7))
+            poses = _boss_combat_frames(self.sprite_key, self.sprite_scale * 0.84)
+            sprite = (
+                poses[_COMBAT_POSE_FRAMES.get(self.animation, 0)]
+                if poses else _boss_sprite(self.sprite_key, self.sprite_scale * 0.84)
+            )
+            hover = 0 if self.animation == "death" else round(math.sin(self.animation_time * 1.7))
         elif self.sprite_key in ENEMY_IDS:
             sprite = common_enemy_frame(self.sprite_key, self.direction, frame)
             sprite = pygame.transform.scale(sprite, (
@@ -593,8 +641,13 @@ class Enemy:
             sprite = sprite.copy()
             sprite.fill((255, 150, 130, 80), special_flags=pygame.BLEND_RGBA_ADD)
         elif self.animation == "death":
-            sprite = pygame.transform.rotate(sprite, min(85, self.animation_time * 45))
-            sprite.set_alpha(max(0, 255 - int(self.animation_time * 180)))
+            if not poses:
+                # A guardian standing on its own collapse pose stays upright as
+                # it fades; the single illustration still has to tumble over.
+                sprite = pygame.transform.rotate(sprite, min(85, self.animation_time * 45))
+            else:
+                sprite = sprite.copy()
+            sprite.set_alpha(max(0, 255 - int(self.animation_time * self.DEATH_FADE_PER_SECOND)))
         if self.profile.guardian and self.health > 0:
             self._draw_guardian_aura(surface, x, y)
         self._sprite_height = sprite.get_height()
