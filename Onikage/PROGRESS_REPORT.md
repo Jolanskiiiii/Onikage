@@ -1175,3 +1175,82 @@ collapse at all, which is exactly what the strips were delivered to fix. The pai
 stays in every state and `hollow_stalker.png` remains on disk as the strip-less fallback. No engine
 change; the enemies manifest and README now record that choice instead of claiming the stalker keeps
 its pixel pose.
+
+### The guardian pass is packaged (2026-12-07)
+
+Committed as 7989ccb, "Put the five guardians on their own combat poses" - eleven files: the five
+delivered strips, `enemy.py`, the two test files, the enemies manifest, this report and the README.
+Only `Onikage/` paths were staged; the loose desktop shortcuts, `Onikage.zip`, `Web/` and the newly
+appearing `ONIKAGE-Roblox.rbxl` were left alone. Nothing was pushed.
+
+`dist/ONIKAGE/` was rebuilt with the documented PyInstaller command and `dist/ONIKAGE_windows.zip`
+was written beside it: 61.3 MB, 547 entries under one `ONIKAGE/` folder, every member CRC-verified,
+412 art files, and all five `<key>_combat.png` strips present at their exact source sizes.
+
+The boot smoke needed a correction. The frozen exe quit twice on its own within seconds with exit
+code 0, which reads like a broken build but is not: the game's only stop paths are a window-close
+QUIT or the menu's Exit action, and both call `_save_progress()` first, so a window closed from
+outside looks exactly like a clean exit. Re-run against a scratch `USERPROFILE`/`HOME`/`APPDATA` and
+polled every quarter second, it stayed up the full 20s and the real save's mtime never moved.
+Honest caveat: the first two smokes ran before that isolation, so they rewrote
+`%USERPROFILE%\.onikage\save.json` at 22:46. Diffed against its own `.bak`, only `play_seconds`
+(0.0 -> 3.55) and a `region_states` touch differ, and `.bak` still holds the earlier state.
+
+Still not done: nothing has been played.
+### The window and the executable get a mark (2026-12-07)
+
+The ask was a logo for the .exe and for the taskbar button. The mark is composed only from supplied
+art: `textures/lacquer.png` as the plate, `masks/mask_wrath_v2.png` as the figure, a gold edge, a
+dark vignette that rounds the square, and a rounded alpha cut. It ships as `app_icon.png` (256
+master) and `app_icon.ico`, packed by hand with `struct` because this environment has no PIL: a PNG
+payload for the 256 entry, which is the form Windows prefers at that size, and 32-bit BMP DIBs at
+128, 64, 48, 32, 24 and 16, each with the doubled header height and an all-zero AND mask so the
+alpha channel alone carries the shape. The bare mask was rejected as the whole mark - the delivered
+masters are 59x90, so at 16 pixels the horns and the hanging cords collapse into a wisp; the square
+plate is what keeps it readable at taskbar size.
+
+Two wirings, both silent on failure: `ONIKAGE.spec` and the README build command pass
+`--icon onikage\art\ui\app_icon.ico` so Explorer shows it, and `game.py` loads
+`onikage/art/ui/app_icon.png` through a cached `_window_icon()` and hands it to
+`pygame.display.set_icon` right after the mode is set, so a source run gets the title bar and taskbar
+mark too. A missing file returns None and the window keeps the default icon rather than failing to
+start.
+
+Verification went down to what Windows itself renders. `ExtractIconExW` on the built exe returns two
+icons; read back through `GetIconInfo` and `GetDIBits` they are 32x32 and 16x16 with 1018 and 255
+visible pixels - the same counts as the master's own downscales, and a max channel difference of 0
+against them. On the live window `WM_GETICON` answers big, small and small2 with one 32x32 32bpp
+handle: SDL builds that icon from the 256 master itself, so it is not byte-identical to a pygame
+smoothscale (82% of channels within 16, and the differences sit on the alpha edge), while the class
+icon at 16x16 matches the master exactly. The visual check is the one that matters: `PrintWindow`
+with `PW_RENDERFULLCONTENT` on the running game puts the mark in the caption beside the title text,
+and a `BitBlt` of `Shell_TrayWnd` shows the game's taskbar button carrying it. `BitBlt` of the game
+window itself returns a black caption because DWM draws that band, which is why `PrintWindow` is the
+probe to use.
+
+Two probe traps worth recording. The first verification run launched the exe with the harness's own
+environment, which had `SDL_VIDEODRIVER=dummy`, so the game ran headless and no window existed to
+look at - the child env has to drop `SDL_VIDEODRIVER` and `SDL_AUDIODRIVER`. And `FindWindowW` with
+the exact caption found nothing while `EnumWindows` filtered on the owning pid found the window in
+under eight seconds; matching by pid also surfaces the two hidden IME windows the process owns, which
+is the confirmation that the right process was being looked at.
+
+Suite is at 435 tests OK, five of them new: the master is 256 square with transparent corners, the
+container carries exactly 256/128/64/48/32/24/16, every entry decodes back to the master, and
+`Game()` calls `set_icon` once with those bytes or not at all when the file is absent.
+
+Build state: `dist/ONIKAGE/ONIKAGE.exe` was rebuilt at 23:02 with the icon embedded (the build log
+says *Copying icon to EXE*), and no source file is newer than that build, so the folder was current
+and only the archive needed redoing. `dist/ONIKAGE_windows.zip` was rewritten from it: 61,416,715
+bytes (58.6 MB), 549 entries under one `ONIKAGE/` folder, every member CRC-verified, 414 art
+entries, both `app_icon.png` (45,785 B) and `app_icon.ico` (147,935 B) at their exact source sizes,
+and all five `<key>_combat.png` guardian strips still present. The exe member is 2,437,744 B. One thing to decide rather than fix: `ONIKAGE.spec` is ignored by
+`.gitignore` line 8 (`*.spec`), so the icon flag lives in the local spec and the README command, not
+in the repo.
+
+The re-packaged build was boot-smoked against a scratch `USERPROFILE`/`HOME`/`APPDATA` and polled
+every quarter second: alive through 20.02s, then terminated by the harness, and the real save's
+mtime and size were identical either side (the scratch save stays absent because a forced kill
+skips the exit-save path). Compilation and the suite were re-run before committing: 435 tests OK.
+This pass is committed with the icon files, `game.py`, the README, the UI manifest and the new
+tests; nothing was pushed. Nothing has been played.

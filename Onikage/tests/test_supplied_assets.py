@@ -1,8 +1,10 @@
 """Regression checks for the supplied ONIKAGE asset extraction and loaders."""
 
 from collections import deque
+import io
 import os
 from pathlib import Path
+import struct
 import unittest
 from unittest.mock import patch
 
@@ -857,6 +859,93 @@ class DeliveredAbilitySealTests(unittest.TestCase):
         without_seals = pygame.image.tobytes(game.screen, "RGBA")
 
         self.assertNotEqual(with_seals, without_seals)
+
+
+class AppIconTests(unittest.TestCase):
+    """The exe and window mark is composed from supplied art and packs a real .ico."""
+
+    ICON_DIR = Path(__file__).parents[1] / "onikage" / "art" / "ui"
+    SIZES = (256, 128, 64, 48, 32, 24, 16)
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        pygame.display.set_mode((1, 1))
+        cls.master = pygame.image.load(str(cls.ICON_DIR / "app_icon.png")).convert_alpha()
+        cls.entries = cls._directory((cls.ICON_DIR / "app_icon.ico").read_bytes())
+
+    @staticmethod
+    def _directory(raw: bytes) -> dict[int, tuple[int, bytes]]:
+        reserved, kind, count = struct.unpack_from("<HHH", raw, 0)
+        if (reserved, kind) != (0, 1):
+            raise AssertionError(f"not an icon container: reserved={reserved} type={kind}")
+        entries: dict[int, tuple[int, bytes]] = {}
+        for index in range(count):
+            width, height, _, _, _, _, size, offset = struct.unpack_from(
+                "<BBBBHHII", raw, 6 + index * 16)
+            entries[width or 256] = (height or 256, raw[offset:offset + size])
+        return entries
+
+    @staticmethod
+    def _decode(size: int, payload: bytes) -> pygame.Surface:
+        if payload[:4] == b"\x89PNG":
+            return pygame.image.load(io.BytesIO(payload)).convert_alpha()
+        header = struct.unpack_from("<IiiHHIIiiII", payload, 0)
+        stride = ((size + 31) // 32) * 4
+        xor_len = size * size * 4
+        and_len = stride * size
+        assert header[1:3] == (size, size * 2), header
+        assert (header[3], header[4], header[5]) == (1, 32, 0), header
+        assert header[6] == xor_len + and_len, header
+        assert not any(payload[40 + xor_len:40 + xor_len + and_len]), "AND mask must stay empty"
+        xor = payload[40:40 + xor_len]
+        surface = pygame.Surface((size, size), pygame.SRCALPHA)
+        for y in range(size):
+            row = (size - 1 - y) * size * 4
+            for x in range(size):
+                i = row + x * 4
+                surface.set_at((x, y), (xor[i + 2], xor[i + 1], xor[i], xor[i + 3]))
+        return surface
+
+    def test_the_master_is_a_square_mark_with_its_corners_cut_away(self):
+        self.assertEqual(self.master.get_size(), (256, 256))
+        for corner in ((0, 0), (255, 0), (0, 255), (255, 255)):
+            self.assertEqual(self.master.get_at(corner).a, 0, corner)
+        self.assertGreater(self.master.get_at((128, 128)).a, 200)
+
+    def test_the_container_carries_every_size_windows_asks_for(self):
+        self.assertEqual(sorted(self.entries, reverse=True), list(self.SIZES))
+        for size, (height, _) in self.entries.items():
+            self.assertEqual(height, size)
+
+    def test_every_entry_is_the_master_downscaled_and_nothing_else(self):
+        for size in self.SIZES:
+            with self.subTest(size=size):
+                _, payload = self.entries[size]
+                decoded = pygame.image.tobytes(self._decode(size, payload), "RGBA")
+                expected = pygame.image.tobytes(
+                    pygame.transform.smoothscale(self.master, (size, size)), "RGBA")
+                self.assertEqual(len(decoded), len(expected))
+                self.assertLessEqual(max(abs(a - b) for a, b in zip(decoded, expected)), 2)
+
+    def test_the_window_is_given_the_icon_when_the_game_starts(self):
+        from onikage.game import Game
+
+        with patch("pygame.display.set_icon") as set_icon:
+            Game()
+        set_icon.assert_called_once()
+        (icon,), _ = set_icon.call_args
+        self.assertEqual(icon.get_size(), (256, 256))
+        self.assertEqual(pygame.image.tobytes(icon, "RGBA"),
+                         pygame.image.tobytes(self.master, "RGBA"))
+
+    def test_a_missing_icon_leaves_the_window_alone(self):
+        import onikage.game as game_module
+        from onikage.game import Game
+
+        with patch.object(game_module, "_window_icon", return_value=None), \
+                patch("pygame.display.set_icon") as set_icon:
+            Game()
+        set_icon.assert_not_called()
 
 
 if __name__ == "__main__":

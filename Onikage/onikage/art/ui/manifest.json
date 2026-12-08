@@ -152,6 +152,16 @@
     },
     "note": "theme.texture_fill tiles these and returns False when the file is absent, so a wash is always optional"
   },
+  "app_icon": {
+    "files": {
+      "app_icon.png": "256x256 master, handed to pygame.display.set_icon for the window and taskbar mark",
+      "app_icon.ico": "the same master packed for the executable at 256, 128, 64, 48, 32, 24 and 16"
+    },
+    "composed_from": "textures/lacquer.png as the plate, masks/mask_wrath_v2.png as the figure, plus a gold edge and a dark vignette that round the square",
+    "ico_container": "packed by hand with struct because this environment has no PIL: a PNG payload for 256, which is the form Windows prefers at that size, and 32-bit BMP DIBs below it, each with a doubled header height and an all-zero AND mask so the alpha channel alone carries the shape",
+    "why_not_the_mask_alone": "the delivered masks are 59x90, so at 16 pixels the horns and the hanging cords collapse into a wisp; the square plate is what keeps the mark readable at the smallest taskbar size",
+    "fallback": "game._window_icon returns None when the file is missing or unreadable, and the window keeps the default icon instead of failing to start"
+  },
   "typography": {
     "font": "assets/fonts/DotGothic16-Regular.ttf",
     "license": "SIL Open Font License",

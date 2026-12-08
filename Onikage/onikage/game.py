@@ -162,6 +162,19 @@ ENDING_OPTIONS = (
     ),
 )
 
+_UI_ART = Path(__file__).resolve().parent / "art" / "ui"
+
+
+@lru_cache(maxsize=1)
+def _window_icon() -> pygame.Surface | None:
+    path = _UI_ART / "app_icon.png"
+    if not path.is_file():
+        return None
+    try:
+        return pygame.image.load(str(path)).convert_alpha()
+    except (pygame.error, OSError):
+        return None
+
 
 class Game:
     """Owns the Pygame window and controls the current screen."""
@@ -182,6 +195,9 @@ class Game:
         pygame.init()
         pygame.display.set_caption("ONIKAGE: The Curse of the Five Masks")
         self.screen = pygame.display.set_mode(self.SCREEN_SIZE)
+        icon = _window_icon()
+        if icon is not None:
+            pygame.display.set_icon(icon)
         self.overlay_surface = pygame.Surface(self.SCREEN_SIZE, pygame.SRCALPHA)
         self.clock = pygame.time.Clock()
         self.menu = MainMenu()
