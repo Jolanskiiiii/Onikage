@@ -497,28 +497,27 @@ class QuestGuidanceTests(unittest.TestCase):
         self.assertEqual(restored.stage_index, 0)
         self.assertEqual(restored.counters, {"defeat:kagehama_shade_stalker_02": 1})
 
-    def test_all_current_objectives_fit_three_journal_lines(self):
-        _, body_font, _ = create_ui_fonts()
-
-        def line_count(text: str) -> int:
-            lines = 0
-            current = ""
-            for word in text.split():
-                candidate = f"{current} {word}".strip()
-                if body_font.size(candidate)[0] > 536 and current:
-                    lines += 1
-                    current = word
-                else:
-                    current = candidate
-            return lines + bool(current)
-
+    def test_every_quest_stage_fits_the_journal_and_hud_flow(self):
+        """The detail column and the HUD card size to their text, so no row may
+        paint over the next one and no line may be dropped."""
+        _, body_font, small_font = create_ui_fonts()
         log = QuestLog()
         log.register_all(QUEST_DEFINITIONS)
         for definition in QUEST_DEFINITIONS:
             quest = log.get(definition.quest_id)
             quest.status = QuestStatus.ACTIVE
-            with self.subTest(quest=quest.quest_id):
-                self.assertLessEqual(line_count(quest.current_objective), 3)
+            desc = min(3, len(Game._wrap_lines(definition.description, small_font, 536)))
+            for stage_index in range(len(definition.stages)):
+                quest.stage_index = stage_index
+                objective = Game._wrap_lines(quest.current_objective, body_font, 536)
+                with self.subTest(quest=definition.quest_id, stage=stage_index):
+                    self.assertLessEqual(len(objective), 4)
+                    label_y = 112 + 24 * (desc - 1) + 27
+                    objective_y = label_y + 27
+                    giver_y = objective_y + 28 * (len(objective) - 1) + 35
+                    self.assertLessEqual(giver_y + 48 + 21, 412)
+                    hud_lines = len(Game._wrap_lines(quest.current_objective, small_font, 372))
+                    self.assertLessEqual(18 + 70 + 24 * (hud_lines - 1), Game.SCREEN_SIZE[1] - 40)
 
     def test_quest_offer_and_journal_text_fit_their_panels(self):
         _, body_font, small_font = create_ui_fonts()

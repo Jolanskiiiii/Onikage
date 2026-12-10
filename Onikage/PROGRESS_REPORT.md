@@ -1297,3 +1297,38 @@ wrapped line count) instead of shortening the stories to fit.
 
 This pass is not committed. Nothing was pushed. Nothing has been played. `dist/` and the zip still
 carry the icon build and predate this content change.
+
+### The journal and the HUD card size to their text (2026-12-08)
+
+The previous pass measured a pre-existing panel-budget defect and left it open; this pass closes
+it. The journal detail column no longer pins its rows to fixed slots: the description wraps at a
+24px step, the CURRENT OBJECTIVE label sits six pixels below the description's real last line, the
+objective follows six pixels below the label, and the giver, reward and chronicle rows flow six to
+eight pixels below the objective's real last line. The objective may now use four lines instead of
+three, which ends the silent truncation of the six four-line stages. Both inner panels grew from
+350 to 412 tall and the outer frame from 550 to 574, so the tallest real quest (three-line
+description plus four-line objective, ink bottom +402) fits with ten pixels to spare; the hint row
+moved from y608 to y651 to stay below the taller columns. The request list keeps its four visible
+rows but at an 80px pitch with 68px buttons, and the click handler shares the new pitch and panel
+height so mouse selection still lands on the row under the cursor.
+
+The HUD tracking card takes its height from the wrapped objective: 70 + 24 per extra line, so a
+four-line objective draws a 142px card instead of dropping lines three and four into a fixed 94px
+box. `_draw_wrapped_text` gained a `line_step` argument and returns the number of lines drawn, and
+its wrapping loop moved into a shared `_wrap_lines` helper that the journal, the HUD and the tests
+all use, so the measured budget and the painted budget cannot drift apart.
+
+Contract: `test_every_quest_stage_fits_the_journal_and_hud_flow` replaces the old stage-zero-only
+three-line test. It walks every quest at every stage, asserts the objective wraps to at most four
+journal lines, replays the detail flow arithmetic and asserts the chronicle row's ink ends inside
+the 412px panel, and asserts the HUD card's bottom stays 40px above the screen edge. Suite: 438
+tests OK, compileall clean.
+
+Rendered headlessly and viewed at 2x: the worst case (The Foreman's Ledger, stage 2), the common
+case (The Well That Counted Names, stage 2), a short-description case (The Merchant's Lost Ledger),
+the empty journal, and the HUD card at four, two and three lines. The two descriptions that used to
+paint over the CURRENT OBJECTIVE label now sit clear of it, the four-line objective is complete,
+and no row touches another in any case.
+
+This pass is not committed. Nothing was pushed. Nothing has been played. `dist/` and the zip still
+carry the icon build and predate both the content pass and this layout pass.

@@ -1342,9 +1342,9 @@ class Game:
         elif event.type == pygame.MOUSEWHEEL:
             self._move_journal_selection(event.y)
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            list_panel = pygame.Rect(190, 221, 294, 304)
+            list_panel = pygame.Rect(190, 221, 294, 412)
             if list_panel.collidepoint(event.pos):
-                row = (event.pos[1] - (list_panel.y + 50)) // 68
+                row = (event.pos[1] - (list_panel.y + 50)) // 80
                 index = self.journal_scroll + row
                 entries = self._journal_quests()
                 if 0 <= row < 4 and index < len(entries):
@@ -2218,7 +2218,14 @@ class Game:
         # only takes the height its text actually needs; a fixed card sits half
         # empty through the opening minutes of the game.
         tracked_quest = self._tracked_quest()
-        card_height = 94 if tracked_quest is not None else 68
+        objective_lines = (
+            self._wrap_lines(tracked_quest.current_objective, self.small_font, 372)
+            if tracked_quest is not None
+            else []
+        )
+        # The card takes the height its objective actually wraps to; a fixed two
+        # line card silently dropped the third line of most staged objectives.
+        card_height = 70 + 24 * (len(objective_lines) - 1) if objective_lines else 68
         quest_panel = pygame.Rect(self.SCREEN_SIZE[0] - 414, 18, 396, card_height)
         theme.panel(self.screen, quest_panel, "quest")
         # A rule under the heading rather than a lone glyph in the corner: the
@@ -2250,7 +2257,8 @@ class Game:
                 (quest_panel.x + 12, quest_panel.y + 41),
                 quest_panel.width - 24,
                 (213, 204, 184),
-                max_lines=2,
+                max_lines=len(objective_lines),
+                line_step=24,
             )
 
         # Compact control hint replaces the two oversized permanent strips. The
@@ -2532,7 +2540,7 @@ class Game:
 
     def _draw_quest_log(self) -> None:
         self._draw_scrim(225)
-        panel = pygame.Rect(150, 95, 980, 550)
+        panel = pygame.Rect(150, 95, 980, 574)
         theme.panel(self.screen, panel, "quest")
         title = self.title_font.render("QUEST JOURNAL", True, (232, 214, 178))
         self.screen.blit(title, title.get_rect(center=(640, 149)))
@@ -2543,8 +2551,8 @@ class Game:
         )
         self.screen.blit(subtitle, subtitle.get_rect(center=(640, 179)))
         theme.separator(self.screen, pygame.Rect(190, 200, 900, 8))
-        list_panel = pygame.Rect(190, 221, 294, 350)
-        detail_panel = pygame.Rect(506, 221, 584, 350)
+        list_panel = pygame.Rect(190, 221, 294, 412)
+        detail_panel = pygame.Rect(506, 221, 584, 412)
         theme.panel(self.screen, list_panel, "main")
         draw_frame(self.screen, detail_panel, (25, 25, 28), (116, 92, 62))
         section = self.small_font.render("KNOWN REQUESTS", True, (183, 155, 111))
@@ -2563,8 +2571,8 @@ class Game:
             visible = entries[self.journal_scroll:self.journal_scroll + 4]
             for row, quest in enumerate(visible):
                 index = self.journal_scroll + row
-                y = list_panel.y + 50 + row * 68
-                entry = pygame.Rect(list_panel.x + 12, y, list_panel.width - 24, 60)
+                y = list_panel.y + 50 + row * 80
+                entry = pygame.Rect(list_panel.x + 12, y, list_panel.width - 24, 68)
                 selected = index == self.journal_selection
                 theme.button(self.screen, entry, "selected" if selected else "normal")
                 if quest.tracked:
@@ -2610,30 +2618,40 @@ class Game:
                 self.screen,
                 pygame.Rect(detail_panel.x + 22, detail_panel.y + 91, detail_panel.width - 44, 6),
             )
+            # The detail column flows from the text's real line counts: a fixed
+            # slot layout let a three-line description paint over the objective
+            # label and a four-line objective paint over the giver row.
+            text_width = detail_panel.width - 48
+            desc_lines = len(self._wrap_lines(quest.description, self.small_font, text_width)[:3])
+            objective_lines = len(self._wrap_lines(quest.current_objective, self.body_font, text_width)[:4])
             self._draw_wrapped_text(
                 quest.description,
                 self.small_font,
                 (detail_panel.x + 24, detail_panel.y + 112),
-                detail_panel.width - 48,
+                text_width,
                 (194, 187, 172),
                 max_lines=3,
+                line_step=24,
             )
+            label_y = detail_panel.y + 112 + 24 * (desc_lines - 1) + 27
             objective_title = self.small_font.render("CURRENT OBJECTIVE", True, (183, 155, 111))
-            self.screen.blit(objective_title, (detail_panel.x + 24, detail_panel.y + 181))
+            self.screen.blit(objective_title, (detail_panel.x + 24, label_y))
+            objective_y = label_y + 27
             self._draw_wrapped_text(
                 quest.current_objective,
                 self.body_font,
-                (detail_panel.x + 24, detail_panel.y + 205),
-                detail_panel.width - 48,
+                (detail_panel.x + 24, objective_y),
+                text_width,
                 (220, 211, 190),
-                max_lines=3,
+                max_lines=4,
             )
+            giver_y = objective_y + 28 * (objective_lines - 1) + 35
             giver = self.small_font.render(
                 f"{quest.definition.region.upper() if quest.definition else 'KAGEHAMA VILLAGE'}  ·  {quest.giver}",
                 True,
                 (166, 149, 120),
             )
-            self.screen.blit(giver, (detail_panel.x + 24, detail_panel.y + 279))
+            self.screen.blit(giver, (detail_panel.x + 24, giver_y))
             if quest.definition is not None:
                 reward = quest.definition.rewards
                 reward_parts = []
@@ -2646,7 +2664,7 @@ class Game:
                 if reward.weapon:
                     reward_parts.append(WEAPON_DEFINITIONS[WeaponType(reward.weapon)].display_name)
                 reward_text = "REWARD  " + ("  ·  ".join(reward_parts) if reward_parts else "None")
-                self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (detail_panel.x + 24, detail_panel.y + 303))
+                self.screen.blit(self.small_font.render(reward_text, True, (191, 151, 103)), (detail_panel.x + 24, giver_y + 24))
             lore_key = (
                 quest.definition.rewards.lore
                 if quest.definition is not None and quest.definition.rewards.lore in self.campaign.lore_unlocked
@@ -2659,16 +2677,16 @@ class Game:
                     True,
                     (191, 151, 103),
                 )
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 325))
+                self.screen.blit(lore_label, (detail_panel.x + 24, giver_y + 48))
             else:
                 lore_label = self.small_font.render("CHRONICLE  /  No fragments discovered yet", True, (130, 119, 103))
-                self.screen.blit(lore_label, (detail_panel.x + 24, detail_panel.y + 325))
+                self.screen.blit(lore_label, (detail_panel.x + 24, giver_y + 48))
         hint = self.small_font.render(
             "ARROWS/WHEEL SELECT   ·   T TRACK ACTIVE QUEST   ·   J or ESC RETURN",
             True,
             (181, 169, 147),
         )
-        self.screen.blit(hint, hint.get_rect(center=(640, 608)))
+        self.screen.blit(hint, hint.get_rect(center=(640, 651)))
 
     def _draw_slash_effects(self) -> None:
         """Render short, mask-themed slash trails when a player hit becomes active."""
@@ -2879,15 +2897,8 @@ class Game:
                 2,
             )
 
-    def _draw_wrapped_text(
-        self,
-        text: str,
-        font: pygame.font.Font,
-        position: tuple[int, int],
-        max_width: int,
-        color: tuple[int, int, int],
-        max_lines: int = 2,
-    ) -> None:
+    @staticmethod
+    def _wrap_lines(text: str, font: pygame.font.Font, max_width: int) -> list[str]:
         lines: list[str] = []
         current = ""
         for word in text.split():
@@ -2899,6 +2910,20 @@ class Game:
                 current = candidate
         if current:
             lines.append(current)
-        for index, line in enumerate(lines[:max_lines]):
+        return lines
+
+    def _draw_wrapped_text(
+        self,
+        text: str,
+        font: pygame.font.Font,
+        position: tuple[int, int],
+        max_width: int,
+        color: tuple[int, int, int],
+        max_lines: int = 2,
+        line_step: int = 28,
+    ) -> int:
+        lines = self._wrap_lines(text, font, max_width)[:max_lines]
+        for index, line in enumerate(lines):
             rendered = font.render(line, True, color)
-            self.screen.blit(rendered, (position[0], position[1] + index * 28))
+            self.screen.blit(rendered, (position[0], position[1] + index * line_step))
+        return len(lines)
