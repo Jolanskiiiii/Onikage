@@ -1332,3 +1332,51 @@ and no row touches another in any case.
 
 This pass is not committed. Nothing was pushed. Nothing has been played. `dist/` and the zip still
 carry the icon build and predate both the content pass and this layout pass.
+
+### Safe respawn, checkpoints, HUD and minimap regression (2026-12-11)
+
+This pass executes the attached respawn/HUD/map fix-and-test prompt in one continuous run: the
+eleven listed defects, the SPAWN-001..016, HUD-001..020 and MAP-001..018 cases, and five new
+regression modules. BUG-001 was the root cause — `_engage_enemy` overwrote `world.safe_position`
+with the player's pre-fight standing spot, so a death returned Akihiro to the enemy that killed
+him. That write is gone. Respawn now revalidates the stored checkpoint through
+`_respawn_candidate_is_safe` (bounds, scenery, NPC interaction areas, living-enemy clearance of
+320px — beyond the widest 260px chase range — and guardian arenas) and falls back entry point →
+rings → coarse scan when the stored spot is no longer safe (BUG-002/003). Shrines store a
+validated standing spot beside themselves and a `checkpoint_id` that round-trips through the save
+(BUG-004); travel no longer overwrites checkpoints, so each region keeps its own and legacy saves
+migrate to the region entry (BUG-005). The encounter director only advances to the next fight on
+victory, so a defeat no longer leaves a stale `active_id` with no combat (SPAWN-016).
+
+On the interface, the readouts track live state rather than a cache (BUG-006), the combat panel
+sits twelve pixels below the quest card and every HUD element fits the 1280x720 logical canvas
+(BUG-008), long objectives wrap inside the card (BUG-010), and the notice box wraps to three lines
+instead of silently dropping the third. The mask rail gained a right-aligned ability status
+(CHARGING / SHIFTING / V cooldown / Q cooldown / Q READY). The minimap cache invalidates on world
+object identity rather than region name alone, so returning to a region rebuilds it (BUG-007);
+living enemies draw per-frame markers that disappear on defeat, and the player and enemy markers
+carry dark contrast outlines (BUG-009). BUG-011 (a full-screen exploration map) is reported NOT
+IMPLEMENTED: no `GameState.MAP` or full-map draw exists, only the circular minimap, and building one
+is a new feature outside this defect pass.
+
+Five modules were added — `test_respawn_system.py` (16), `test_checkpoint_persistence.py` (8),
+`test_hud_regression.py` (21), `test_minimap_regression.py` (19), `test_death_quest_regression.py`
+(7) — sharing `tests/respawn_fixtures.py`, which builds a real Game shell with mocked audio/save so
+the draw and combat paths are the product code. One existing test was updated, not deleted:
+`test_travel_saves_the_actual_outgoing_position` became `test_travel_preserves_the_regional_checkpoint`
+because BUG-005 changes the required travel behavior; its assertions were strengthened. No
+assertion was relaxed and no result is hardcoded. Suite: 509 tests OK (438 prior + 71 new),
+compileall clean; the five new modules verbose: 71 ok, 0 failures.
+
+Evidence was rendered headlessly through the real draw code and viewed: full HUD plus minimap dial
+for all six regions, the combat panel below the quest card, the three-line notice, and a
+post-defeat safe-respawn frame (`evidence/`). An isolated boot smoke constructed the real `Game()`
+and ran its real loop (30 menu + 90 exploration frames) against a scratch home; the autosave landed
+in the scratch directory only and the real player save's mtime and SHA-256 were verified unchanged.
+A respawn probe confirmed the Burning Village entry is rejected when an enemy stands 120px away and
+the coarse-scan fallback selects a spot at 583px clearance. The per-ID execution table, fixed-bug
+list, unresolved items and launch instructions are in `EXECUTION_REPORT.md`.
+
+This pass is not committed. Nothing was pushed. Nothing has been played by a human; the boot smoke
+and headless renders are machine evidence, not a manual playthrough. `dist/` and the zip predate
+this pass.

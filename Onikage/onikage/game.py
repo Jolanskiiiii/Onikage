@@ -183,6 +183,9 @@ class Game:
     TARGET_FPS = 60
     AUTOSAVE_INTERVAL_SECONDS = 30.0
     ALERT_AUDIBLE_RANGE = 460.0
+    # Beyond the widest chase_range in enemy_ai (260) so a respawn never lands
+    # inside an enemy's pursuit or engagement envelope.
+    RESPAWN_CLEARANCE = 320.0
     FINAL_CHOICE_CARDS = (
         pygame.Rect(76, 200, 362, 220),
         pygame.Rect(458, 200, 362, 220),
@@ -555,7 +558,6 @@ class Game:
         if getattr(enemy, "is_guardian", False):
             enemy.activate()
         if getattr(self, "_combat_checkpoint", None) is None:
-            self.world.safe_position = tuple(self.player.position)
             director = getattr(self, "encounter_director", None)
             self._combat_checkpoint = {
                 "world": self.world.snapshot(),
@@ -630,6 +632,68 @@ class Game:
             director.queue = list(checkpoint.get("queue", []))
             director.active_id = None
 
+    def _respawn_candidate_is_safe(self, position: tuple[float, float]) -> bool:
+        """Bounds, scenery, NPC areas, living-enemy clearance and guardian arenas."""
+        rect = pygame.Rect(position, self.player.rect.size)
+        margin = 8
+        world_w, world_h = self.world.WORLD_SIZE
+        if (rect.left < margin or rect.top < margin
+                or rect.right > world_w - margin or rect.bottom > world_h - margin):
+            return False
+        if any(rect.colliderect(obstacle) for obstacle in self.world.obstacles):
+            return False
+        if any(rect.colliderect(npc.interaction_area) for npc in self.world.npcs):
+            return False
+        center = pygame.Vector2(rect.center)
+        for enemy in self.world.visible_enemies:
+            if enemy.health <= 0:
+                continue
+            if center.distance_to(enemy.center) < self.RESPAWN_CLEARANCE:
+                return False
+            if enemy.is_guardian and enemy.arena.colliderect(rect):
+                return False
+        return True
+
+    def _safe_respawn_position(self) -> tuple[float, float]:
+        """Revalidate the stored checkpoint, then fall back: entry, rings, coarse scan."""
+        entry = tuple(getattr(self.world, "ENTRY_POINT", (755.0, 580.0)))
+        stored = tuple(self.world.safe_position)
+        if self._respawn_candidate_is_safe(stored):
+            return stored
+        if self._respawn_candidate_is_safe(entry):
+            return entry
+        for radius in (96, 192, 288):
+            for dx, dy in ((radius, 0), (-radius, 0), (0, radius), (0, -radius),
+                           (radius, radius), (-radius, radius), (radius, -radius), (-radius, -radius)):
+                candidate = (entry[0] + dx, entry[1] + dy)
+                if self._respawn_candidate_is_safe(candidate):
+                    return candidate
+        world_w, world_h = self.world.WORLD_SIZE
+        for y in range(64, int(world_h) - 64, 64):
+            for x in range(64, int(world_w) - 64, 64):
+                if self._respawn_candidate_is_safe((x, y)):
+                    return (float(x), float(y))
+        return entry
+
+    def _activate_shrine_checkpoint(self, shrine: tuple[int, int]) -> None:
+        """Store a validated standing spot beside the shrine as the region checkpoint."""
+        x, y = shrine
+        candidates = [(x + 12, y + 50), (x - 40, y + 48), (x + 56, y + 48), (x + 12, y + 96)]
+        for radius in (96, 160):
+            candidates.extend(
+                (x + dx, y + dy)
+                for dx, dy in ((radius, 0), (-radius, 0), (0, radius), (0, -radius),
+                               (radius, radius), (-radius, radius), (radius, -radius), (-radius, -radius))
+            )
+        position = next(
+            (candidate for candidate in candidates if self._respawn_candidate_is_safe(candidate)),
+            None,
+        )
+        if position is None:
+            position = self._safe_respawn_position()
+        self.world.safe_position = (float(position[0]), float(position[1]))
+        self.world.checkpoint_id = f"shrine:{x},{y}"
+
     def _resolve_combat(self) -> None:
         if self.combat is None or not self.combat.finished:
             return
@@ -694,24 +758,37 @@ class Game:
                 self._save_progress()
         elif self.combat.result == "defeat":
             self._restore_combat_checkpoint()
-            self.notice = "You retreat to the last safe ground. Restore your strength and try again."
+            safe = self._safe_respawn_position()
+            self.player.rect.topleft = safe
+            self.player.position.update(safe)
+            self._reset_combat_visuals()
+            self.notice = "You retreat to safe ground. Restore your strength and try again."
             self.notice_time = 4.0
             self._save_progress()
+        defeated = self.combat.result == "defeat"
         director = getattr(self, "encounter_director", None)
         next_encounter = None
         if director is not None:
             director.complete_active()
-            next_encounter = director.begin_next()
+            if not defeated:
+                next_encounter = director.begin_next()
         self.combat = None
         self.player.combat_locked = False
         self._combat_checkpoint = None
         self._refresh_audio_scene()
         if open_final_choice:
             self._open_final_choice()
-        elif next_encounter is not None and self.world is not None:
+        elif next_encounter is not None and self.world is not None and not defeated:
             next_enemy = self.world.enemy_by_id(next_encounter)
             if next_enemy is not None and next_enemy.health > 0:
                 self._engage_enemy(next_enemy)
+
+    def _reset_combat_visuals(self) -> None:
+        """Drop transient fight feedback so a respawn never inherits slash trails."""
+        self._slash_effect_started = -1.0
+        self._slash_effect_heavy = False
+        self._slash_effect_mask = None
+        self._slash_effect_direction = "down"
 
     def _start_new_game(self) -> None:
         self.world = VillageWorld()
@@ -1469,22 +1546,26 @@ class Game:
             if not matching_quests and not legacy_quests:
                 message = site[1]
             self._save_progress()
-        elif target.kind == "shrine" and any(
-            quest.status == QuestStatus.ACTIVE
-            and quest.quest_id == "village_shrine_prayer"
-            for quest in self.quest_log.quests
-        ):
-            self._record_quest_event("inspect", "village_shrine")
-            self._record_quest_event("inspect", "village_shrine_prayer")
-            message = "The shrine glows softly. Return to Hana when your prayer is complete."
-            self.campaign.complete_prologue()
-            if self._acquire_weapon(WeaponType.DUAL_BLADES):
-                message += " Dual Blades acquired."
-            acquired_masks = self.player.mask_manager.advance_story(SHRINE_PROGRESS)
-            if acquired_masks:
-                names = ", ".join(create_mask(mask).display_name for mask in acquired_masks)
-                message += f" {names} mask discovered."
-            self.world.claimed_sites.add("village_shrine")
+        elif target.kind == "shrine":
+            self._activate_shrine_checkpoint(target.payload)
+            if any(
+                quest.status == QuestStatus.ACTIVE
+                and quest.quest_id == "village_shrine_prayer"
+                for quest in self.quest_log.quests
+            ):
+                self._record_quest_event("inspect", "village_shrine")
+                self._record_quest_event("inspect", "village_shrine_prayer")
+                message = "The shrine glows softly. Return to Hana when your prayer is complete."
+                self.campaign.complete_prologue()
+                if self._acquire_weapon(WeaponType.DUAL_BLADES):
+                    message += " Dual Blades acquired."
+                acquired_masks = self.player.mask_manager.advance_story(SHRINE_PROGRESS)
+                if acquired_masks:
+                    names = ", ".join(create_mask(mask).display_name for mask in acquired_masks)
+                    message += f" {names} mask discovered."
+                self.world.claimed_sites.add("village_shrine")
+            else:
+                message = "The shrine bells answer your prayer. This ground will hold your checkpoint."
             self._save_progress()
         if message:
             self.notice = message
@@ -1670,7 +1751,6 @@ class Game:
         outgoing_state = self.world.snapshot() if callable(getattr(self.world, "snapshot", None)) else None
         outgoing_state = outgoing_state or getattr(self, "region_states", {}).get(outgoing_region, {})
         if outgoing_state:
-            outgoing_state["safe_position"] = [self.player.position.x, self.player.position.y]
             if not hasattr(self, "region_states"):
                 self.region_states = {}
             self.region_states[outgoing_region] = outgoing_state
@@ -1679,7 +1759,6 @@ class Game:
         self.world.restore_snapshot(incoming_state)
         self._sync_active_enemies()
         self._prune_owned_pickups()
-        self.world.safe_position = tuple(option.entry_point)
         self.player.rect.topleft = option.entry_point
         self.player.position.update(self.player.rect.topleft)
         self.combat = None
@@ -1982,7 +2061,7 @@ class Game:
         radius, diameter = 70, 140
         center = (radius + 22, self.SCREEN_SIZE[1] - radius - 22)
         region = getattr(self.world, "REGION_ID", "kagehama")
-        cache_key = (id(self.world), region, cols, rows, radius)
+        cache_key = (region, cols, rows, radius)
         palettes = {
             "burning_village": ((43, 29, 25), (156, 78, 43), (85, 53, 42)),
             "drowned_temple": ((16, 42, 48), (83, 133, 137), (31, 79, 85)),
@@ -1992,7 +2071,8 @@ class Game:
         }
         ground, road, secondary = palettes.get(region, ((29, 48, 32), (143, 115, 84), (64, 82, 53)))
 
-        if self._minimap_cache_key != cache_key or self._minimap_base is None:
+        if (self._minimap_cache_key != cache_key or self._minimap_base is None
+                or getattr(self, "_minimap_world_ref", None) is not self.world):
             inner = diameter - 12
             # Cover the dial rather than fit inside it: a fitted map leaves black
             # bands across the circle, which reads as a broken widget.
@@ -2018,7 +2098,7 @@ class Game:
             for building in getattr(self.world, "buildings", []):
                 mx, my = point(building.centerx, building.centery)
                 pygame.draw.rect(base, (216, 206, 183), (mx - 2, my - 2, 4, 4))
-            for attr, color in (("shrine_rect", (255, 218, 125)), ("villager", (245, 157, 190)), ("wraith", (196, 145, 255))):
+            for attr, color in (("shrine_rect", (255, 218, 125)), ("villager", (245, 157, 190))):
                 obj = getattr(self.world, attr, None)
                 rect = obj if isinstance(obj, pygame.Rect) else getattr(obj, "rect", None)
                 if rect is not None:
@@ -2027,6 +2107,7 @@ class Game:
             mask = pygame.Surface((diameter, diameter), pygame.SRCALPHA)
             pygame.draw.circle(mask, (255, 255, 255, 255), (radius, radius), radius - 2)
             self._minimap_cache_key = cache_key
+            self._minimap_world_ref = self.world
             self._minimap_base = base
             self._minimap_mask = mask
             self._minimap_scale_data = (offset_x, offset_y, map_w, map_h)
@@ -2043,6 +2124,15 @@ class Game:
                 color = (255, 231, 123) if kind == "site" else (244, 171, 108)
                 pygame.draw.circle(radar, color, (qx, qy), 5, 1)
                 pygame.draw.circle(radar, color, (qx, qy), 2)
+
+        for enemy in self.world.visible_enemies:
+            if enemy.health <= 0:
+                continue
+            ex, ey = map_point(enemy.center.x, enemy.center.y)
+            guardian = enemy.is_guardian
+            dot = (255, 150, 96) if guardian else (233, 99, 80)
+            pygame.draw.circle(radar, (12, 10, 14), (ex, ey), 4 if guardian else 3)
+            pygame.draw.circle(radar, dot, (ex, ey), 3 if guardian else 2)
 
         player_x, player_y = map_point(self.player.rect.centerx, self.player.rect.centery)
         pygame.draw.circle(radar, (255, 248, 210), (player_x, player_y), 4)
@@ -2079,8 +2169,20 @@ class Game:
         # Compact mask strip: the active mask is emphasized without covering play.
         panel = pygame.Rect(18, 151, 286, 72)
         theme.panel(self.screen, panel, "hud")
-        label = self.small_font.render("FIVE MASKS  ·  V SWITCH  ·  Q ABILITY", True, (174, 148, 108))
+        label = self.small_font.render("FIVE MASKS  ·  V SWITCH", True, (174, 148, 108))
         self.screen.blit(label, (panel.x + 12, panel.y + 6))
+        if manager.charging:
+            status = "CHARGING"
+        elif manager.transition_remaining > 0:
+            status = "SHIFTING"
+        elif manager.switch_cooldown_remaining > 0:
+            status = f"V {manager.switch_cooldown_remaining:.1f}s"
+        elif manager.cooldowns.get(manager.equipped, 0.0) > 0:
+            status = f"Q {manager.cooldowns[manager.equipped]:.1f}s"
+        else:
+            status = "Q READY"
+        status_text = self.small_font.render(status, True, (224, 194, 142))
+        self.screen.blit(status_text, (panel.right - 12 - status_text.get_width(), panel.y + 6))
         theme.separator(
             self.screen, pygame.Rect(panel.x + 12, panel.y + 22, panel.width - 24, 4)
         )
@@ -2227,6 +2329,7 @@ class Game:
         # line card silently dropped the third line of most staged objectives.
         card_height = 70 + 24 * (len(objective_lines) - 1) if objective_lines else 68
         quest_panel = pygame.Rect(self.SCREEN_SIZE[0] - 414, 18, 396, card_height)
+        self._quest_card_rect = quest_panel
         theme.panel(self.screen, quest_panel, "quest")
         # A rule under the heading rather than a lone glyph in the corner: the
         # mark had nothing to align to and read as a stray icon.
@@ -2318,26 +2421,13 @@ class Game:
         theme.bar(self.screen, pygame.Rect(x, y, width, height), ratio, color)
 
     def _draw_notice(self, message: str) -> None:
-        box = pygame.Rect(300, 548, 680, 110)
+        box = pygame.Rect(300, 548, 680, 118)
         theme.panel(self.screen, box, "hud")
         theme.blit_motif(self.screen, box, "sakura", corner="bottomright")
-        words = message.split()
-        lines: list[str] = []
-        current = ""
-        for word in words:
-            candidate = f"{current} {word}".strip()
-            if self.body_font.size(candidate)[0] > box.width - 34 and current:
-                lines.append(current)
-                current = word
-            else:
-                current = candidate
-        if current:
-            lines.append(current)
-        for index, line in enumerate(lines[:2]):
-            if index == 1 and len(lines) > 2:
-                line = theme.fit_text(self.body_font, line, box.width - 34)
-            rendered = self.body_font.render(line, True, (230, 215, 190))
-            self.screen.blit(rendered, (box.x + 17, box.y + 17 + index * 31))
+        self._draw_wrapped_text(
+            message, self.body_font, (box.x + 17, box.y + 17),
+            box.width - 34, (230, 215, 190), max_lines=3, line_step=31,
+        )
 
     def _draw_inventory(self) -> None:
         self._draw_scrim(225)
@@ -2828,7 +2918,9 @@ class Game:
             pulse = int(28 * abs(math.sin(self.visual_time * 7.0)))
             pygame.draw.ellipse(self.screen, (177, 137, 220), decoy_rect.inflate(12 + pulse, 10 + pulse), 2)
             pygame.draw.ellipse(self.screen, (112, 91, 151), decoy_rect, 1)
-        panel = pygame.Rect(self.SCREEN_SIZE[0] - 333, 104, 315, 108)
+        quest_rect = getattr(self, "_quest_card_rect", None)
+        top = quest_rect.bottom + 12 if quest_rect is not None else 104
+        panel = pygame.Rect(self.SCREEN_SIZE[0] - 333, top, 315, 108)
         theme.panel(self.screen, panel, "combat")
         label = self.small_font.render(
             theme.fit_text(

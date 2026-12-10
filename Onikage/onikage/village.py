@@ -127,6 +127,7 @@ class VillageWorld:
     ROWS = 60
     WORLD_SIZE = (COLUMNS * TILE_SIZE, ROWS * TILE_SIZE)
     REGION_ID = "kagehama_village"
+    ENTRY_POINT = (755, 580)
     # Each chapter paints its own lots with its own homes; the settlement plan is
     # shared, the architecture is not. Kagehama's eight lots cycle the six homes the
     # reference pack supplies for it, so no two neighbours read as the same building.
@@ -267,6 +268,7 @@ class VillageWorld:
         self.claimed_loot: set[str] = set()
         self.visible_quest_sites: set[str] = set()
         self.safe_position = getattr(self, "ENTRY_POINT", (755.0, 580.0))
+        self.checkpoint_id: str | None = None
         self.weapon_pickups = [
             WeaponPickup(WeaponType.YARI, pygame.Rect(1354, 682, 26, 22)),
         ]
@@ -424,6 +426,7 @@ class VillageWorld:
             "claimed_sites": sorted(self.claimed_sites),
             "claimed_loot": sorted(self.claimed_loot),
             "safe_position": [self.safe_position[0], self.safe_position[1]],
+            "checkpoint_id": self.checkpoint_id,
         }
 
     def restore_snapshot(self, data: dict) -> None:
@@ -439,13 +442,16 @@ class VillageWorld:
                         enemy.place_at(*relocated)
         self.claimed_sites = {site for site in data.get("claimed_sites", []) if isinstance(site, str)}
         self.claimed_loot = {loot for loot in data.get("claimed_loot", []) if isinstance(loot, str)}
-        safe = data.get("safe_position", [755.0, 580.0])
+        entry = getattr(self, "ENTRY_POINT", (755.0, 580.0))
+        safe = data.get("safe_position", [entry[0], entry[1]])
         if isinstance(safe, list) and len(safe) == 2:
             try:
                 self.safe_position = (max(0.0, min(self.WORLD_SIZE[0], float(safe[0]))),
                                       max(0.0, min(self.WORLD_SIZE[1], float(safe[1]))))
             except (TypeError, ValueError):
                 pass
+        checkpoint_id = data.get("checkpoint_id")
+        self.checkpoint_id = checkpoint_id if isinstance(checkpoint_id, str) else None
         self.sync_enemy_obstacles()
 
     def _refresh_scenery_obstacles(self) -> None:

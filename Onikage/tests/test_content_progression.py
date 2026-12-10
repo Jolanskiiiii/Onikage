@@ -705,16 +705,22 @@ class QuestGuidanceTests(unittest.TestCase):
         self.assertIn("TURN IN", [call.args[0] for call in game.small_font.render.call_args_list])
         self.assertEqual(merchant.status, QuestStatus.READY_TO_TURN_IN)
 
-    def test_travel_saves_the_actual_outgoing_position(self):
+    def test_travel_preserves_the_regional_checkpoint(self):
         game = self.make_game()
+        game.world.safe_position = (802.0, 760.0)
+        game.world.checkpoint_id = "shrine:790,710"
         game.player.position.update(900, 620)
         game.player.rect.topleft = (900, 620)
         option = TravelOption(
             BurningVillageWorld, "burning_village", (1640, 580), "Travel test.",
         )
         game._travel(option)
-        self.assertEqual(game.region_states["kagehama_village"]["safe_position"], [900, 620])
+        outgoing = game.region_states["kagehama_village"]
+        self.assertEqual(outgoing["safe_position"], [802.0, 760.0])
+        self.assertEqual(outgoing["checkpoint_id"], "shrine:790,710")
         self.assertIsInstance(game.world, BurningVillageWorld)
+        self.assertEqual(tuple(game.world.safe_position), BurningVillageWorld.ENTRY_POINT)
+        self.assertIsNone(game.world.checkpoint_id)
         self.assertEqual(tuple(game.player.position), option.entry_point)
         game._save_progress.assert_called_once_with()
 

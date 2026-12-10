@@ -102,3 +102,27 @@ The campaign contains 90 authored quests: six main-story quests and 84 side stor
 Investigations and casefiles combine reading or recovering clues with dedicated enemy encounters and an NPC turn-in. Each casefile adds twelve unique standard enemies and two local evidence sites. Encounters remain one-time and persistent, combat stays strictly one-versus-one, and already-defeated quest enemies supply retroactive credit when their objective stage becomes active.
 
 The Ashen Oni has a dedicated sprite and a two-phase encounter. Optional minibosses use distinct phase attacks, and the full guardian campaign remains available. A collider-aware thorough-route model estimates approximately 3 hours 24 minutes for efficient play, 4 hours 19 minutes typically, and 5 hours 20 minutes for cautious play; these are modeled estimates rather than a completed manual human playthrough.
+
+## Respawn, checkpoints, HUD and minimap
+
+Death returns Akihiro to a validated safe checkpoint, never into the enemy that killed him.
+Engaging an enemy no longer overwrites the region checkpoint; on defeat the stored checkpoint is
+revalidated against bounds, scenery, NPC interaction areas, living-enemy clearance (320px) and
+guardian arenas, with a fallback to the region entry point, then rings, then a coarse scan. Shrines
+store a validated standing spot beside themselves and a `checkpoint_id` that persists through
+save/load, and each region keeps its own checkpoint across travel (legacy saves migrate to the
+region entry). Quest progress, completed quests, permanent items and campaign unlocks survive
+death; victory rewards are not duplicated and a defeat does not auto-start the next encounter.
+
+The HUD readouts (HP, stamina, XP/level, weapon, rations, mask ability cooldown/energy) track live
+state. The combat panel sits below the quest card, long quest objectives wrap inside the card, the
+notice box wraps to three lines, and every element fits the 1280x720 logical canvas (fullscreen
+scales it). The circular minimap rebuilds when the world object changes, draws per-frame living
+enemy markers that vanish on defeat, and gives the player and enemy markers dark contrast outlines.
+A full-screen exploration map is not implemented; the circular minimap is the only map surface.
+
+Regression coverage: `tests/test_respawn_system.py`, `test_checkpoint_persistence.py`,
+`test_hud_regression.py`, `test_minimap_regression.py`, `test_death_quest_regression.py` (71 tests,
+sharing `tests/respawn_fixtures.py`). The full suite is 509 tests. See `EXECUTION_REPORT.md` for the
+per-ID results (SPAWN-001..016, HUD-001..020, MAP-001..018, BUG-001..011), the fixed-bug list,
+unresolved items, visual/smoke evidence in `evidence/`, and exact launch instructions.

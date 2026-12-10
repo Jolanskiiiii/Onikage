@@ -184,6 +184,24 @@ def _string_list(value: object) -> list[str]:
     return [entry for entry in value if isinstance(entry, str)]
 
 
+def _region_entry_point(region: str) -> list[float]:
+    # Lazy import keeps save validation free of pygame world construction.
+    from onikage.village import VillageWorld
+    from onikage.burning_village import BurningVillageWorld
+    from onikage.drowned_temple import DrownedTempleWorld
+    from onikage.cedar_forest import CedarForestWorld
+    from onikage.kurogane_castle import KuroganeCastleWorld
+    from onikage.realm_between_worlds import RealmBetweenWorlds
+
+    worlds = {
+        world.REGION_ID: world
+        for world in (VillageWorld, BurningVillageWorld, DrownedTempleWorld,
+                      CedarForestWorld, KuroganeCastleWorld, RealmBetweenWorlds)
+    }
+    entry = worlds[region].ENTRY_POINT
+    return [float(entry[0]), float(entry[1])]
+
+
 def _region_states(value: object, campaign: CampaignProgress, legacy_health: object) -> dict[str, dict]:
     if value is None:
         value = {}
@@ -219,18 +237,24 @@ def _region_states(value: object, campaign: CampaignProgress, legacy_health: obj
                 "reward_granted": bool(raw_enemy.get("reward_granted", False)),
                 "defeated": health <= 0,
             }
-        safe = raw_state.get("safe_position", [755.0, 580.0])
+        safe = raw_state.get("safe_position")
+        if safe is None:
+            safe = _region_entry_point(region)
         if not isinstance(safe, list) or len(safe) != 2:
             raise ValueError("Regional safe position is invalid.")
         safe_x = _number(safe[0], "safe_position.x")
         safe_y = _number(safe[1], "safe_position.y")
         if not 0 <= safe_x <= WORLD_WIDTH or not 0 <= safe_y <= WORLD_HEIGHT:
             raise ValueError("Regional safe position is outside the world bounds.")
+        checkpoint_id = raw_state.get("checkpoint_id")
+        if checkpoint_id is not None and (not isinstance(checkpoint_id, str) or len(checkpoint_id) > 64):
+            raise ValueError("Regional checkpoint id is invalid.")
         normalized[region] = {
             "enemies": enemies,
             "claimed_sites": _string_list(raw_state.get("claimed_sites")),
             "claimed_loot": _string_list(raw_state.get("claimed_loot")),
             "safe_position": [safe_x, safe_y],
+            "checkpoint_id": checkpoint_id,
         }
         # Without the layout stamp every load looks legacy, so enemies already moved
         # by a fight snap back to their authored spots. Invalid means pre-stamp.
@@ -250,12 +274,14 @@ def _region_states(value: object, campaign: CampaignProgress, legacy_health: obj
                 "reward_granted": wraith_health <= 0, "defeated": wraith_health <= 0,
             }},
             "claimed_sites": [], "claimed_loot": [],
-            "safe_position": [755.0, 580.0],
+            "safe_position": _region_entry_point(campaign.current_region),
+            "checkpoint_id": None,
         }
     for guardian in campaign.defeated_guardians:
         region = next(key for key, name in GUARDIAN_BY_REGION.items() if name == guardian)
         state = normalized.setdefault(region, {
-            "enemies": {}, "claimed_sites": [], "claimed_loot": [], "safe_position": [755.0, 580.0],
+            "enemies": {}, "claimed_sites": [], "claimed_loot": [],
+            "safe_position": _region_entry_point(region), "checkpoint_id": None,
         })
         state["enemies"][f"guardian_{guardian}"] = {
             "health": 0,
