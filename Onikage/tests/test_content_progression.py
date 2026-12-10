@@ -31,7 +31,12 @@ from onikage.progression import (
     max_stamina_for_level,
     outgoing_damage_multiplier,
 )
-from onikage.quest_content import QUEST_BY_ID, QUEST_DEFINITIONS, QUEST_SITES
+from onikage.quest_content import (
+    QUEST_BY_ID,
+    QUEST_DEFINITIONS,
+    QUEST_SITES,
+    _CASEFILE_ROLE_SETS,
+)
 from onikage.quests import QuestLog, QuestReward, QuestStatus
 from onikage.realm_between_worlds import RealmBetweenWorlds
 from onikage.save_data import SAVE_VERSION, SaveData
@@ -229,6 +234,35 @@ class QuestContentTests(unittest.TestCase):
                 self.assertEqual(len(sites), 2)
                 self.assertEqual(len(set(sites)), 2)
                 self.assertTrue(all((quest.region, target) in QUEST_SITES for target in sites))
+
+    def test_every_objective_sentence_belongs_to_one_quest(self):
+        """The casefiles used to share twelve phrases, so 432 objectives read alike."""
+        self.assertEqual(set(_CASEFILE_ROLE_SETS), set(CASEFILE_IDS))
+        for quest_id, roles in _CASEFILE_ROLE_SETS.items():
+            with self.subTest(quest=quest_id):
+                self.assertEqual(len(roles), 12)
+                self.assertEqual(len(set(roles)), 12)
+                self.assertTrue(all(role and not role.endswith(".") for role in roles))
+        owners: dict[str, set[str]] = {}
+        for quest in QUEST_DEFINITIONS:
+            for stage in quest.stages:
+                for objective in stage.objectives:
+                    owners.setdefault(objective.description, set()).add(quest.quest_id)
+        shared = {text: sorted(ids) for text, ids in owners.items() if len(ids) > 1}
+        self.assertEqual(shared, {})
+
+    def test_starting_region_givers_have_a_request_on_a_fresh_save(self):
+        log = QuestLog()
+        log.register_all(QUEST_DEFINITIONS)
+        givers = {quest.giver for quest in QUEST_DEFINITIONS if quest.region == "kagehama_village"}
+        for giver in sorted(givers):
+            with self.subTest(giver=giver):
+                self.assertTrue(log.available_for(giver, "kagehama_village"))
+        self.assertEqual(QUEST_BY_ID["orchard_covenant"].prerequisites, ())
+        self.assertEqual(
+            [quest.quest_id for quest in log.available_for("Masanori, Village Elder", "kagehama_village")],
+            ["orchard_covenant"],
+        )
 
     def test_expanded_registry_totals(self):
         self.assertEqual(sum(len(quest.stages) for quest in QUEST_DEFINITIONS), 489)

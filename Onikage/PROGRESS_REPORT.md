@@ -1254,3 +1254,46 @@ mtime and size were identical either side (the scratch save stays absent because
 skips the exit-save path). Compilation and the suite were re-run before committing: 435 tests OK.
 This pass is committed with the icon files, `game.py`, the README, the UI manifest and the new
 tests; nothing was pushed. Nothing has been played.
+
+### Every casefile owns its words, and the Elder opens with a request (2026-12-08)
+
+Measured before editing: the 36 casefile quests built their twelve defeat objectives from one
+shared twelve-phrase tuple, so 432 objectives read alike; 73 objective sentences were shared by
+two or more quests; and all fourteen of Masanori's requests waited on another quest being
+finished, so a fresh save heard only idle lines from him.
+
+`quest_content.py` now carries `_CASEFILE_ROLE_SETS`, thirty-six authored twelve-phrase sets, one
+per casefile. `_casefile_quest` indexes the table by quest id, so a missing set raises instead of
+quietly borrowing shared words. The sentence shape is unchanged: "Defeat <enemy> <role>."
+`orchard_covenant` dropped its `names_on_stone` prerequisite and gained a closing description
+line; it is the Elder's one fresh-save request. The inspect line of `names_in_the_soot` no longer
+duplicates the one in `ashes_of_home`.
+
+After the change the journal holds 851 distinct objective sentences and none is shared between
+quests. On a fresh save every Kagehama giver has something to offer, and the Elder offers exactly
+`orchard_covenant`: his own two introduction lines plus the named request, acceptable on the spot.
+
+Three contracts guard this: `test_every_objective_sentence_belongs_to_one_quest` and
+`test_starting_region_givers_have_a_request_on_a_fresh_save` in the progression suite, and
+`test_the_village_elder_has_something_to_ask_on_a_fresh_save` in the dialogue suite. Both content
+contracts were also run against the reconstructed HEAD content and fail there (72 shared
+sentences; the Elder offers nothing), so they pin the fix rather than the status quo. Suite: 438
+tests OK, compileall clean.
+
+Rendered headlessly and viewed: the journal list and detail for a village casefile and a realm
+casefile, the HUD tracking card, and the Elder's fresh-save dialogue panel. The new sentences
+render complete wherever a panel draws them in full.
+
+Found while rendering and deliberately NOT fixed in this pass, because it predates it: the journal
+detail panel's vertical budget is too small for its own text. A three-line description runs into
+the CURRENT OBJECTIVE label (42 quests; description ink ends at +189, label starts at +181). A
+three-line objective runs into the giver row (92 quest stages before this pass, 97 after; ink ends
+at +288, giver starts at +279), and a four-line objective is truncated at three (6 stages, same
+before and after). The HUD tracking card draws two lines and silently drops the rest (110 stages
+before this pass, 130 after). The existing fit test only checks stage zero at journal width, which
+is why none of this was caught. The proposed next pass is to let the panels size to their text
+(journal objective in the small font with a tighter line step, HUD card height taken from the
+wrapped line count) instead of shortening the stories to fit.
+
+This pass is not committed. Nothing was pushed. Nothing has been played. `dist/` and the zip still
+carry the icon build and predate this content change.

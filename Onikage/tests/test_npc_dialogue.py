@@ -184,6 +184,20 @@ class NpcDialogueTests(unittest.TestCase):
                 openings.add(lines[-1])
         self.assertEqual(len(openings), len(wanted))
 
+    def test_the_village_elder_has_something_to_ask_on_a_fresh_save(self):
+        """All fourteen of his requests used to wait on another quest being finished."""
+        elder = next(npc for npc in VillageWorld().npcs if npc.name == "Masanori, Village Elder")
+        log = fresh_log()
+        self.assertEqual(
+            [quest.quest_id for quest in log.available_for(elder.name, "kagehama_village")],
+            ["orchard_covenant"],
+        )
+        lines = conversation_for(elder, log, "kagehama_village")
+        self.assertEqual(lines[:2], tuple(elder.lines[:2]))
+        self.assertIn("The Orchard Covenant", lines[-1])
+        log.accept("orchard_covenant")
+        self.assertIs(log.get("orchard_covenant").status, QuestStatus.ACTIVE)
+
     def test_a_giver_standing_elsewhere_cannot_offer_or_collect(self):
         """Jin and Masanori keep the same face in three chapters each."""
         giver = "Jin, Traveling Merchant"
