@@ -1,4 +1,4 @@
-# ONIKAGE: The Curse of the Fallen Samurai
+# ONIKAGE: The Curse of Five Masks
 
 ## Project progress
 

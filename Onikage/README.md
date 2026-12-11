@@ -1,4 +1,4 @@
-# ONIKAGE: The Curse of the Fallen Samurai
+# ONIKAGE: The Curse of Five Masks
 
 A traditional top-down 2D pixel-art samurai adventure built with Python 3.13 and Pygame 2.6.
 
